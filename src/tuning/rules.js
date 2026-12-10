@@ -110,6 +110,9 @@ export const rules = {
     circleSpin: 0.25,
     circleGrip: 3,
     carryLift: 0.35, // a carried block rides this far above its top
+    // Not in the greybox: for this long after grabbing a block, touching the grabber doesn't count, so a
+    // steal (which happens within touching range) isn't undone the very next step.
+    stealGrace: 0.35,
     dropDizzy: 1, // (WO3)
     dropThrow: 7,
     dropUp: 6,

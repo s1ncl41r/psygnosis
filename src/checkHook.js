@@ -6,9 +6,11 @@
 
 import { snapshot } from './sim/world.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, seed }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, seed, tables }) {
   const hook = {
     seed,
+    // A copy of every tuning table, so a check can say "rules.bumperWindup" instead of a number.
+    tuning: () => JSON.parse(JSON.stringify(tables)),
     // Sim steps per second, so a check can ask for "one second" without knowing the tuning.
     stepsPerSecond: Math.round(1 / clock.stepTime),
     // A plain copy of sim state; changing it changes nothing.

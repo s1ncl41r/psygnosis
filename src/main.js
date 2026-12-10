@@ -37,6 +37,7 @@ $('hint').textContent = t('hint.controls');
 $('paused').textContent = t('pause.title');
 
 function bootArtboard() {
+  for (const id of ['modeBtn', 'tuneBtn', 'sandbox']) $(id).hidden = true;
   const board = createArtboard(canvas, looks, rules, $('words'));
   const loop = () => {
     board.draw();
@@ -159,6 +160,7 @@ async function bootGame() {
       redraw: () => view.draw(W, 1, 0),
       restart: (mode) => start(mode),
       seed,
+      tables,
     });
   }
 }

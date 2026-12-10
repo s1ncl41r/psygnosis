@@ -46,6 +46,8 @@ export function spawnDefender(W, kind, at) {
     // Seconds spent in the current / last wind-up (the tell before a charge).
     windup: 0,
     lastWindup: 0,
+    // Grabber: seconds left in which a touch doesn't make it drop what it just took.
+    grace: 0,
   };
   W.defenders.push(d);
   W.emit({ type: 'enter', id: d.id, kind: type, x, y });
@@ -69,6 +71,7 @@ export function updateDefenders(W) {
     const d = W.defenders[i];
     d.wob += dt * W.rules.wobbleRate;
     d.cd = Math.max(0, d.cd - dt);
+    d.grace = Math.max(0, d.grace - dt);
     if (d.latched) {
       updateClinging(W, d);
       continue;

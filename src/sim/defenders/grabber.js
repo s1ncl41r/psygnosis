@@ -43,6 +43,7 @@ export function updateGrabber(W, d, ctx) {
         b.holder = d.id;
         d.loot = id;
         d.exit = null;
+        d.grace = g.stealGrace;
         W.emit({ type: 'steal', id: d.id, block: id, x: p.x, y: p.y });
       }
     } else if (target) {
@@ -53,6 +54,7 @@ export function updateGrabber(W, d, ctx) {
         target.ttl = Infinity;
         d.loot = target.id;
         d.exit = null;
+        d.grace = g.stealGrace;
         W.emit({ type: 'grab', id: d.id, block: target.id, x: d.x, y: d.y });
       }
     } else {

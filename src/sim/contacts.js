@@ -92,7 +92,7 @@ export function updateContacts(W, actions) {
         W.emit({ type: 'hug', id: a.id, x: p.x, y: p.y });
         continue;
       }
-      if (a.loot !== null) {
+      if (a.loot !== null && a.grace <= 0) {
         W.emit({ type: 'tag', id: a.id, x: a.x, y: a.y, z: a.z });
         daze(W, a, r.grabber.dropDizzy, null);
         fling(W, a, p.x, p.y, r.grabber.dropThrow, r.grabber.dropUp);
