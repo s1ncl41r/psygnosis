@@ -1,5 +1,5 @@
-// The sandbox buttons, clicked with the mouse: each adds or removes what it says, in both modes, and the caps
-// hold (rules.maxDefenders, rules.maxBlocks, rules.maxPropBodies).
+// The sandbox buttons, clicked with the mouse: each adds or removes what it says, and the caps hold
+// (rules.maxDefenders, rules.maxBlocks, rules.maxPropBodies). (WO9) The bar hides in the run.
 import { expect, openGame, runIfMain, settle, text } from '../lib/harness.mjs';
 
 const COUNTS = () => {
@@ -35,16 +35,15 @@ export default async function sandbox(game) {
     log.capBlocks = await click('sandbox.blocks', Math.ceil(caps.blocks / 10) + 2);
     log.capProps = await click('sandbox.crates', Math.ceil(caps.props / 9) + 2);
 
-    // The run (WO8; run rules before it): the buttons still work.
+    // The run (WO9): the bar is hidden, since it hands out free loot in a timed economy. Back in the sandbox
+    // it shows again.
+    const shown = () => page.evaluate(() => globalThis.__psy.sandboxBarShown());
+    const inSandbox = await shown();
     await page.click('#modeBtn');
-    const run0 = await page.evaluate(() => {
-      globalThis.__psy.advance(60);
-      return globalThis.__psy.state();
-    });
-    const runBumper = await click('sandbox.bumper');
-    const runBlocks = await click('sandbox.blocks');
-    const runBall = await click('sandbox.ball');
-    const runClear = await click('sandbox.clearProps');
+    const runMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
+    const inRun = await shown();
+    await page.click('#modeBtn');
+    const backAgain = await shown();
     await settle(page);
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
@@ -61,11 +60,9 @@ export default async function sandbox(game) {
     expect(log.capDefenders.defenders === caps.defenders, `defenders reached ${log.capDefenders.defenders}, cap ${caps.defenders}`);
     expect(log.capBlocks.blocks === caps.blocks, `blocks reached ${log.capBlocks.blocks}, cap ${caps.blocks}`);
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
-    expect(runBumper.mode === 'run', 'the mode button did not switch to the run');
-    expect(runBumper.defenders === run0.defenders.length + 1 && runBumper.dKinds.bumper >= 1, 'Add bumper did nothing in the run');
-    expect(runBlocks.blocks === run0.blocks.length + 10, 'Add 10 blocks did nothing in the run');
-    expect(runBall.props === 1 && runClear.props === 0, 'prop buttons did nothing in the run');
-    return `all 9 buttons do what they say in both modes; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies`;
+    expect(runMode === 'run', 'the mode button did not switch to the run');
+    expect(inSandbox && !inRun && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, sandbox again ${backAgain}; want shown, hidden, shown`);
+    return `all 9 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
   } finally {
     await page.close();
   }

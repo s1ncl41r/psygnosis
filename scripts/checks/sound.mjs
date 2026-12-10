@@ -7,6 +7,8 @@ const IDS = [
   'jump', 'land', 'pickup', 'bank', 'dunk', 'hit', 'bonk', 'whoosh', 'smack', 'slam', 'stomp', 'steal', 'wind', 'hug', 'drop', 'denied',
   // WO8
   'tick', 'buzzer', 'lost', 'style', 'buy', 'doubleJump', 'trampoline',
+  // WO9
+  'reroll', 'decoyPop', 'pal',
 ];
 
 export default async function sound(game) {

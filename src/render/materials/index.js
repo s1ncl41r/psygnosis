@@ -18,9 +18,12 @@ export function createMaterials(looks) {
     playerDot: solid(c.playerDot),
     loot: solid(c.loot),
     lootDim: solid(c.lootDim),
+    // (WO9) A decoy block: grabbers take it for loot; the player sees it isn't.
+    decoy: solid(c.decoy, r.default, { emissive: c.decoyGlow }),
     bumper: solid(c.bumper, r.default, { emissive: 0x000000 }),
     grabber: solid(c.grabber),
     hugger: solid(c.hugger),
+    pal: solid(c.pal), // (WO9) grey-box Pal
     base: solid(c.base),
     white: solid(c.white),
     danger: solid(c.danger),
@@ -31,6 +34,14 @@ export function createMaterials(looks) {
       color: c.impactRing,
       transparent: true,
       opacity: 1,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    // (WO9) The moving hole's path on the court: unlit and faint.
+    holeTrack: new THREE.MeshBasicMaterial({
+      color: c.holeTrack,
+      transparent: true,
+      opacity: looks.holeTrack.opacity,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),

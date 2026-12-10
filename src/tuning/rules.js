@@ -195,7 +195,8 @@ export const rules = {
     time: 60, // (WO8) seconds a round lasts (only counted during play: not in hit-stop or pause)
     defenders: 3, // (WO8) defenders at the start of round 1...
     defendersPerRound: 1, // (WO8) ...plus this many more each round after the first...
-    maxStartDefenders: 8, // (WO8) ...up to this. Heat adds to it, as in run rules.
+    maxStartDefenders: 10, // (WO9, was 8) ...up to this. Heat adds to it, as in run rules.
+    minTime: 15, // (WO9) twists and items never make a round shorter than this
     warnAt: 10, // (WO8) the last seconds: the timer turns red and ticks each second
     // At the buzzer the court stops and every carried block pops off, one at a time, from the top:
     popFirst: 0.35, // seconds before the first pops
@@ -212,15 +213,65 @@ export const rules = {
     slamWindow: 0.25,
   },
   // The home's shop. currency: 'loot' (blocks banked) or 'style'. limit: times it can be bought in a run
-  // (null: no limit). Names and descriptions live in src/i18n/en.json (shop.<id>.name, shop.<id>.desc).
+  // (null: no limit). priceStep: the price rises by this each time it is bought in a run (0 if absent).
+  // Names and descriptions live in src/i18n/en.json (shop.<id>.name, shop.<id>.desc).
   shop: {
-    items: ['patchUp', 'biggerHeart', 'wall', 'doubleJump', 'trampoline', 'magnetSlam'],
-    patchUp: { currency: 'loot', price: 6, limit: null, heal: 1 }, // (WO8) +1 health, up to max
+    items: [
+      'patchUp', 'biggerHeart', 'wall', 'doubleJump', 'trampoline', 'magnetSlam',
+      // (WO9)
+      'stackArmour', 'stickyStack', 'overtime', 'decoy', 'secondHole', 'springyStomp', 'pal',
+    ],
+    // (WO9) The home offers a draft, not the catalogue: `offer` picks drawn (seeded, rngShop) from the items you
+    // can still buy, plus `fixed` always on offer outside the draw. A reroll (style) draws a fresh set; its price
+    // rises by rerollStep with each reroll in the same visit.
+    draft: { offer: 3, fixed: 'patchUp', rerollPrice: 4, rerollStep: 3, rerollCurrency: 'style' },
+    patchUp: { currency: 'loot', price: 6, priceStep: 4, limit: null, heal: 1 }, // (WO8) +1 health; (WO9) 6, 10, 14...
     biggerHeart: { currency: 'loot', price: 15, limit: 3, maxHp: 1, heal: 1 }, // (WO8)
     wall: { currency: 'loot', price: 10, limit: 1 }, // (WO8) on the court from the next round
     doubleJump: { currency: 'style', price: 8, limit: 1, airJumps: 1, power: 0.9 }, // power: of jump power
     trampoline: { currency: 'style', price: 6, limit: 1 }, // (WO8) on the court from the next round
     magnetSlam: { currency: 'style', price: 10, limit: 1, pull: 8, pullUp: 3 }, // pull: speed toward the player
+    // (WO9) Bought with loot.
+    stackArmour: { currency: 'loot', price: 12, limit: 1, scatterLess: 2, minScatter: 1 }, // a charge hit scatters 2 fewer
+    stickyStack: { currency: 'loot', price: 10, limit: 1, shakeScale: 2 }, // a clinging hugger shakes a block loose half as often
+    overtime: { currency: 'loot', price: 14, limit: 2, seconds: 10 }, // +10 s on every round from now on
+    // (WO9) Bought with style.
+    decoy: { currency: 'style', price: 8, limit: 1, count: 2, dizzy: 2 }, // decoy blocks each round; a grabber taking one pops
+    secondHole: { currency: 'style', price: 14, limit: 1 }, // a second, smaller hole (rules.builds.secondHole)
+    springyStomp: { currency: 'style', price: 9, limit: 1, bounceHeld: 1.4 }, // of jump power, jump held; restores the double jump
+    pal: { currency: 'style', price: 16, limit: 1 }, // a friendly hugger (rules.pal)
+  },
+  // (WO9) Twists: from round firstRound, and every `every` rounds after, one new twist is drawn (seeded) from
+  // `pool` and added for the rest of the run, so they stack. The home shows the one coming before it starts.
+  twists: {
+    firstRound: 4,
+    every: 3,
+    pool: ['greedyGrabbers', 'movingHole', 'shortClock', 'bumperHerd'],
+    greedyGrabbers: { speed: 1.25, steal: 2 }, // grabbers move this much faster and steal this many at a time
+    movingHole: { radius: 3, period: 20 }, // the hole drifts round a circle this big, once every period seconds
+    shortClock: { seconds: 15 }, // rounds are this much shorter
+    bumperHerd: { every: 2 }, // every second new defender is a bumper
+  },
+  // (WO9) Pal: a friendly hugger that walks with the player and clings to a grabber carrying a block, which
+  // makes it drop the block. A charge knocks it down like any creature; it gets up after downTime.
+  pal: {
+    radius: 0.55, // as the hugger
+    mass: 1.2,
+    follow: 1.7, // walks this far behind the player...
+    side: 0.9, // ...and this far off to its left
+    slowWithin: 1.5, // eases to a stop within this of where it wants to be
+    followSpeed: 1.05, // of the player's speed
+    grip: 5,
+    sight: 10, // chases a carrying grabber within this of the player
+    chaseSpeed: 1.15, // of the player's speed (a grabber with a block runs at up to 0.93)
+    chaseGrip: 6,
+    reach: 0.2, // touches a grabber within radii plus this
+    saveCooldown: 1.2, // seconds before it goes after another grabber
+    downTime: 3, // knocked down by a charge: up again after this
+    knockThrow: 9,
+    knockUp: 6,
+    knockReach: 0.25, // a charge knocks it within radii plus this
+    startBehind: 1.5, // a round starts with it this far behind the player's start
   },
   // Court builds (grey-box shapes, fixed bodies).
   builds: {
@@ -232,6 +283,10 @@ export const rules = {
     // Landing on it launches the player at launch x jump power (a full jump is 1: a held jump peaks about 2.5
     // high; 1.45 peaks about 5.3, so a dunk is easy). A defender landing on it is launched at defenderLaunch x.
     trampoline: { angle: 180, distance: 3.7, radius: 0.95, height: 0.18, launch: 1.45, defenderLaunch: 1.2, reach: 0.12 },
+    // (WO9) A second, smaller hole with its own hoop, straight across the court from the player's start (away
+    // from the trampoline, the wall and the exits). Banks and dunks there work the same.
+    secondHole: { x: 0, y: -8, radius: 1.1 },
+    // (WO9) Decoy blocks are dropped at loot spots like real blocks (seeded).
   },
 
   // --- Props (sandbox) ---

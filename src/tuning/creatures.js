@@ -40,6 +40,15 @@ export const creatures = {
       mouth: { width: 1.2, curve: 0.5 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
     },
+    // (WO9) Pal: the hugger's recipe in the player's hue (5), with a seed of its own.
+    pal: {
+      name: 'Pal', seed: 9,
+      body: { shape: 'ball', hue: 5, size: 1.05, skin: 'furry' },
+      legs: { count: 2, style: 'soft', length: 0.6 },
+      eyes: { count: 2, size: 0.24, height: 0.64, spacing: 0.46, rimmed: false, lids: true },
+      mouth: { width: 1.2, curve: 0.5 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
+    },
   },
 
   // --- Body shapes: the lab's SHAPES. Profile r(t) = W * (4u(1-u))^q, u = t^p; H tall; optional bands. ---
@@ -83,9 +92,11 @@ export const creatures = {
     bumper: { stalk: 'rest', wind: 'windup', charge: 'lunge', dizzy: 'hit', stomped: 'stomp' },
     grabber: { rest: 'rest', holding: 'steal', dizzy: 'hit', stomped: 'stomp' },
     hugger: { rest: 'rest', latched: 'cling', dizzy: 'hit', stomped: 'stomp' },
+    // (WO9) Pal: walking with you, running at a grabber, clinging on as it makes it drop (a reaction), knocked down.
+    pal: { rest: 'rest', chase: 'lunge', saving: 'cling', dizzy: 'hit' },
   },
-  // How long a reaction shows, seconds (the lab's state lengths; 'banked' chosen for WO6).
-  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45 },
+  // How long a reaction shows, seconds (the lab's state lengths; 'banked' chosen for WO6; 'palSave' for WO9).
+  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6 },
 
   // --- Fitting to the sim ---
   // Each creature is scaled so its body's widest point matches its collision shape's width:

@@ -21,6 +21,8 @@ const CSS = `
 #hudTimer.warn { color: var(--danger); }
 #hudTimer.tick { animation: hudTick .3s ease-out; }
 @keyframes hudTick { from { transform: scale(1.35); } to { transform: scale(1); } }
+#hudTwists { margin-top: 4px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+#hudTwists span { border: 1px solid var(--danger); color: var(--danger); border-radius: 3px; padding: 1px 6px; font-size: 11px; }
 #hudWallet { margin-top: 4px; }
 #hudWallet b { color: var(--loot); }
 `;
@@ -39,7 +41,7 @@ export function createHud(stage) {
   };
   el('hudTL', `<div><div id="hudScore">0</div><span id="hudScoreLbl"></span></div><div><span id="hudStreak"></span><div id="hudBar"><div id="hudBarFill"></div></div></div>`);
   el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span><div id="hudWallet"></div>`);
-  el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span>`);
+  el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span><div id="hudTwists"></div>`);
   el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
   const $ = (id) => document.getElementById(id);
@@ -69,7 +71,7 @@ export function createHud(stage) {
       const run = W.run;
       const key = [W.score, W.mult, W.chain.length, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
-        run ? [run.round, Math.ceil(run.timeLeft), run.phase, run.wallet.loot, run.wallet.style].join(',') : ''].join('|');
+        run ? [run.round, Math.ceil(run.timeLeft), run.phase, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
       if (key === last) return;
       last = key;
       // The loop (WO8): round and timer at the top, red in the warning seconds; both currencies under health.
@@ -81,6 +83,14 @@ export function createHud(stage) {
         timer.textContent = run.phase === 'play' ? t('hud.timer', { s: left }) : t('hud.between');
         timer.classList.toggle('warn', run.phase !== 'play' || left <= W.rules.round.warnAt);
         $('hudWallet').innerHTML = `${t('hud.loot')} <b>${run.wallet.loot}</b> &nbsp; ${t('hud.style')} <b>${run.wallet.style}</b>`;
+        // (WO9) The twists in force, as small labels under the timer.
+        const tw = $('hudTwists');
+        tw.innerHTML = '';
+        for (const id of run.twists) {
+          const s = document.createElement('span');
+          s.textContent = t(`twist.${id}.name`);
+          tw.appendChild(s);
+        }
       }
       $('hudScore').textContent = String(W.score);
       const streak = $('hudStreak');

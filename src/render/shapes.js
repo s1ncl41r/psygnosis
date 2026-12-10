@@ -64,24 +64,52 @@ export function buildCourt(looks, mats, layout) {
   // A centre line says "two ends": only the shelved rectangle has one.
   if (!round) mark(new THREE.PlaneGeometry(lw, court.halfD * 2), mats.rim, 0, 0, lift);
   for (const [x, y] of exits) mark(new THREE.CircleGeometry(looks.exitRadius, 32), mats.dark, x, y, lift * 2);
-  mark(new THREE.CircleGeometry(bank.radius, 48), mats.dark, 0, 0, lift * 2);
+  group.add(buildHole(looks, mats, bank.radius, bank.hoopHeight, 'hole'));
+  return group;
+}
 
-  const ring = new THREE.Mesh(flatOn(new THREE.TorusGeometry(bank.radius, looks.bankRingTube, 8, 48)), mats.bankRing);
+// A hole the player banks in: a dark disc, its ring, the hoop above and the hoop's posts, in one group with its
+// origin at the hole's centre (so it can move: WO9's moving hole, and the second hole). Children 'bankRing' and
+// 'hoop' light up while the player carries.
+export function buildHole(looks, mats, radius, hoopHeight, name) {
+  const group = new THREE.Group();
+  group.name = name;
+  const disc = new THREE.Mesh(flatOn(new THREE.CircleGeometry(radius, 48)), mats.dark);
+  disc.position.y = looks.markLift * 2;
+  disc.receiveShadow = true;
+  group.add(disc);
+
+  const ring = new THREE.Mesh(flatOn(new THREE.TorusGeometry(radius, looks.bankRingTube, 8, 48)), mats.bankRing);
   ring.position.y = looks.bankRingLift;
   ring.name = 'bankRing';
   group.add(ring);
 
-  const hoopR = bank.radius * looks.hoopScale;
+  const hoopR = radius * looks.hoopScale;
   const hoop = new THREE.Mesh(flatOn(new THREE.TorusGeometry(hoopR, looks.hoopTube, 8, 48)), mats.hoop);
-  hoop.position.y = bank.hoopHeight;
+  hoop.position.y = hoopHeight;
   hoop.castShadow = true;
   hoop.name = 'hoop';
   group.add(hoop);
   for (const a of looks.postAngles) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(looks.postRadius, looks.postRadius, bank.hoopHeight, 8), mats.rim);
-    post.position.set(Math.cos(a) * -hoopR, bank.hoopHeight / 2, -Math.sin(a) * hoopR);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(looks.postRadius, looks.postRadius, hoopHeight, 8), mats.rim);
+    post.position.set(Math.cos(a) * -hoopR, hoopHeight / 2, -Math.sin(a) * hoopR);
     post.castShadow = true;
     group.add(post);
+  }
+  return group;
+}
+
+// (WO9) The moving hole's path: a faint dashed circle round the court centre, so where the hole is going reads.
+export function buildHoleTrack(looks, mats, radius) {
+  const T = looks.holeTrack;
+  const group = new THREE.Group();
+  group.name = 'holeTrack';
+  const arc = (2 * Math.PI) / T.dashes;
+  for (let k = 0; k < T.dashes; k++) {
+    const geo = flatOn(new THREE.RingGeometry(radius - T.width / 2, radius + T.width / 2, T.segments, 1, k * arc, arc * T.fill));
+    const m = new THREE.Mesh(geo, mats.holeTrack);
+    m.position.y = looks.markLift * 3;
+    group.add(m);
   }
   return group;
 }

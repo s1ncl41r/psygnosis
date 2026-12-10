@@ -2,6 +2,7 @@
 // being hit, and hit-stop. Plain sim code: it changes sim data and physics bodies and emits events.
 
 import { findBlock, loosen, stackSpot } from './loot.js';
+import { owns } from './owned.js';
 
 // Freeze the sim for this many seconds (counted in whole steps), keeping the longest freeze asked for.
 export function hitStop(W, seconds) {
@@ -47,15 +48,21 @@ export function unlatch(W, d) {
   d.cd = W.rules.hugger.afterCling;
 }
 
-// A grabber lets go of its block.
+// A grabber lets go of its block (and its second one, with the greedy-grabbers twist, WO9).
 export function dropLoot(W, d) {
   if (d.loot === null) return;
-  const b = findBlock(W, d.loot);
+  const ids = [d.loot, d.loot2 ?? null];
   d.loot = null;
+  d.loot2 = null;
   d.exit = null;
-  if (!b) return;
-  loosen(W, b, W.rules.dropSpeed, false, [d.x, d.y, d.z + d.r + W.rules.grabber.carryLift]);
-  W.emit({ type: 'drop', x: d.x, y: d.y, reason: 'grabber' });
+  let n = 0;
+  for (const id of ids) {
+    const b = id === null ? null : findBlock(W, id);
+    if (!b) continue;
+    loosen(W, b, W.rules.dropSpeed, false, [d.x, d.y, d.z + d.r + W.rules.grabber.carryLift]);
+    n++;
+  }
+  if (n) W.emit({ type: 'drop', x: d.x, y: d.y, reason: 'grabber', n });
 }
 
 // Make a defender dizzy for at least t seconds. word: what the floating word says (an i18n id suffix).
@@ -111,7 +118,7 @@ export function wave(W, x, y) {
     W.physics.setVel(thing.body, v.vx + (dx / m) * r.slamKick, v.vy + (dy / m) * r.slamKick, v.vz + r.slamKickUp * chaos);
   };
   // Magnet slam (bought at home, WO8): loose blocks in the wave are pulled toward the player instead.
-  const magnet = W.run && (W.run.owned.magnetSlam ?? 0) > 0;
+  const magnet = owns(W, 'magnetSlam');
   const pull = (b) => {
     const dx = x - b.x;
     const dy = y - b.y;
@@ -136,7 +143,9 @@ export function hurt(W, d) {
   W.stats.hits++;
   p.safe = r.hitSafe;
   hitStop(W, W.feel.hitStop.hit);
-  const lost = scatter(W, r.hitScatter);
+  // Stack armour (WO9): a hit scatters fewer blocks, never below minScatter.
+  const A = r.shop.stackArmour;
+  const lost = scatter(W, owns(W, 'stackArmour') ? Math.max(A.minScatter, r.hitScatter - A.scatterLess) : r.hitScatter);
   const dx = p.x - d.x;
   const dy = p.y - d.y;
   const m = Math.hypot(dx, dy) || 1;

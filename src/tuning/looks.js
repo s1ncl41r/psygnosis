@@ -98,6 +98,11 @@ export const looks = {
     fillSky: 0xdde4ee,
     fillGround: 0x33363b,
     impactRing: 0xe9eaec,
+    // (WO9)
+    decoy: 0xb48cf2, // pale violet: reads as "not loot" to the player
+    decoyGlow: 0x2a1650,
+    pal: 0xe9a49a, // grey-box Pal: a pale version of the player's red
+    holeTrack: 0xe9eaec,
   },
   // Default roughness for the library's solid materials, and the few that differ.
   roughness: {
@@ -213,6 +218,10 @@ export const looks = {
   hoopFlashGrow: 0.5,
   postRadius: 0.05,
   postAngles: [0.6, 2.54],
+  // (WO9) The moving hole's path: a faint dashed circle (dashes round it, each `fill` of its share; width).
+  holeTrack: { dashes: 24, fill: 0.55, width: 0.08, segments: 6, opacity: 0.28 },
+  // (WO9) The second stolen block (greedy grabbers) sits this far above the first, in block sizes.
+  secondLootUp: 1.1,
   // The wall of banked blocks behind the bank (greybox): columns per layer, arc, distance.
   wall: { max: 160, perLayer: 11, size: 0.42, layer: 0.43, radius: 3.1, arcStart: 1.08, arcSpan: 0.84, twist: 0.3 },
 
@@ -252,6 +261,9 @@ export const looks = {
     style: { count: 4, perBlock: 4, mat: 'white', speed: 9, at: 1.5 }, // perBlock: per point of style value
     doubleJump: { count: 6, mat: 'white', speed: 3, at: 0 },
     trampoline: { count: 8, mat: 'loot', speed: 5, at: 0.2 },
+    // (WO9)
+    decoyPop: { count: 12, mat: 'decoy', speed: 7, at: 0 },
+    palSave: { count: 8, mat: 'white', speed: 5, at: 0 },
   },
 
   // Camera shake: amount per event, and how fast it fades (per second).
@@ -270,6 +282,7 @@ export const looks = {
     hardLandSpeed: 14,
     buzzer: 0.5, // (WO8)
     lost: 0.08,
+    decoyPop: 0.15, // (WO9)
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

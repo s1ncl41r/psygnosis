@@ -86,6 +86,23 @@ export const sound = {
     ],
     doubleJump: [{ tone: 420, d: 0.14, wave: 'square', vol: 0.06, slide: 2.2 }, { noise: 0.08, vol: 0.12, freq: 2000 }],
     trampoline: [{ tone: 140, d: 0.3, wave: 'sine', vol: 0.3, slide: 3.5 }, { tone: 280, d: 0.2, wave: 'triangle', vol: 0.08, slide: 2.5, delay: 0.03 }],
+    // (WO9) A shuffle: three quick noise flicks and a rising blip.
+    reroll: [
+      { noise: 0.04, vol: 0.1, freq: 4000 },
+      { noise: 0.04, vol: 0.1, freq: 3200, delay: 0.05 },
+      { noise: 0.04, vol: 0.1, freq: 2600, delay: 0.1 },
+      { tone: 500, d: 0.12, wave: 'triangle', vol: 0.1, slide: 1.8, delay: 0.14 },
+    ],
+    // A grabber pops on a decoy: a wet pop, then a deflating whistle.
+    decoyPop: [
+      { noise: 0.06, vol: 0.25, freq: 2500 },
+      { tone: 900, d: 0.3, wave: 'sine', vol: 0.12, slide: 0.25, delay: 0.03 },
+    ],
+    // Pal clings to a grabber: the hugger's two soft notes, brighter and rising.
+    pal: [
+      { tone: 330, d: 0.14, wave: 'sine', vol: 0.14, slide: 1.3 },
+      { tone: 440, d: 0.18, wave: 'sine', vol: 0.12, slide: 1.3, delay: 0.08 },
+    ],
   },
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,

@@ -19,6 +19,7 @@ export function createExpressionPicker(T) {
           if (e.on != null) stomped(W, e.on);
         } else if (e.type === 'bank' || e.type === 'dunk') react('player', S.player.banked, R.banked);
         else if (e.type === 'stomp') stomped(W, e.id);
+        else if (e.type === 'palSave') react(e.id, S.pal.saving, R.palSave);
       }
     },
     // Real seconds: reactions run out on screen time.
@@ -44,6 +45,7 @@ export function createExpressionPicker(T) {
       if (d.dizzy > 0) return M.dizzy;
       if (d.type === 'bumper') return M[d.st] ?? M.stalk;
       if (d.type === 'grabber') return d.loot !== null ? M.holding : M.rest;
+      if (d.type === 'pal') return d.st === 'chase' ? M.chase : M.rest;
       return d.latched ? M.latched : M.rest;
     },
     forget(id) {

@@ -8,6 +8,7 @@ import { updateGrabber } from './grabber.js';
 import { updateClinging, updateHugger } from './hugger.js';
 import { defenderSpeed, nearestExit, steer } from './common.js';
 import { trampolineUnder } from '../props.js';
+import { hasTwist } from '../owned.js';
 
 export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger'];
 
@@ -15,7 +16,9 @@ export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger'];
 export function spawnDefender(W, kind, at) {
   const r = W.rules;
   if (W.defenders.length >= r.maxDefenders) return null;
-  const type = kind ?? r.spawnOrder[W.spawnSeq++ % r.spawnOrder.length];
+  // Bumper herd (WO9 twist): every `every`-th new defender is a bumper, the rest follow the spawn order.
+  const herd = kind === undefined && hasTwist(W, 'bumperHerd') && W.herdSeq++ % r.twists.bumperHerd.every === 0;
+  const type = kind ?? (herd ? 'bumper' : r.spawnOrder[W.spawnSeq++ % r.spawnOrder.length]);
   const spec = r[type];
   const rng = W.rngDefenders;
   const ex = exits(W);
@@ -40,6 +43,8 @@ export function spawnDefender(W, kind, at) {
     cd: rng.range(r.firstCooldown[0], r.firstCooldown[1]),
     dizzy: 0,
     loot: null,
+    // Grabber with the greedy-grabbers twist (WO9): a second stolen block, or null.
+    loot2: null,
     leaving: false,
     latched: false,
     popT: 0,

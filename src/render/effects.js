@@ -23,6 +23,9 @@ const WORDS = {
   roundStart: (e) => ['word.round', 'streak', { n: e.round }],
   trampoline: () => ['word.trampoline', 'plain'],
   doubleJump: () => ['word.doubleJump', 'plain'],
+  // (WO9) A decoy's word comes with the grabber's dizzy event ('word.decoy').
+  palSave: () => ['word.pal', 'streak'],
+  palDown: () => ['word.palDown', 'danger'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -32,6 +35,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
   let sv = 0;
   let shake = 0;
   let hoopFlash = 0;
+  // The hole of the last bank (a style word follows its bank, sometimes a few steps later).
+  let lastHole = [0, 0];
   const rings = [];
   const parts = [];
   const words = [];
@@ -120,19 +125,30 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
           case 'bank':
           case 'dunk': {
+            // At the hole banked in (WO9: it can move, and there can be a second one).
             const dunk = e.type === 'dunk';
-            ring(dunk ? R.dunk : R.bank, 0, 0);
-            if (dunk) ring(R.dunkInner, 0, 0);
-            burst(dunk ? B.dunk : B.bank, 0, 0, 0, e.n);
+            const hx = e.hx ?? 0;
+            const hy = e.hy ?? 0;
+            ring(dunk ? R.dunk : R.bank, hx, hy);
+            if (dunk) ring(R.dunkInner, hx, hy);
+            burst(dunk ? B.dunk : B.bank, hx, hy, 0, e.n);
             addShake((dunk ? S.dunk : S.bank) + e.n * S.perBlock);
-            say('word.points', 'points', 0, 0, 0, { n: e.points });
-            if (e.streak > 1) say('word.streak', 'streak', 0, 0, 0, { n: e.streak });
+            say('word.points', 'points', hx, hy, 0, { n: e.points });
+            if (e.streak > 1) say('word.streak', 'streak', hx, hy, 0, { n: e.streak });
+            lastHole = [hx, hy];
             if (dunk) {
-              say('word.dunk', 'dunk', 0, 0, 0);
+              say('word.dunk', 'dunk', hx, hy, 0);
               hoopFlash = looks.hoopFlashTime;
             }
             break;
           }
+          case 'decoyPop':
+            burst(B.decoyPop, e.x, e.y, e.z);
+            addShake(S.decoyPop);
+            break;
+          case 'palSave':
+            burst(B.palSave, e.x, e.y, e.z);
+            break;
           case 'hit':
             burst(B.hit, e.x, e.y, 0);
             addShake(S.hit);
@@ -163,8 +179,9 @@ export function createEffects(scene, mats, looks, wordsLayer) {
           case 'style':
             if (e.value > 0) {
               const big = looks.words.style;
-              say('word.style', 'style', 0, 0, 0, { move: t('style.' + e.move), n: e.earned }, big.size + big.perValue * e.value);
-              burst(B.style, 0, 0, 0, e.value);
+              const [hx, hy] = lastHole;
+              say('word.style', 'style', hx, hy, 0, { move: t('style.' + e.move), n: e.earned }, big.size + big.perValue * e.value);
+              burst(B.style, hx, hy, 0, e.value);
             }
             break;
           case 'doubleJump':

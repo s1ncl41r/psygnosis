@@ -47,6 +47,13 @@ const loopGroup = (rules) => ['tune.loop', [
     [['tune.styleValue', { move: ['style.' + m] }], 'rules', 'style.value.' + m, 0, 10, 1]),
   ...rules.shop.items.map((id) =>
     [['tune.price', { item: [`shop.${id}.name`] }], 'rules', `shop.${id}.price`, 0, 40, 1]),
+  // (WO9) Patch up's rising price, the draft and its reroll, and when twists arrive.
+  ['tune.patchUpStep', 'rules', 'shop.patchUp.priceStep', 0, 12, 1],
+  ['tune.draftSize', 'rules', 'shop.draft.offer', 1, 6, 1],
+  ['tune.rerollPrice', 'rules', 'shop.draft.rerollPrice', 0, 20, 1],
+  ['tune.rerollStep', 'rules', 'shop.draft.rerollStep', 0, 10, 1],
+  ['tune.twistFirst', 'rules', 'twists.firstRound', 2, 12, 1],
+  ['tune.twistEvery', 'rules', 'twists.every', 1, 6, 1],
 ]];
 
 // A tuning value by path ('round.time'), and setting it.

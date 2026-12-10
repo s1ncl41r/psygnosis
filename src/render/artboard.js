@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createMaterials } from './materials/index.js';
 import {
-  buildBlock, buildCourt, buildDefender, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
+  buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
 } from './shapes.js';
 import { buildLabLights, buildLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
@@ -31,7 +31,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   const standing = [];
   if (art) {
     // Every creature (a row each) in every expression (a column each).
-    const roles = ['player', 'bumper', 'grabber', 'hugger'];
+    const roles = ['player', 'bumper', 'grabber', 'hugger', 'pal'];
     const names = Object.keys(creatures.expressions);
     const G = AB.grid;
     roles.forEach((role, ri) => {
@@ -84,6 +84,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
     ['grabber', (g) => g], ['grabber', (g) => carry(g, rules.grabber.radius)],
     ['hugger', (g) => g], ['hugger', (g) => tint(g, c.huggerClinging)],
     ['bumper', (g) => dizzy(g, rules.bumper.radius)],
+    ['pal', (g) => tint(g, c.pal)], // (WO9) grey-box Pal
   ];
   function tint(g, color, glow) {
     const body = g.getObjectByName('body');
@@ -127,7 +128,11 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   const bright = buildBlock(looks, mats);
   bright.material = mats.loot;
   bright.position.set(3.8, looks.lootSize / 2, 5.6);
-  scene.add(dim, bright);
+  // (WO9) A decoy block.
+  const decoy = buildBlock(looks, mats);
+  decoy.material = mats.decoy;
+  decoy.position.set(4.6, looks.lootSize / 2, 5.6);
+  scene.add(dim, bright, decoy);
   const ball = buildProp({ kind: 'ball', r: rules.bigBall.radius }, looks, mats);
   ball.position.set(-9, rules.bigBall.radius, 1);
   const crate = buildProp({ kind: 'crate', half: [rules.crate.half, rules.crate.half, rules.crate.half] }, looks, mats);
@@ -149,6 +154,12 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
     piece.rotation.y = k * 0.15;
     scene.add(piece);
   }
+  // (WO9) The second hole (smaller, its own hoop), and the moving hole's path round the centre.
+  const S2 = rules.builds.secondHole;
+  const hole2 = buildHole(looks, mats, S2.radius, rules.hoopHeight, 'secondHole');
+  hole2.position.set(7.2, 0, 4.6);
+  scene.add(hole2);
+  scene.add(buildHoleTrack(looks, mats, rules.twists.movingHole.radius));
 
   // Rings at half expansion, and a frozen burst of particles.
   const ringSpecs = [looks.rings.land, looks.rings.trampoline, looks.rings.slamLand, looks.rings.bank];
@@ -165,7 +176,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   }
   const P = looks.particles;
   const partGeo = new THREE.BoxGeometry(P.size, P.size, P.size);
-  ['rim', 'loot', 'white', 'danger'].forEach((name, k) => {
+  ['rim', 'loot', 'white', 'danger', 'decoy'].forEach((name, k) => {
     for (let i = 0; i < 8; i++) {
       const m = new THREE.Mesh(partGeo, mats[name]);
       const a = (i / 8) * Math.PI * 2;

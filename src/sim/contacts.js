@@ -2,6 +2,7 @@
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
 import { daze, fling, hitStop, hurt, peel, wave } from './actions.js';
+import { ownedCount, owns } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -74,7 +75,11 @@ export function updateContacts(W, actions) {
         daze(W, a, r.stompDizzy, 'squish');
         a.vz = -r.stompPush;
         W.physics.setVel(a.body, a.vx, a.vy, a.vz);
-        const power = W.feel.jumpPower * (actions.jump ? r.stompBounceHeld : r.stompBounceTap);
+        // Springy stomp (WO9): a held-jump stomp bounces higher, and gives back the double jump.
+        const springy = owns(W, 'springyStomp');
+        const held = springy ? r.shop.springyStomp.bounceHeld : r.stompBounceHeld;
+        const power = W.feel.jumpPower * (actions.jump ? held : r.stompBounceTap);
+        if (springy) p.airJumps = ownedCount(W, 'doubleJump') * r.shop.doubleJump.airJumps;
         p.vz = power;
         p.jumping = false;
         p.grounded = false;

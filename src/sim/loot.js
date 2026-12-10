@@ -68,9 +68,18 @@ export function spawnBlock(W, at) {
     noPick: 0,
     ttl: Infinity,
     holder: null,
+    decoy: false,
   };
   addBody(W, b, x, y, z, [rng.range(-s, s), rng.range(-s, s), rng.range(-s, s)]);
   W.blocks.push(b);
+  return b;
+}
+
+// (WO9) A decoy block (bought at home): dropped at a loot spot like a real block. Grabbers go for decoys first
+// and pop when they take one (src/sim/defenders/grabber.js); the player can't pick one up; never replaced.
+export function spawnDecoy(W) {
+  const b = spawnBlock(W);
+  if (b) b.decoy = true;
   return b;
 }
 
@@ -145,7 +154,7 @@ export function updateLoot(W) {
         continue;
       }
     }
-    const pickable = b.state === 'ground' || (b.state === 'loose' && b.noPick <= 0);
+    const pickable = !b.decoy && (b.state === 'ground' || (b.state === 'loose' && b.noPick <= 0));
     if (pickable && Math.hypot(b.x - p.x, b.y - p.y) < r.pickupRadius && b.z < r.pickupMaxHeight && pcz < r.pickupMaxHeight) {
       removeBody(W, b);
       b.state = 'carried';

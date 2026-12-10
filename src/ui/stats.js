@@ -16,9 +16,15 @@ export function statRows(W) {
       [t('stats.styleEarned'), s.styleEarned],
     );
     for (const [move, n] of Object.entries(s.styleBanks)) rows.push([t('stats.styleBanks', { move: t('style.' + move) }), n]);
+    const names = (ids) => (ids.length ? ids.map((id) => t(`shop.${id}.name`)).join(', ') : t('stats.boughtNone'));
     rows.push(
       [t('stats.lostAtBuzzer'), s.lostAtBuzzer],
-      [t('stats.bought'), s.bought.length ? s.bought.map((id) => t(`shop.${id}.name`)).join(', ') : t('stats.boughtNone')],
+      [t('stats.bought'), names(s.bought)],
+      // (WO9) The draft: rerolls, and every pick offered but not bought; the twists met; Pal's rescues.
+      [t('stats.rerolls'), s.rerolls],
+      [t('stats.skipped'), names(s.skipped)],
+      [t('stats.twists'), W.run?.twists.length ? W.run.twists.map((id) => t(`twist.${id}.name`)).join(', ') : t('stats.boughtNone')],
+      [t('stats.palSaves'), s.palSaves],
     );
   }
   rows.push(

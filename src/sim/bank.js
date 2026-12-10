@@ -15,17 +15,19 @@ export function updateStreak(W) {
   W.mult = 1;
 }
 
+// Banks in whichever hole the player is in (WO9: there can be two, and the main one can move).
 export function updateBank(W) {
   const p = W.player;
   const r = W.rules;
   if (!W.chain.length) return;
-  if (Math.hypot(p.x, p.y) >= r.bankRadius + p.radius) return;
+  const hole = W.holes.find((h) => Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius);
+  if (!hole) return;
   const centre = p.z + p.radius;
-  if (centre > r.dunkMinHeight && !p.grounded) bank(W, true);
-  else if (centre < r.bankMaxHeight) bank(W, false);
+  if (centre > r.dunkMinHeight && !p.grounded) bank(W, true, hole);
+  else if (centre < r.bankMaxHeight) bank(W, false, hole);
 }
 
-function bank(W, dunk) {
+function bank(W, dunk, hole) {
   const r = W.rules;
   const p = W.player;
   const n = W.chain.length;
@@ -54,17 +56,18 @@ function bank(W, dunk) {
   // A banked block is replaced at once.
   if (W.options.respawn) for (let i = 0; i < n; i++) spawnBlock(W);
   hitStop(W, dunk ? W.feel.hitStop.dunk : W.feel.hitStop.bank);
-  W.emit({ type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y });
+  // hx, hy: the hole's centre (where the rings and words go); main: the main hole or the second one.
+  W.emit({ type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y, hx: hole.x, hy: hole.y, main: hole.main });
 
-  // Throw back defenders near the bank, and anything clinging on.
+  // Throw back defenders near the hole, and anything clinging on.
   const reach = dunk ? r.dunkPulse : r.bankPulse;
   for (const d of W.defenders) {
-    const m = Math.hypot(d.x, d.y);
+    const m = Math.hypot(d.x - hole.x, d.y - hole.y);
     const clinging = d.latched;
     if (!clinging && m >= reach) continue;
     if (clinging) peel(W, d, p.x, p.y);
     daze(W, d, r.bankDizzy, null);
     const horiz = (clinging ? r.bankThrowLatched : r.bankThrow * (1 - m / reach) + r.bankThrowMin) * (dunk ? r.dunkThrowScale : 1);
-    fling(W, d, 0, 0, horiz, dunk ? r.dunkUp : r.bankUp);
+    fling(W, d, hole.x, hole.y, horiz, dunk ? r.dunkUp : r.bankUp);
   }
 }

@@ -3,6 +3,7 @@
 
 import { daze, scatter, unlatch } from '../actions.js';
 import { steer } from './common.js';
+import { owns } from '../owned.js';
 
 export function updateHugger(W, d, ctx) {
   const h = W.rules.hugger;
@@ -26,7 +27,8 @@ export function updateClinging(W, d) {
   d.x = x; d.y = y; d.z = z;
   d.yaw = a + Math.PI;
   if (d.popT <= 0) {
-    d.popT = h.shakeEvery;
+    // Sticky stack (WO9): blocks shake loose half as often.
+    d.popT = h.shakeEvery * (owns(W, 'stickyStack') ? W.rules.shop.stickyStack.shakeScale : 1);
     if (scatter(W, 1)) W.emit({ type: 'drop', x: p.x, y: p.y, reason: 'hug' });
   }
   if (d.tm <= 0) {

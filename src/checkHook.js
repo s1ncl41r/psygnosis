@@ -12,8 +12,10 @@ import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, audio, soundLog, seed, tables, art }) {
   const hook = {
     seed,
-    // The home between rounds (WO8): whether it is showing, and which row is chosen (an item id or 'next').
-    home: () => ({ open: home.open, selected: home.selected }),
+    // The home between rounds (WO8): whether it is showing, which row is chosen (an item id, 'reroll' or
+    // 'next'), and (WO9) every row in order; and whether the sandbox bar is showing.
+    home: () => ({ open: home.open, selected: home.selected, rows: home.rows }),
+    sandboxBarShown: () => !document.getElementById('sandbox').hidden,
     // Creature art (WO6), or null with looks.creatureArt off. What is drawn, after the last drawn frame:
     //   expressions(): { player: name, <defender id>: name }; glow(): the same, each creature's glow;
     //   crown(): the player creature's crown { x, y, z } (sim axes); gut(id): where a grabber holds a stolen
@@ -58,8 +60,8 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     //   { type: 'addDefender', kind, at: [x, y] }, { type: 'addBlocks', n, at: [x, y, z?] },
     //   { type: 'addProp', kind, at }, { type: 'clearDefenders' }, { type: 'clearProps' },
     //   { type: 'teleport', x, y, z? }, { type: 'throwBlock', id, v: [x, y, z] } (checks only).
-    //   The loop (WO8): { type: 'buy', item }, { type: 'nextRound' }, and (checks only)
-    //   { type: 'set', hp?, maxHp?, loot?, style?, timeLeft? }.
+    //   The loop (WO8): { type: 'buy', item }, { type: 'nextRound' }, (WO9) { type: 'reroll' }, and (checks only)
+    //   { type: 'set', hp?, maxHp?, loot?, style?, timeLeft?, offer?: [ids], round?, twists?: [ids], nextTwist? }.
     command: (c) => world().commands.push(JSON.parse(JSON.stringify(c))),
     // Stop real time from moving the sim; from then on only advance() and frame() step it.
     hold: () => clock.hold(),

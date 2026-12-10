@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
 import { createMaterials } from './materials/index.js';
-import { buildBlock, buildCourt, buildDefender, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
+import { buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
 import { createSkins } from './materials/skins.js';
 import { buildLabLights, buildLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
@@ -81,8 +81,17 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
   const keyDir = new THREE.Vector3();
   const crown = new THREE.Vector3();
   const gut = new THREE.Vector3();
-  const bankRing = court.getObjectByName('bankRing');
-  const hoop = court.getObjectByName('hoop');
+  // The holes (WO9): the main one (it can drift), a second one shown once bought, and the drift's path.
+  const mainHole = court.getObjectByName('hole');
+  const second = rules.builds.secondHole;
+  const secondHole = buildHole(looks, mats, second.radius, rules.hoopHeight, 'secondHole');
+  secondHole.position.set(second.x, 0, second.y);
+  secondHole.visible = false;
+  scene.add(secondHole);
+  const holeTrack = buildHoleTrack(looks, mats, rules.twists.movingHole.radius);
+  holeTrack.visible = false;
+  scene.add(holeTrack);
+  const holeParts = [mainHole, secondHole].map((g) => ({ ring: g.getObjectByName('bankRing'), hoop: g.getObjectByName('hoop') }));
   const wall = buildWall(looks, mats);
   scene.add(wall);
   // The grey-box ball: drawn only with creature art off, but always kept, because the WO2 squash spring
@@ -143,10 +152,10 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       body.material.color.setHex(hot ? (d.st === 'wind' && flashOn ? c.white : c.danger) : c.bumper);
       body.material.emissive.setHex(hot ? c.dangerGlow : 0);
       if (d.st === 'wind') model.position.set(rng.range(-1, 1) * looks.windupShake, 0, rng.range(-1, 1) * looks.windupShake);
-    } else if (d.type === 'hugger') {
+    } else if (d.type === 'hugger' || d.type === 'pal') {
       const s = 1 + Math.sin(d.wob) * looks.huggerPulse;
       body.scale.set(s, 2 - s, s);
-      body.material.color.setHex(d.latched ? c.huggerClinging : c.hugger);
+      body.material.color.setHex(d.type === 'pal' ? c.pal : d.latched ? c.huggerClinging : c.hugger);
     }
   }
 
@@ -204,7 +213,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
 
       blocks.sync(W.blocks, (b, m) => {
         const bright = b.state !== 'ground';
-        m.material = bright ? mats.loot : mats.lootDim;
+        m.material = b.decoy ? mats.decoy : bright ? mats.loot : mats.lootDim;
         m.visible = true;
         m.scale.setScalar(1);
         if (b.state === 'carried') return; // the stack places it below
@@ -212,14 +221,17 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
           const d = W.defenders.find((q) => q.id === b.holder);
           // With creature art the stolen block sits in the grabber's gut, where the nucleus is.
           const size = art && d ? beings.gut(d.id, gut) : null;
+          // A greedy grabber's second block (WO9) sits above the first.
+          const up = d && b.id === d.loot2 ? looks.secondLootUp : 0;
           if (size) {
             m.position.copy(gut);
+            m.position.y += up * size;
             m.scale.setScalar(size / looks.lootSize);
             m.rotation.set(time * creatures.gutSpin[0], time * creatures.gutSpin[1], 0);
             return;
           }
           if (d) {
-            placeAt(m, d.x, d.y, d.z + d.r + rules.grabber.carryLift);
+            placeAt(m, d.x, d.y, d.z + d.r + rules.grabber.carryLift + up * looks.lootSize);
             m.rotation.set(0, time * looks.stolenSpin, 0);
           }
           return;
@@ -234,23 +246,31 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       // The stack starts on the creature's crown (sim axes); grey-box: on top of the ball.
       const base = art ? beings.crown(crown) : null;
       stack.update(dt, W, base ? base.x : x, base ? base.z : y, base ? base.y : z + p.radius * 2, (id) => blocks.get(id));
-      defenders.sync(W.defenders, (d, g) => drawDefender(d, g, alpha));
+      defenders.sync(W.defenders.concat(W.pals), (d, g) => drawDefender(d, g, alpha));
       props.sync(W.props, (q, m) => {
         placeAt(m, lerp(q.prevX, q.x, alpha), lerp(q.prevY, q.y, alpha), lerp(q.prevZ, q.z, alpha));
         turnTo(m, q.q);
       });
       setWall(wall, looks, W.banked);
 
-      // The bank ring and hoop light up while the player carries a stack.
+      // The holes sit where the sim says (the main one drifts with the moving-hole twist; WO9).
+      const [h0, h1] = W.holes;
+      mainHole.position.set(h0.x, 0, h0.y);
+      secondHole.visible = !!h1;
+      holeTrack.visible = !!W.run?.twists.includes('movingHole');
+
+      // The bank rings and hoops light up while the player carries a stack.
       const carrying = W.chain.length > 0;
       const c = looks.colors;
       mats.bankRing.color.setHex(carrying ? c.bankRingLit : c.bankRing);
       mats.bankRing.emissive.setHex(carrying ? c.bankRingGlow : 0);
-      bankRing.scale.setScalar(carrying ? 1 + Math.sin(time * looks.bankPulseRate) * looks.bankPulse : 1);
       const flash = effects.hoopFlash;
       mats.hoop.emissive.setHex(flash > 0 || carrying ? c.hoopFlash : 0);
       mats.hoop.emissiveIntensity = flash > 0 ? 1 : 0.35;
-      hoop.scale.setScalar(1 + flash * looks.hoopFlashGrow);
+      for (const h of holeParts) {
+        h.ring.scale.setScalar(carrying ? 1 + Math.sin(time * looks.bankPulseRate) * looks.bankPulse : 1);
+        h.hoop.scale.setScalar(1 + flash * looks.hoopFlashGrow);
+      }
 
       effects.update(dt, W, player, follow.camera, size);
       follow.update(x, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));

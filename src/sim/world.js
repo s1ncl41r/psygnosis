@@ -14,8 +14,10 @@ import { updateBank, updateStreak } from './bank.js';
 import { updateContacts, throwOffClinging } from './contacts.js';
 import { DEFENDER_TYPES, removeDefender, settleDefenders, spawnDefender, updateDefenders, updateHeat } from './defenders/index.js';
 import { addProp, clearProps, settleProps } from './props.js';
-import { buy, heatBase, newRun, nextRound, startDefenders, updateBuzzer, updateRound } from './round.js';
+import { buy, heatBase, newRun, nextRound, reroll, startDefenders, updateBuzzer, updateRound } from './round.js';
 import { STYLE_MOVES, updateStyle } from './style.js';
+import { makeHoles, updateHoles } from './holes.js';
+import { palContacts, settlePals, updatePals } from './pal.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
 export const MODES = ['sandbox', 'run', 'endless'];
@@ -33,6 +35,10 @@ export function newStats(mode) {
     styleBanks: Object.fromEntries(STYLE_MOVES.map((m) => [m, 0])),
     lostAtBuzzer: 0,
     bought: [],
+    // (WO9) Rerolls bought at home, picks offered but not bought (shop ids, in order), and Pal's rescues.
+    rerolls: 0,
+    skipped: [],
+    palSaves: 0,
     time: 0,
     banks: 0,
     blocksBanked: 0,
@@ -74,11 +80,18 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     rngScatter: rng.fork('scatter'),
     rngDefenders: rng.fork('defenders'),
     rngProps: rng.fork('props'),
+    // (WO9) The home's draft and the twists.
+    rngShop: rng.fork('shop'),
+    rngTwists: rng.fork('twists'),
     nextId: 1,
     player: null,
     blocks: [],
     chain: [],
     defenders: [],
+    // (WO9) Pal (bought at home): friendly, kept apart from the defenders (src/sim/pal.js).
+    pals: [],
+    // (WO9) The holes the player banks in (src/sim/holes.js); made below.
+    holes: [],
     props: [],
     respawn: [],
     score: 0,
@@ -91,6 +104,8 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     run: mode === 'run' ? newRun(rules) : null,
     heatTimer: 0,
     spawnSeq: 0,
+    // The bumper-herd twist's own count of new defenders (WO9).
+    herdSeq: 0,
     hitStopSteps: 0,
     events: [],
     commands: [],
@@ -107,6 +122,7 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     for (const q of W.defenders) if (q.latched) q.tm -= rules.hugger.jumpShortens;
   };
   W.onTackleStart = () => throwOffClinging(W);
+  W.holes = makeHoles(W);
 
   W.player = createPlayer(W, looks.playerRadius, rules.playerStart[0], rules.playerStart[1]);
   if (scene !== 'empty') {
@@ -139,7 +155,7 @@ function resetPlayer(W) {
 function holdStill(W) {
   const p = W.player;
   p.prevX = p.x; p.prevY = p.y; p.prevZ = p.z;
-  for (const list of [W.blocks, W.defenders, W.props]) {
+  for (const list of [W.blocks, W.defenders, W.pals, W.props]) {
     for (const t of list) { t.prevX = t.x; t.prevY = t.y; t.prevZ = t.z; }
   }
 }
@@ -163,15 +179,24 @@ function runCommands(W) {
       if (b && b.body !== null) W.physics.setVel(b.body, c.v[0], c.v[1], c.v[2]);
     }
     else if (c.type === 'buy') buy(W, c.item);
+    else if (c.type === 'reroll') reroll(W);
     else if (c.type === 'nextRound') nextRound(W, resetPlayer);
     else if (c.type === 'set') {
-      // Checks only: set health, max health, the run's wallet or its time left.
+      // Checks only: set health, max health, the run's wallet or its time left; (WO9) this visit's offer, the
+      // round number, the twists in force or the one coming next.
       if (c.hp !== undefined) W.hp = c.hp;
       if (c.maxHp !== undefined) W.maxHp = c.maxHp;
       if (W.run) {
         if (c.loot !== undefined) W.run.wallet.loot = c.loot;
         if (c.style !== undefined) W.run.wallet.style = c.style;
         if (c.timeLeft !== undefined) W.run.timeLeft = c.timeLeft;
+        if (c.offer !== undefined) {
+          W.run.offer = c.offer.slice();
+          W.run.taken = [];
+        }
+        if (c.round !== undefined) W.run.round = W.stats.rounds = c.round;
+        if (c.twists !== undefined) W.run.twists = c.twists.slice();
+        if (c.nextTwist !== undefined) W.run.nextTwist = c.nextTwist;
       }
     } else if (c.type === 'teleport') {
       const p = W.player;
@@ -213,16 +238,20 @@ export function stepWorld(W, actions) {
   const speedFactor = Math.max(rules.minSpeedFactor, 1 - carry * rules.weightPerBlock) * rules.hugger.slowEach ** clinging;
   const jumpFactor = Math.max(rules.minJumpFactor, 1 - carry * rules.jumpLossPerBlock);
 
+  if (W.run) updateHoles(W);
   playerIntent(W, actions, speedFactor, jumpFactor);
   updateDefenders(W);
+  updatePals(W);
   W.physics.step();
   settleBlocks(W);
   settleDefenders(W);
+  settlePals(W);
   settleProps(W);
   playerSettle(W);
   putBackPlayer(W);
   updateContacts(W, actions);
   if (W.over) return;
+  palContacts(W);
   updateLoot(W);
   updateBank(W);
   updateStreak(W);
@@ -281,10 +310,12 @@ export function snapshot(W) {
       safe: p.safe, airJumps: p.airJumps,
     },
     defenders: W.defenders.map((d) => ({
-      ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, leaving: d.leaving,
+      ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, loot2: d.loot2, leaving: d.leaving,
       q: d.q.slice(), windup: d.windup,
     })),
-    blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, q: b.q.slice() })),
+    pals: W.pals.map((q) => ({ ...pos(q), st: q.st, target: q.target, dizzy: q.dizzy, cd: q.cd })),
+    holes: W.holes.map((h) => ({ ...h })),
+    blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, decoy: b.decoy, q: b.q.slice() })),
     props: W.props.map((q) => ({ ...pos(q), kind: q.kind, build: !!q.build, q: q.q.slice() })),
     stats: JSON.parse(JSON.stringify(W.stats)),
   };

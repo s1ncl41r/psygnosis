@@ -48,7 +48,9 @@ export default async function tuning(game) {
     }));
     const loop = await page.evaluate(() => {
       const r = globalThis.__psy.tuning().rules;
-      return 2 + Object.keys(r.style.value).length + r.shop.items.length;
+      // WO8: round time, defenders per round, style values, prices; WO9: Patch up's step, draft size, reroll
+      // price and step, twist start and spacing.
+      return 2 + Object.keys(r.style.value).length + r.shop.items.length + 6;
     });
 
     // Live effect on play: player speed and jump power, each measured, slid, measured again.
@@ -87,7 +89,8 @@ export default async function tuning(game) {
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
     expect(sliders.length === 22 + loop, `${sliders.length} sliders, want the 22 WO3 named plus ${loop} in Loop`);
-    for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price']) {
+    for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price',
+      'shop.pal.price', 'shop.patchUp.priceStep', 'shop.draft.offer', 'shop.draft.rerollPrice', 'shop.draft.rerollStep', 'twists.firstRound', 'twists.every']) {
       expect(sliders.some((s) => s.name === 'rules.' + key), `no Loop slider for rules.${key}`);
     }
     for (const s of sliders) {

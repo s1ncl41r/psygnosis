@@ -1,53 +1,83 @@
 // Grabber (cone): goes for the nearest scattered block, or steals the top of the player's stack, then runs a
 // wobbling line to the nearest exit. Reaching the exit removes the block for good. With nothing to chase,
 // it circles the player.
+// (WO9) Decoy blocks come first: a grabber goes for the nearest decoy wherever it is, and taking one pops it
+// (dizzy). With the greedy-grabbers twist grabbers move faster and steal two blocks at a time (d.loot2).
 
-import { findBlock, lostForGood, removeBody } from '../loot.js';
+import { daze } from '../actions.js';
+import { findBlock, lostForGood, removeBlock, removeBody } from '../loot.js';
+import { hasTwist } from '../owned.js';
 import { nearestExit, steer } from './common.js';
+
+function nearest(W, d, ok) {
+  let best = null;
+  let bd = Infinity;
+  for (const b of W.blocks) {
+    if (!ok(b)) continue;
+    const q = Math.hypot(b.x - d.x, b.y - d.y);
+    if (q < bd) {
+      bd = q;
+      best = b;
+    }
+  }
+  return [best, bd];
+}
+
+// A grabber takes a decoy: the decoy is gone with a pop, and the grabber is dizzy.
+function popDecoy(W, d, b) {
+  W.emit({ type: 'decoyPop', id: d.id, block: b.id, x: b.x, y: b.y, z: b.z });
+  removeBlock(W, b);
+  daze(W, d, W.rules.shop.decoy.dizzy, 'decoy');
+}
 
 export function updateGrabber(W, d, ctx) {
   const g = W.rules.grabber;
   const p = W.player;
+  const G = W.rules.twists.greedyGrabbers;
+  const greedy = hasTwist(W, 'greedyGrabbers');
+  const fast = greedy ? G.speed : 1;
   if (d.loot !== null) {
     d.exit ??= nearestExit(W, d);
     const w = Math.sin(d.wob) * g.wobble;
-    const speed = Math.min(ctx.speed * g.runSpeed, W.feel.playerSpeed * g.runCapOfPlayer);
+    const speed = Math.min(ctx.speed * g.runSpeed, W.feel.playerSpeed * g.runCapOfPlayer) * fast;
     if (steer(W, d, d.exit[0] + w, d.exit[1] - w, speed, g.runGrip) < g.exitReach) {
-      const b = findBlock(W, d.loot);
-      d.loot = null;
-      d.exit = null;
-      d.cd = g.afterGone;
-      if (b) {
+      for (const id of [d.loot, d.loot2]) {
+        const b = id === null ? null : findBlock(W, id);
+        if (!b) continue;
         b.x = d.x; b.y = d.y; b.z = d.z;
         W.stats.stolen++;
         lostForGood(W, b, 'gone');
       }
+      d.loot = null;
+      d.loot2 = null;
+      d.exit = null;
+      d.cd = g.afterGone;
     }
   } else {
-    let target = null;
-    let bd = Infinity;
-    for (const b of W.blocks) {
-      if (b.state !== 'loose' || b.noPick > 0) continue;
-      const q = Math.hypot(b.x - d.x, b.y - d.y);
-      if (q < bd) {
-        bd = q;
-        target = b;
-      }
-    }
-    if (bd > g.blockSightRange && W.chain.length) {
-      const dist = steer(W, d, ctx.px, ctx.py, ctx.speed * g.chaseSpeed, g.grip);
+    const [decoy] = nearest(W, d, (b) => b.decoy && b.state === 'ground');
+    const [target, bd] = decoy ? [decoy, 0] : nearest(W, d, (b) => b.state === 'loose' && b.noPick <= 0 && !b.decoy);
+    if (!decoy && bd > g.blockSightRange && W.chain.length) {
+      const dist = steer(W, d, ctx.px, ctx.py, ctx.speed * g.chaseSpeed * fast, g.grip);
       if (dist < d.r + p.radius + g.stealReach && d.cd <= 0) {
-        const id = W.chain.pop();
-        const b = findBlock(W, id);
-        b.state = 'stolen';
-        b.holder = d.id;
-        d.loot = id;
+        const take = () => {
+          const id = W.chain.pop();
+          const b = findBlock(W, id);
+          b.state = 'stolen';
+          b.holder = d.id;
+          return id;
+        };
+        d.loot = take();
+        d.loot2 = greedy && G.steal > 1 && W.chain.length ? take() : null;
         d.exit = null;
         d.grace = g.stealGrace;
-        W.emit({ type: 'steal', id: d.id, block: id, x: p.x, y: p.y });
+        W.emit({ type: 'steal', id: d.id, block: d.loot, n: d.loot2 === null ? 1 : 2, x: p.x, y: p.y });
       }
     } else if (target) {
-      if (steer(W, d, target.x, target.y, ctx.speed * g.chaseSpeed, g.grip) < d.r + g.grabReach && d.cd <= 0) {
+      if (steer(W, d, target.x, target.y, ctx.speed * g.chaseSpeed * fast, g.grip) < d.r + g.grabReach && d.cd <= 0) {
+        if (target.decoy) {
+          popDecoy(W, d, target);
+          return;
+        }
         removeBody(W, target);
         target.state = 'stolen';
         target.holder = d.id;
@@ -59,7 +89,7 @@ export function updateGrabber(W, d, ctx) {
       }
     } else {
       const a = d.wob * g.circleSpin;
-      steer(W, d, ctx.px + Math.cos(a) * g.circleRadius, ctx.py + Math.sin(a) * g.circleRadius, ctx.speed, g.circleGrip);
+      steer(W, d, ctx.px + Math.cos(a) * g.circleRadius, ctx.py + Math.sin(a) * g.circleRadius, ctx.speed * fast, g.circleGrip);
     }
   }
   if (Math.hypot(d.vx, d.vy) > 0.5) d.yaw = Math.atan2(d.vy, d.vx);

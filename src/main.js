@@ -96,6 +96,8 @@ async function bootGame() {
     setPaused(false);
     tuning.setMode(mode);
     modeBtn.textContent = mode === 'sandbox' ? t('mode.toRun') : t('mode.toSandbox');
+    // (WO9) The sandbox bar hands out free loot: it shows in the sandbox only.
+    $('sandbox').hidden = mode !== 'sandbox';
   }
   // The button switches between the sandbox and the run; the shelved endless mode goes back to the sandbox.
   modeBtn.addEventListener('click', () => {

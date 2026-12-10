@@ -110,7 +110,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       // Defenders: build new ones, drop gone ones.
       const seen = new Set();
       const latched = W.defenders.filter((d) => d.latched);
-      for (const d of W.defenders) {
+      // Pal (WO9) is drawn like a defender: a creature of its own recipe.
+      for (const d of W.defenders.concat(W.pals)) {
         seen.add(d.id);
         let c = defenders.get(d.id);
         if (!c) {

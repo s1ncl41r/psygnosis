@@ -31,6 +31,10 @@ const EVENT_SOUNDS = {
   bought: () => ['buy'],
   doubleJump: () => ['doubleJump'],
   trampoline: () => ['trampoline'],
+  // (WO9)
+  rerolled: () => ['reroll'],
+  decoyPop: () => ['decoyPop'],
+  palSave: () => ['pal'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).
