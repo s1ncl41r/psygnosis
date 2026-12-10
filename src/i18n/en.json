@@ -5,9 +5,9 @@
     "note": "The game's name. Keep it short; it shows in the tab."
   },
   "hint.controls": {
-    "text": "Move: left stick or WASD · Pause: Start or Esc",
+    "text": "Move: left stick or WASD · Jump: south button or Space · Tackle (slam in the air): west or east button, or Shift or K · Pause: Start or Esc",
     "where": "Bottom of the screen during play",
-    "note": "Grey-box control reminder. Names the real buttons, so keep the button names if you translate."
+    "note": "Grey-box control reminder. South, west and east are the pad's face buttons by position (A, X, B on an Xbox pad). Keep the key and button names if you translate."
   },
   "pause.title": {
     "text": "Paused",

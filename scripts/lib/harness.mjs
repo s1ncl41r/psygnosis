@@ -79,8 +79,8 @@ export async function runIfMain(metaUrl, check) {
   let game;
   try {
     game = await startGame();
-    await check(game);
-    console.log(`pass ${name} (SEED=${SEED})`);
+    const note = await check(game);
+    console.log(`pass ${name} (SEED=${SEED})${note ? ': ' + note : ''}`);
   } catch (err) {
     console.log(`FAIL ${name} (SEED=${SEED}): ${err instanceof CheckFailure ? err.message : err.stack}`);
     process.exitCode = 1;

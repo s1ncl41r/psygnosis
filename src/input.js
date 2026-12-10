@@ -1,8 +1,15 @@
-// The only file that reads the pad or keyboard. Everything else asks for game actions:
-//   move  [x, y], length 0..1. x+ is right, y+ is toward the camera (stick down).
-//   act   held; actPressed is true on the read where it went down.
-//   pause held; pausePressed likewise.
-// Scripted input (for checks) is fed as raw device state and goes through the same mapping.
+// The only file that reads (or rumbles) the pad, or reads the keyboard. Everything else asks for game actions:
+//   move           [x, y], length 0..1. x+ is right, y+ is toward the camera (stick down).
+//   jump           held. jumpPressed: a press since the last sim step took one.
+//   tacklePressed  a press since the last sim step took one.
+//   pause          held. pausePressed likewise.
+//
+// Press latch: poll() samples devices once per frame and latches every new press. take() hands the latched
+// presses to exactly one sim step and clears them, so a press on a frame with no sim step waits for the next
+// step, and a frame with several steps gives it to the first only. Held state is whatever the last poll saw.
+// Keyboard presses latch on keydown itself, so a tap shorter than a frame still counts.
+//
+// Scripted input (for checks) is fed as raw device state and goes through the same mapping and latch.
 
 import { feel } from './tuning/feel.js';
 
@@ -10,15 +17,21 @@ import { feel } from './tuning/feel.js';
 const PAD_AXIS_X = 0;
 const PAD_AXIS_Y = 1;
 const PAD_SOUTH = 0;
+const PAD_EAST = 1;
+const PAD_WEST = 2;
 const PAD_START = 9;
 
-const KEYS_LEFT = ['KeyA', 'ArrowLeft'];
-const KEYS_RIGHT = ['KeyD', 'ArrowRight'];
-const KEYS_UP = ['KeyW', 'ArrowUp'];
-const KEYS_DOWN = ['KeyS', 'ArrowDown'];
-const KEYS_ACT = ['Space'];
-const KEYS_PAUSE = ['Escape'];
-const HANDLED = new Set([...KEYS_LEFT, ...KEYS_RIGHT, ...KEYS_UP, ...KEYS_DOWN, ...KEYS_ACT, ...KEYS_PAUSE]);
+const KEYS = {
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  jump: ['Space'],
+  tackle: ['ShiftLeft', 'ShiftRight', 'KeyK'],
+  pause: ['Escape'],
+};
+const PRESS_ACTIONS = ['jump', 'tackle', 'pause'];
+const HANDLED = new Set(Object.values(KEYS).flat());
 
 // Radial dead zone: inside it reads zero; outside it is rescaled so the edge of the zone is 0 and full tilt is 1.
 export function applyDeadZone(x, y, deadZone) {
@@ -28,11 +41,22 @@ export function applyDeadZone(x, y, deadZone) {
   return [(x / mag) * scaled, (y / mag) * scaled];
 }
 
+const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, pause: false });
+
 export function createInput(target = globalThis.window) {
   const down = new Set();
+  // Presses latched since the last take(): action -> true.
+  const latched = { jump: false, tackle: false, pause: false };
+  // Held state from the last poll.
+  let held = { jump: false, tackle: false, pause: false };
+  let move = [0, 0];
+  // Raw device view from the last poll, for the Dev screen.
+  let raw = { padId: null, stick: [0, 0], buttons: [], keys: [] };
+  // Scripted input: a state, and how many more polls it lasts (Infinity = until cleared).
   let script = null;
-  let prevAct = false;
-  let prevPause = false;
+  let scriptReads = 0;
+  // Counts of presses delivered to sim steps, for the Dev screen.
+  const delivered = { jump: 0, tackle: 0, pause: 0 };
 
   const anyDown = (codes) => codes.some((c) => down.has(c));
 
@@ -40,6 +64,9 @@ export function createInput(target = globalThis.window) {
     target.addEventListener('keydown', (e) => {
       if (!HANDLED.has(e.code)) return;
       e.preventDefault();
+      if (!e.repeat) {
+        for (const a of PRESS_ACTIONS) if (KEYS[a].includes(e.code)) latched[a] = true;
+      }
       down.add(e.code);
     });
     target.addEventListener('keyup', (e) => {
@@ -56,55 +83,110 @@ export function createInput(target = globalThis.window) {
     return null;
   }
 
-  function readDevices() {
+  // Sample devices once: update held state, latch new presses. Call once per frame.
+  function poll() {
+    let stick;
+    let state;
     if (script) {
-      return {
-        stick: script.stick ?? [0, 0],
-        keys: [0, 0],
-        act: !!script.act,
-        pause: !!script.pause,
+      const s = script;
+      stick = s.stick ?? [0, 0];
+      state = { jump: !!s.jump, tackle: !!s.tackle, pause: !!s.pause };
+      raw = { padId: 'scripted', stick, buttons: [], keys: [] };
+      scriptReads -= 1;
+      if (scriptReads <= 0) {
+        script = { ...NEUTRAL };
+        scriptReads = Infinity;
+      }
+      move = applyDeadZone(stick[0], stick[1], feel.stickDeadZone);
+    } else {
+      const pad = readPad();
+      stick = pad ? [pad.axes[PAD_AXIS_X] ?? 0, pad.axes[PAD_AXIS_Y] ?? 0] : [0, 0];
+      const btn = (i) => !!pad?.buttons[i]?.pressed;
+      state = {
+        jump: anyDown(KEYS.jump) || btn(PAD_SOUTH),
+        tackle: anyDown(KEYS.tackle) || btn(PAD_WEST) || btn(PAD_EAST),
+        pause: anyDown(KEYS.pause) || btn(PAD_START),
       };
+      raw = {
+        padId: pad ? pad.id : null,
+        stick,
+        buttons: pad ? pad.buttons.map((b) => b.value) : [],
+        keys: [...down],
+      };
+      move = applyDeadZone(stick[0], stick[1], feel.stickDeadZone);
+      if (move[0] === 0 && move[1] === 0) {
+        const kx = (anyDown(KEYS.right) ? 1 : 0) - (anyDown(KEYS.left) ? 1 : 0);
+        const ky = (anyDown(KEYS.down) ? 1 : 0) - (anyDown(KEYS.up) ? 1 : 0);
+        if (kx !== 0 || ky !== 0) {
+          const len = Math.hypot(kx, ky);
+          move = [kx / len, ky / len];
+        }
+      }
     }
-    const pad = readPad();
-    const stick = pad ? [pad.axes[PAD_AXIS_X] ?? 0, pad.axes[PAD_AXIS_Y] ?? 0] : [0, 0];
-    const keys = [
-      (anyDown(KEYS_RIGHT) ? 1 : 0) - (anyDown(KEYS_LEFT) ? 1 : 0),
-      (anyDown(KEYS_DOWN) ? 1 : 0) - (anyDown(KEYS_UP) ? 1 : 0),
-    ];
-    return {
-      stick,
-      keys,
-      act: anyDown(KEYS_ACT) || !!pad?.buttons[PAD_SOUTH]?.pressed,
-      pause: anyDown(KEYS_PAUSE) || !!pad?.buttons[PAD_START]?.pressed,
+    for (const a of PRESS_ACTIONS) {
+      if (state[a] && !held[a]) latched[a] = true;
+    }
+    held = state;
+  }
+
+  // Hand latched presses to one sim step and clear them. Call once per sim step.
+  function take() {
+    const actions = {
+      move: [move[0], move[1]],
+      jump: held.jump,
+      jumpPressed: latched.jump,
+      tacklePressed: latched.tackle,
+      pause: held.pause,
+      pausePressed: latched.pause,
     };
+    for (const a of PRESS_ACTIONS) {
+      if (latched[a]) delivered[a] += 1;
+      latched[a] = false;
+    }
+    return actions;
   }
 
   return {
-    // Sample devices and return game actions. Call once per frame (or once per scripted step).
+    poll,
+    take,
+    // One poll and one take: for code that steps the sim once per read (checks' advance()).
     read() {
-      const d = readDevices();
-      let move = applyDeadZone(d.stick[0], d.stick[1], feel.stickDeadZone);
-      if (move[0] === 0 && move[1] === 0 && (d.keys[0] !== 0 || d.keys[1] !== 0)) {
-        const len = Math.hypot(d.keys[0], d.keys[1]);
-        move = [d.keys[0] / len, d.keys[1] / len];
-      }
-      const actions = {
-        move,
-        act: d.act,
-        actPressed: d.act && !prevAct,
-        pause: d.pause,
-        pausePressed: d.pause && !prevPause,
-      };
-      prevAct = d.act;
-      prevPause = d.pause;
-      return actions;
+      poll();
+      return take();
     },
-    // Fake a controller: { stick: [x, y], act, pause }, raw like a real pad. Replaces real devices until cleared.
-    feed(state) {
-      script = { ...state };
+    // Fake a controller: { stick: [x, y], jump, tackle, pause }, raw like a real pad. Replaces real devices.
+    // reads: how many polls it lasts before the fake pad goes neutral (default: until cleared or fed again).
+    feed(state, reads = Infinity) {
+      script = { ...NEUTRAL, ...state };
+      scriptReads = reads;
     },
     clearFeed() {
       script = null;
+    },
+    // Ask the pad to rumble. strong, weak: 0..1. Skipped silently where the browser or pad can't.
+    rumble(strong, weak, ms) {
+      if (script) return;
+      const pad = readPad();
+      const act = pad?.vibrationActuator;
+      if (!act || typeof act.playEffect !== 'function') return;
+      const clamp = (v) => Math.max(0, Math.min(1, v));
+      act
+        .playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(strong), weakMagnitude: clamp(weak) })
+        .catch(() => {});
+    },
+    // Everything the Dev screen shows about devices.
+    debug() {
+      return {
+        padId: raw.padId,
+        rawStick: raw.stick,
+        stick: move,
+        deadZone: feel.stickDeadZone,
+        buttons: raw.buttons,
+        keys: raw.keys,
+        held: { ...held },
+        latched: { ...latched },
+        delivered: { ...delivered },
+      };
     },
   };
 }

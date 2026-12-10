@@ -10,5 +10,13 @@ export function createMaterials(looks) {
     rim: solid(c.rim, r.rim),
     player: solid(c.player, r.player),
     playerDot: solid(c.playerDot, r.playerDot),
+    // Unlit, see-through flash for effects on the court. Each effect clones it to fade its own opacity.
+    impactRing: new THREE.MeshBasicMaterial({
+      color: c.impactRing,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   };
 }

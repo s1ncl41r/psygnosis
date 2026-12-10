@@ -22,6 +22,7 @@ export const looks = {
     sunLight: 0xffffff,
     fillSky: 0xdde4ee,
     fillGround: 0x3a3c40,
+    impactRing: 0xf2f2f2,
   },
   roughness: {
     court: 0.95,
@@ -55,4 +56,37 @@ export const looks = {
   camLookAhead: 0.15,
 
   maxPixelRatio: 2,
+
+  // Squash and stretch: the ball's height scale s, with width 1/sqrt(s) so volume stays the same.
+  // A spring pulls s back to its rest value; kicks push it on events.
+  squash: {
+    // Spring stiffness (per second squared) and damping (per second). Underdamped: it wobbles once and settles.
+    stiffness: 260,
+    damping: 13,
+    // Rest value on the ground and in the air, and during tackle and slide (flattened).
+    rest: 1,
+    tackleRest: 0.72,
+    // Kicks to the spring's speed: stretch on jump; squash on landing, per unit of impact speed.
+    jumpKick: 5,
+    landKickPerSpeed: 0.55,
+    slamLandKickPerSpeed: 0.3,
+    tackleKick: -4,
+    // Limits on s.
+    min: 0.55,
+    max: 1.4,
+    // The spring runs in substeps of at most subStep seconds, and ignores frame time beyond maxFrame.
+    subStep: 1 / 120,
+    maxFrame: 0.1,
+  },
+
+  // Expanding rings on the court for hard landings and slam landings.
+  rings: {
+    // Landings at or above this impact speed (units per second) show the small ring.
+    hardLandSpeed: 9,
+    land: { from: 0.4, to: 1.6, width: 0.12, time: 0.3, opacity: 0.55 },
+    slamLand: { from: 0.5, to: 4.2, width: 0.28, time: 0.45, opacity: 0.8 },
+    segments: 48,
+    // Lifts the ring off the court so it never flickers into it.
+    lift: 0.01,
+  },
 };

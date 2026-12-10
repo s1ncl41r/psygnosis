@@ -31,10 +31,14 @@ export function buildCourt(looks, mats) {
 }
 
 // A sphere with a small dark dot on its front (local +x), so facing is visible.
+// The group's child named 'squash' is pivoted at the ball's lowest point: scale it to squash and stretch.
 export function buildPlayer(looks, mats) {
   const r = looks.playerRadius;
   const group = new THREE.Group();
   group.name = 'player';
+  const squash = new THREE.Group();
+  squash.name = 'squash';
+  group.add(squash);
 
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(r, looks.playerSegments, looks.playerSegments / 2),
@@ -43,12 +47,30 @@ export function buildPlayer(looks, mats) {
   body.position.y = r;
   body.castShadow = true;
   body.receiveShadow = true;
-  group.add(body);
+  squash.add(body);
 
   const dot = new THREE.Mesh(new THREE.SphereGeometry(looks.dotRadius, looks.dotSegments, looks.dotSegments / 2), mats.playerDot);
   dot.position.set(r - looks.dotInset, r, 0);
   dot.castShadow = false;
-  group.add(dot);
+  squash.add(dot);
 
   return group;
+}
+
+// Squash or stretch a built player: s is the height scale, width is 1/sqrt(s) so volume is kept.
+export function setSquash(player, s) {
+  const w = 1 / Math.sqrt(s);
+  player.getObjectByName('squash').scale.set(w, s, w);
+}
+
+// A flat ring lying on the court, at its full size spec.to; scale it down to animate it outward.
+// mat: a material (effects pass their own clone of the library's impactRing to fade it).
+export function buildRing(looks, spec, mat) {
+  const geo = new THREE.RingGeometry(spec.to - spec.width, spec.to, looks.rings.segments);
+  geo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(geo, mat);
+  ring.name = 'ring';
+  ring.position.y = looks.rings.lift;
+  ring.renderOrder = 1;
+  return ring;
 }

@@ -25,8 +25,8 @@ try {
   for (const name of names) {
     const mod = await import(pathToFileURL(join(dir, name + '.mjs')).href);
     try {
-      await mod.default(game);
-      console.log(`pass ${name}`);
+      const note = await mod.default(game);
+      console.log(`pass ${name}${note ? ': ' + note : ''}`);
     } catch (err) {
       failed++;
       const why = err instanceof CheckFailure ? err.message : err.stack;

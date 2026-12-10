@@ -9,8 +9,8 @@ export function createClock(feel) {
   return {
     stepTime,
     // Returns how many steps to run for this frame, and leaves the remainder for blending.
+    // The frame loop skips this while held; checks may call it directly to fake a frame of any length.
     frame(frameSeconds) {
-      if (held) return 0;
       acc += frameSeconds;
       let steps = Math.floor(acc / stepTime);
       if (steps > feel.maxStepsPerFrame) {
