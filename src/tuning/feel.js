@@ -15,6 +15,32 @@ export const feel = {
   // Below this speed (units per second) the player keeps its last facing.
   faceMinSpeed: 0.5,
 
+  // Movement model on the ground (WO10, a test): 'grip' (the default: velocity eases toward the stick at
+  // groundGrip) or 'momentum' (speed builds and bleeds off, turns curve, reversing plants the feet first).
+  moveModel: 'grip',
+  // The momentum model's numbers (used only when moveModel is 'momentum'; air, tackle, slide, slam unchanged).
+  momentum: {
+    // Units/s² speeding up toward the stick: 0 to 9 takes about 0.38 s.
+    accel: 24,
+    // Units/s² slowing with the stick in its dead zone: 9 to 0 takes about 0.32 s.
+    brake: 28,
+    // Degrees/s the direction of travel can swing when nearly still.
+    turnSlow: 900,
+    // Degrees/s it can swing at full speed; in between, blended by speed / target speed.
+    turnFast: 240,
+    // Degrees: a stick this far or more from the direction of travel...
+    plantAngle: 120,
+    // Units/s: ...while moving faster than this, plants the feet (a skid stop before reversing).
+    plantMinSpeed: 4,
+    // Units/s² of deceleration while planted, straight along the current direction.
+    plantBrake: 36,
+    // Units/s: below this the plant ends; direction snaps to the stick and accel takes over.
+    plantExit: 1.5,
+    // When true, accel, brake, both turn rates and plantBrake are multiplied by the carried-weight speed
+    // factor, so carrying means slower turns and stops, not only a lower top speed.
+    weightSlows: true,
+  },
+
   // Jump.
   // Units per second per second, downward.
   gravity: 26,
@@ -97,5 +123,7 @@ export const feel = {
     trampoline: { strong: 0.2, weak: 0.5, ms: 120 },
     doubleJump: { strong: 0, weak: 0.3, ms: 70 },
     bought: { strong: 0.2, weak: 0.4, ms: 90 },
+    // The momentum test's plant (WO10).
+    plant: { strong: 0, weak: 0.25, ms: 80 },
   },
 };

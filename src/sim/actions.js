@@ -153,6 +153,7 @@ export function hurt(W, d) {
   p.vy = (dy / m) * r.hitKnock;
   p.vz = r.hitUp * (0.3 + 0.7 * W.feel.chaos);
   p.grounded = false;
+  p.planting = false;
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
   if (counts && W.hp <= 0) W.endRun('charged', carried);

@@ -260,7 +260,8 @@ export const creatures = {
   jelly: { stiffness: 180, damping: 14, min: 0.3, max: 1.6, targets: { stomp: 0.42, windup: 0.8, lunge: 1.12 } },
   stand: { rate: 14, stomp: 0.3, windup: 0.6 }, // legs fold (body drops) for a stomp and a wind-up
   bob: { stiffness: 120, damping: 10, walk: 0.004, walkRate: 5 },
-  lean: { rate: 12, windup: -0.28, lunge: 0.4, cling: 0.3, clingWobble: [9, 0.05], steal: 0.18, moving: 0.07 },
+  // Radians, positive forward. plant (WO10): the momentum test's skid, leaning back by 0.35.
+  lean: { rate: 12, windup: -0.28, lunge: 0.4, cling: 0.3, clingWobble: [9, 0.05], steal: 0.18, moving: 0.07, plant: -0.35 },
   kicks: { hit: -5, stomp: -2.5, land: -3.5, landSpeed: 2, nucleusHit: [3, 1] }, // spring kicks on reactions
   breath: { rate: 1.6, amount: 0.03, minSquash: 0.2 },
   blink: { every: [1.4, 5.2], speed: 7 },

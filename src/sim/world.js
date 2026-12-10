@@ -52,7 +52,8 @@ export function newStats(mode) {
     expired: 0,
     hits: 0,
     endedBy: null,
-    stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0 },
+    // (WO10) planting: the momentum test's skid stop.
+    stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
   };
 }
 
@@ -148,6 +149,7 @@ function resetPlayer(W) {
     x, y, z: 0, prevX: x, prevY: y, prevZ: 0, vx: 0, vy: 0, vz: 0, facing: -Math.PI / 2,
     phase: 'none', phaseLeft: 0, slamming: false, jumping: false, jumpBuffered: 0, sinceGrounded: 0,
     tackleCooldown: 0, slamCooldown: 0, safe: 0, hitThisTackle: [], airJumps: 0, sinceStomp: Infinity,
+    planting: false,
   });
 }
 
@@ -307,7 +309,7 @@ export function snapshot(W) {
       x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,
       prevZ: p.prevZ, facing: p.facing, radius: p.radius, grounded: p.grounded,
       phase: p.phase, slamming: p.slamming, tackleCooldown: p.tackleCooldown, slamCooldown: p.slamCooldown,
-      safe: p.safe, airJumps: p.airJumps,
+      safe: p.safe, airJumps: p.airJumps, planting: p.planting,
     },
     defenders: W.defenders.map((d) => ({
       ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, loot2: d.loot2, leaving: d.leaving,

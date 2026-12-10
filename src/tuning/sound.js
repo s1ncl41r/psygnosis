@@ -86,6 +86,11 @@ export const sound = {
     ],
     doubleJump: [{ tone: 420, d: 0.14, wave: 'square', vol: 0.06, slide: 2.2 }, { noise: 0.08, vol: 0.12, freq: 2000 }],
     trampoline: [{ tone: 140, d: 0.3, wave: 'sine', vol: 0.3, slide: 3.5 }, { tone: 280, d: 0.2, wave: 'triangle', vol: 0.08, slide: 2.5, delay: 0.03 }],
+    // (WO10) The momentum plant: a short skid squeak.
+    plant: [
+      { noise: 0.12, vol: 0.18, freq: 2200 },
+      { tone: 520, d: 0.12, wave: 'square', vol: 0.05, slide: 0.7 },
+    ],
     // (WO9) A shuffle: three quick noise flicks and a rising blip.
     reroll: [
       { noise: 0.04, vol: 0.1, freq: 4000 },

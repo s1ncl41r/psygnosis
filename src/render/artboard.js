@@ -185,6 +185,16 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
       scene.add(m);
     }
   });
+  // (WO10) The momentum plant's burst: a fan of skid dust thrown back (here toward -x) from a skid at +x.
+  const plant = looks.bursts.plant;
+  for (let i = 0; i < plant.count; i++) {
+    const m = new THREE.Mesh(partGeo, mats[plant.mat]);
+    const a = Math.PI + (i / (plant.count - 1) - 0.5) * plant.spread;
+    const r = 0.3 + (i % 2) * 0.3;
+    m.position.set(7.6 + Math.cos(a) * r, plant.at + (i % 3) * 0.12, 7.5 + Math.sin(a) * r);
+    m.rotation.set(a, a * 2, 0);
+    scene.add(m);
+  }
 
   // Every floating word, in its style, as a list down the left.
   if (wordsLayer) {

@@ -35,6 +35,8 @@ const EVENT_SOUNDS = {
   rerolled: () => ['reroll'],
   decoyPop: () => ['decoyPop'],
   palSave: () => ['pal'],
+  // (WO10)
+  plant: () => ['plant'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

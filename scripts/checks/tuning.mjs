@@ -53,6 +53,15 @@ export default async function tuning(game) {
       return 2 + Object.keys(r.style.value).length + r.shop.items.length + 6;
     });
 
+    // (WO10) The Momentum movement checkbox: on sets feel.moveModel to 'momentum', off back to 'grip'.
+    const box = '#tune input[type=checkbox][data-table="feel"][data-key="moveModel"]';
+    const model = () => page.evaluate(() => globalThis.__psy.tuning().feel.moveModel);
+    const modelStart = await model();
+    await page.click(box);
+    const modelOn = await model();
+    await page.click(box);
+    const modelOff = await model();
+
     // Live effect on play: player speed and jump power, each measured, slid, measured again.
     const set = (table, key, v) => page.$eval(`#tune input[data-table="${table}"][data-key="${key}"]`, (el, v) => {
       el.value = String(v);
@@ -88,7 +97,12 @@ export default async function tuning(game) {
     expect(open, 'the tuning button did not open the panel');
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
-    expect(sliders.length === 22 + loop, `${sliders.length} sliders, want the 22 WO3 named plus ${loop} in Loop`);
+    // WO10's Momentum (test) group: 8 sliders, and its checkbox.
+    expect(sliders.length === 22 + 8 + loop, `${sliders.length} sliders, want the 22 WO3 named, 8 in Momentum and ${loop} in Loop`);
+    for (const key of ['accel', 'brake', 'turnSlow', 'turnFast', 'plantAngle', 'plantMinSpeed', 'plantBrake', 'plantExit']) {
+      expect(sliders.some((s) => s.name === 'feel.momentum.' + key), `no Momentum slider for feel.momentum.${key}`);
+    }
+    expect(modelStart === 'grip' && modelOn === 'momentum' && modelOff === 'grip', `momentum checkbox: ${modelStart} -> ${modelOn} -> ${modelOff}, want grip -> momentum -> grip`);
     for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price',
       'shop.pal.price', 'shop.patchUp.priceStep', 'shop.draft.offer', 'shop.draft.rerollPrice', 'shop.draft.rerollStep', 'twists.firstRound', 'twists.every']) {
       expect(sliders.some((s) => s.name === 'rules.' + key), `no Loop slider for rules.${key}`);

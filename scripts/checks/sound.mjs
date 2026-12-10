@@ -9,6 +9,8 @@ const IDS = [
   'tick', 'buzzer', 'lost', 'style', 'buy', 'doubleJump', 'trampoline',
   // WO9
   'reroll', 'decoyPop', 'pal',
+  // WO10
+  'plant',
 ];
 
 export default async function sound(game) {

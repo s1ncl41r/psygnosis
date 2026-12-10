@@ -43,6 +43,8 @@ export function createPlayer(W, radius, x, y) {
     airJumps: 0,
     // Seconds since the last stomp (a stomp-dunk needs one within rules.style.stompWindow).
     sinceStomp: Infinity,
+    // Momentum movement (WO10): true while planted (skidding to a stop before reversing).
+    planting: false,
     prevX: x, prevY: y, prevZ: 0,
   };
 }
@@ -62,6 +64,7 @@ function startTackle(W, p, move) {
   p.grounded = false;
   p.facing = Math.atan2(dir[1], dir[0]);
   p.hitThisTackle = [];
+  p.planting = false;
   p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
   W.emit({ type: 'tackle', dir: [dir[0], dir[1]], x: p.x, y: p.y });
   // A tackle throws off anything clinging on.
@@ -100,8 +103,57 @@ function pressTackle(W, p, move) {
   }
 }
 
+const DEG = Math.PI / 180;
+// Signed smallest angle from a to b, in radians (-PI..PI).
+const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// The momentum movement test (WO10), on the ground only: speed builds and bleeds off at fixed rates, the
+// direction of travel turns at a limited rate (fast when slow, slow when fast), and a stick pointed far
+// behind at speed plants the feet: a straight skid stop, then the new direction.
+function steerMomentum(W, p, move, speedFactor, dt) {
+  const { feel } = W;
+  const m = feel.momentum;
+  const k = m.weightSlows ? speedFactor : 1;
+  const mag = Math.min(1, Math.hypot(move[0], move[1]));
+  const target = mag * feel.playerSpeed * speedFactor;
+  const stickDir = Math.atan2(move[1], move[0]);
+  let speed = Math.hypot(p.vx, p.vy);
+  let dir = speed > 1e-6 ? Math.atan2(p.vy, p.vx) : mag > 0 ? stickDir : p.facing;
+
+  if (p.planting) {
+    speed = Math.max(0, speed - m.plantBrake * k * dt);
+    if (speed < m.plantExit) {
+      p.planting = false;
+      if (mag > 0) dir = stickDir;
+    }
+  } else if (mag > 0 && Math.abs(angleTo(dir, stickDir)) > m.plantAngle * DEG && speed > m.plantMinSpeed) {
+    p.planting = true;
+    W.emit({ type: 'plant', x: p.x, y: p.y, dirX: Math.cos(dir), dirY: Math.sin(dir) });
+    speed = Math.max(0, speed - m.plantBrake * k * dt);
+  } else {
+    if (mag > 0) {
+      const blend = target > 0 ? Math.min(1, speed / target) : 1;
+      const rate = (m.turnSlow + (m.turnFast - m.turnSlow) * blend) * DEG * k;
+      const turn = angleTo(dir, stickDir);
+      dir += Math.sign(turn) * Math.min(Math.abs(turn), rate * dt);
+    }
+    // Stick released: keep the direction and brake (target is 0).
+    if (speed < target) speed = Math.min(target, speed + m.accel * k * dt);
+    else speed = Math.max(target, speed - m.brake * k * dt);
+  }
+  p.vx = Math.cos(dir) * speed;
+  p.vy = Math.sin(dir) * speed;
+}
+
 function steer(W, p, move, speedFactor, dt) {
   const { feel } = W;
+  // A plant lasts only on the ground, outside a tackle, slide or slam.
+  const momentum = feel.moveModel === 'momentum' && p.grounded && p.phase === PHASE.none && !p.slamming;
+  if (!momentum) p.planting = false;
+  if (momentum) {
+    steerMomentum(W, p, move, speedFactor, dt);
+    return;
+  }
   if (p.phase === PHASE.tackle) {
     p.vx = p.tackleDir[0] * feel.tackleSpeed;
     p.vy = p.tackleDir[1] * feel.tackleSpeed;
@@ -188,7 +240,8 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
   tryJump(W, p, jumpFactor, actions.jumpPressed);
 
-  if (p.phase === PHASE.none && !p.slamming && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
+  // While planted the player keeps facing the way they were moving, so the skid reads as a skid.
+  if (p.phase === PHASE.none && !p.slamming && !p.planting && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
   p.fallSpeed = -(p.vz - feel.gravity * dt);
@@ -241,6 +294,7 @@ function land(W, p, speed) {
 export function playerState(p, clinging) {
   if (p.slamming) return 'slam';
   if (p.phase !== PHASE.none) return p.phase;
+  if (p.planting) return 'planting';
   if (clinging > 0) return 'hugged';
   if (!p.grounded) return 'air';
   return Math.hypot(p.vx, p.vy) > 0.5 ? 'run' : 'still';

@@ -53,14 +53,15 @@ export function createEffects(scene, mats, looks, wordsLayer) {
   }
 
   // x, y, z in sim axes.
-  function burst(spec, x, y, z, n = 0, speed = 0) {
+  // dir: optional sim-axes angle (radians) to throw toward, within spec.spread; otherwise all round.
+  function burst(spec, x, y, z, n = 0, speed = 0, dir = null) {
     const P = looks.particles;
     if (speed < (spec.minSpeed ?? 0)) return;
     let count = spec.count + (spec.perBlock ?? 0) * n + (spec.perSpeed ?? 0) * speed;
     count = Math.floor(Math.min(spec.maxCount ?? Infinity, count));
     const sp = spec.speed + (spec.speedPerSpeed ?? 0) * speed;
     for (let i = 0; i < count && parts.length < P.max; i++) {
-      const a = rng.range(0, Math.PI * 2);
+      const a = dir === null ? rng.range(0, Math.PI * 2) : dir + rng.range(-spec.spread / 2, spec.spread / 2);
       const v = rng.range(sp * 0.3, sp);
       spawnPart(mats[spec.mat], x, z + spec.at, y, Math.cos(a) * v, rng.range(P.up[0], P.up[1]), Math.sin(a) * v, rng.range(P.life[0], P.life[1]));
     }
@@ -195,6 +196,10 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
           case 'magnet':
             ring(R.magnet, e.x, e.y);
+            break;
+          // (WO10) The momentum plant: dust thrown backward from the direction of travel.
+          case 'plant':
+            burst(B.plant, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
             break;
           default:
             break;

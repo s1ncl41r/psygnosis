@@ -44,8 +44,11 @@ export function statRows(W) {
     [t('stats.hits'), s.hits],
     [t('stats.endedBy'), ended],
   );
+  // (WO10) The movement model at the end of the run, next to the seconds in each state.
+  rows.push([t('stats.moveModel', { model: t('stats.' + W.feel.moveModel) }), '']);
   for (const [k, v] of Object.entries(s.stateTime)) {
-    rows.push([t('stats.stateTime', { state: t('stats.state.' + k) }), secs(v)]);
+    const label = k === 'planting' ? t('stats.planting') : t('stats.stateTime', { state: t('stats.state.' + k) });
+    rows.push([label, secs(v)]);
   }
   return rows;
 }
@@ -53,7 +56,7 @@ export function statRows(W) {
 export function statsText(W, tuning) {
   return (
     t('title') + '\n' +
-    statRows(W).map(([k, v]) => k + ': ' + v).join('\n') +
+    statRows(W).map(([k, v]) => (v === '' ? k : k + ': ' + v)).join('\n') +
     '\n\n' + JSON.stringify(tuning, null, 2)
   );
 }

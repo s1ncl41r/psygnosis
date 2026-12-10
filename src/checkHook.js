@@ -46,6 +46,12 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     } : null,
     // A copy of every tuning table, so a check can say "rules.bumperWindup" instead of a number.
     tuning: () => JSON.parse(JSON.stringify(tables)),
+    // Set one tuning value live, as the tuning panel does (WO10): table 'feel', path 'moveModel' or 'momentum.accel'.
+    setTuning: (table, path, value) => {
+      const keys = path.split('.');
+      const last = keys.pop();
+      keys.reduce((o, k) => o[k], tables[table])[last] = value;
+    },
     // Sim steps per second, so a check can ask for "one second" without knowing the tuning.
     stepsPerSecond: Math.round(1 / clock.stepTime),
     // A plain copy of sim state; changing it changes nothing.

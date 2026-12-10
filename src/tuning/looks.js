@@ -264,6 +264,8 @@ export const looks = {
     // (WO9)
     decoyPop: { count: 12, mat: 'decoy', speed: 7, at: 0 },
     palSave: { count: 8, mat: 'white', speed: 5, at: 0 },
+    // (WO10) The momentum plant's skid dust, thrown backward from the direction of travel within spread (radians).
+    plant: { count: 6, mat: 'rim', speed: 4, at: 0.1, spread: 1.2 },
   },
 
   // Camera shake: amount per event, and how fast it fades (per second).

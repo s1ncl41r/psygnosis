@@ -14,6 +14,8 @@
 - Pal in play (WO9): items.mjs proves Pal makes a carrying grabber drop; only playing shows whether it reads as a friend, keeps up, and is useful or a nuisance (it follows 1.7 behind and 0.9 to the left).
 - Twists in play (WO9): twists.mjs proves each works; whether greedy grabbers, the moving hole, the short clock and the bumper herd feel fair from round 4 on is for playing. The trampoline (fixed beside the centre) can end up inside the moving hole's path.
 - New sounds and effects (WO9): reroll, decoyPop, pal; the decoy pop burst, the Pal save burst, the "fake!", "got it!" and "pal down" words. sound.mjs proves each plays.
+- Full suite with WO10 (momentum movement): only momentum.mjs and move.mjs ran. tuning.mjs (8 new sliders and the checkbox) and sound.mjs (the plant id) were updated but not run.
+- Bumper aim lead vs momentum (WO10): bumpers may land more hits when the player can't swerve. Compare tell.mjs's hit count with momentum on and off.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## For Sinclair
@@ -26,6 +28,8 @@
 - Patch up at full health (WO8): it is refused ("health full") rather than spending loot for nothing. Right?
 - Pal's cling (WO9): when Pal reaches a carrying grabber, the grabber drops the block and is dazed at once; Pal shows its cling face for 0.6 s rather than hanging on. A longer, physical cling would need Pal to ride the grabber. Fine for now?
 - Decoy colour (WO9): decoys are pale violet, not amber, so the player can tell them from loot (they can't be picked up). Grabbers still go for them. If decoys should fool the player too, they'd need to look like loot.
+- Carrying and momentum (WO10): with weightSlows, accel, brake and plantBrake scale by the same factor as top speed, so a loaded reversal is not slower: carrying 10, it crosses zero at 0.200 s and skids 0.72, against 0.217 s and 1.00 empty. Turns do get slower (a 90 degree turn takes 0.45 s against 0.33 s), because turn rates scale but angles don't. momentum.mjs checks the turn, not the reversal. If loaded stops should feel heavier, scale the brakes by the factor squared, or leave top speed out of it.
+- Plant dust colour (WO10): the plant burst uses the 'rim' material as specified, which is dark on the dark court and barely shows. A lighter material would read better.
 - Twists when the pool runs out (WO9): with four twists, the last one arrives in round 13; after that no more come. More twists, or repeat ones that stack harder?
 - Magnet slam strength (WO8): rules.shop.magnetSlam.pull 8 brought all 4 test blocks (3 units away) onto the stack. Strong; tune by playing.
 - Legs that fan forward (WO7): the bumper's and grabber's front feet stand 0.24 of their reach ahead of the hip at rest. legs.mjs measures the lead beyond that (at most 0.3); counted from the hip itself, a front foot gets 0.55 ahead. Fine, or should forward-fanned legs lead less?

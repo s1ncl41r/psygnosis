@@ -114,7 +114,7 @@ export function animate(c, pose, dt, time, camera) {
     c.bob += c.bobV * h;
   }
   const Ln = T.lean;
-  const leanT = st === 'windup' ? Ln.windup : st === 'lunge' ? Ln.lunge
+  const leanT = pose.planting ? Ln.plant : st === 'windup' ? Ln.windup : st === 'lunge' ? Ln.lunge
     : st === 'cling' ? Ln.cling + Math.sin(time * Ln.clingWobble[0]) * Ln.clingWobble[1]
     : st === 'steal' ? Ln.steal : moving ? Ln.moving : 0;
   c.lean = lerp(c.lean, leanT, ease(Ln.rate, dt));

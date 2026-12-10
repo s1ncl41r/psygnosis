@@ -1,5 +1,6 @@
 // Boots the game: input, sim, renderer, sound, UI, and the fixed-timestep loop that ties them together.
 // Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
+// #momentum turns on the momentum movement test; hash words combine with '+' (#dev+momentum);
 // ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -26,7 +27,10 @@ import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
 
 const params = new URLSearchParams(globalThis.location.search);
-const hash = globalThis.location.hash.slice(1);
+// The hash holds words joined by '+', e.g. #dev+momentum (WO10).
+const hashWords = new Set(globalThis.location.hash.slice(1).split('+').filter(Boolean));
+// #momentum: the momentum movement test (WO10) from boot.
+if (hashWords.has('momentum')) feel.moveModel = 'momentum';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const stage = $('stage');
@@ -83,7 +87,7 @@ async function bootGame() {
   const over = createRunOver(stage, () => start(W.mode));
   const home = createHome(stage, (command) => W.commands.push(command));
   createSandboxBar($('sandbox'), (command) => W.commands.push(command));
-  const dev = hash === 'dev' ? createDevScreen(document) : null;
+  const dev = hashWords.has('dev') ? createDevScreen(document) : null;
   if (dev) tuning.show(true);
 
   // (Re)start a run in a mode: a fresh world, a fresh scene.
@@ -193,5 +197,5 @@ async function bootGame() {
   }
 }
 
-if (params.has('artboard') || hash === 'artboard') bootArtboard();
+if (params.has('artboard') || hashWords.has('artboard')) bootArtboard();
 else bootGame();

@@ -15,6 +15,18 @@ const GROUPS = [
     ['tune.slideTime', 'feel', 'slideTime', 0, 1, 0.02],
     ['tune.slideGrip', 'feel', 'slideGrip', 0, 12, 0.5],
   ]],
+  // (WO10) The momentum movement test. A row whose min is { off, on } is a checkbox setting one of two values.
+  ['tune.momentum', [
+    ['tune.moveModel', 'feel', 'moveModel', { off: 'grip', on: 'momentum' }],
+    ['tune.momAccel', 'feel', 'momentum.accel', 6, 60, 1],
+    ['tune.momBrake', 'feel', 'momentum.brake', 6, 60, 1],
+    ['tune.momTurnSlow', 'feel', 'momentum.turnSlow', 180, 1440, 20],
+    ['tune.momTurnFast', 'feel', 'momentum.turnFast', 60, 720, 10],
+    ['tune.momPlantAngle', 'feel', 'momentum.plantAngle', 90, 180, 5],
+    ['tune.momPlantMinSpeed', 'feel', 'momentum.plantMinSpeed', 0, 9, 0.5],
+    ['tune.momPlantBrake', 'feel', 'momentum.plantBrake', 10, 80, 1],
+    ['tune.momPlantExit', 'feel', 'momentum.plantExit', 0, 4, 0.25],
+  ]],
   ['tune.tension', [
     ['tune.tackleCooldown', 'feel', 'tackleCooldown', 0, 10, 0.25],
     ['tune.slamCooldown', 'feel', 'slamCooldown', 0, 10, 0.25],
@@ -77,8 +89,30 @@ const CSS = `
 #tune label { display: grid; gap: 2px; color: var(--dim); font-size: 12px; }
 #tune label span { color: var(--ink); }
 #tune input { width: 100%; accent-color: var(--loot); }
+#tune label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+#tune label.check input { width: auto; margin: 0; }
 #tune h2 { font-size: 12px; margin: 6px 0 0; color: var(--loot); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 `;
+
+// A checkbox row (WO10): checked sets the value to values.on, unchecked to values.off. Starts from the value
+// at boot, so the #momentum hash shows as checked.
+function checkRow(tables, name, table, key, values) {
+  const l = document.createElement('label');
+  l.className = 'check';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.dataset.table = table;
+  input.dataset.key = key;
+  input.dataset.on = values.on;
+  input.dataset.off = values.off;
+  input.checked = getPath(tables[table], key) === values.on;
+  input.addEventListener('change', () => {
+    setPath(tables[table], key, input.checked ? values.on : values.off);
+    input.blur();
+  });
+  l.append(input, label(name));
+  return l;
+}
 
 // tables: { feel, rules, looks, sound }. getStatsText(): the run stats as text, or null outside sandbox.
 export function createTuningPanel(stage, toggle, tables, getStatsText) {
@@ -95,6 +129,10 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
     h.textContent = t(group);
     panel.appendChild(h);
     for (const [name, table, key, min, max, step] of sliders) {
+      if (typeof min === 'object') {
+        panel.appendChild(checkRow(tables, name, table, key, min));
+        continue;
+      }
       const l = document.createElement('label');
       const out = document.createElement('span');
       const input = document.createElement('input');

@@ -31,6 +31,8 @@ function bank(W, dunk, hole) {
   const r = W.rules;
   const p = W.player;
   const n = W.chain.length;
+  // A bank ends a momentum plant (WO10).
+  p.planting = false;
   W.mult = W.streakLeft > 0 ? W.mult + 1 : 1;
   W.streakLeft = r.streakWindow;
   const points = n * r.pointsPerBlock * W.mult * (dunk ? r.dunkMultiplier : 1);

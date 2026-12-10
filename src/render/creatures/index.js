@@ -99,6 +99,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const pp = pose(player, px, py, pz, pz + p.radius, p.radius, still ? 0 : p.vx, still ? 0 : p.vy, still ? 0 : p.vz,
         p.facing, p.grounded, picker.player(W));
       pp.dash = p.phase === 'tackle' || p.phase === 'slide';
+      // (WO10) The momentum plant: the body leans back into the skid.
+      pp.planting = p.planting;
       pp.sq = extras.squash;
       pp.lean = extras.lean;
       animate(player, pp, dt, time, camera);
