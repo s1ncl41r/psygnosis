@@ -5,6 +5,7 @@ import { feel } from './tuning/feel.js';
 import { looks } from './tuning/looks.js';
 import { rules } from './tuning/rules.js';
 import { sound } from './tuning/sound.js';
+import { creatures } from './tuning/creatures.js';
 import { createInput } from './input.js';
 import { loadSave } from './save.js';
 import { t } from './i18n/index.js';
@@ -38,7 +39,7 @@ $('paused').textContent = t('pause.title');
 
 function bootArtboard() {
   for (const id of ['modeBtn', 'tuneBtn', 'sandbox']) $(id).hidden = true;
-  const board = createArtboard(canvas, looks, rules, $('words'));
+  const board = createArtboard(canvas, looks, rules, $('words'), creatures);
   const loop = () => {
     board.draw();
     requestAnimationFrame(loop);
@@ -66,7 +67,7 @@ async function bootGame() {
 
   const input = createInput(globalThis.window);
   const clock = createClock(feel);
-  const view = createView(canvas, looks, rules, $('words'));
+  const view = createView(canvas, looks, rules, $('words'), creatures);
   // Check pages keep a log of every sound that plays.
   const soundLog = [];
   const audio = createAudio(sound, checking ? (id) => soundLog.push(id) : null);
@@ -165,6 +166,7 @@ async function bootGame() {
       soundLog,
       seed,
       tables,
+      art: view.art,
     });
   }
 }

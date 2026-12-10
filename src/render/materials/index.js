@@ -2,6 +2,9 @@
 // Effects that animate a colour or opacity clone an entry for themselves (still the library's material).
 import * as THREE from 'three';
 
+// The creature skins (WO6) are part of the library too: gummy() and fur(), in ./skins.js.
+export { createSkins, patchReport } from './skins.js';
+
 export function createMaterials(looks) {
   const c = looks.colors;
   const r = looks.roughness;

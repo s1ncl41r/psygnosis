@@ -93,6 +93,9 @@ export async function openGame(game, opts = {}) {
   const page = await game.browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // Console errors (a shader that fails to compile shows here, not as a page error).
+  const consoleErrors = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   const t0 = Date.now();
   try {
     await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}`, { timeout: BOOT_MS });
@@ -103,7 +106,7 @@ export async function openGame(game, opts = {}) {
     throw new CheckFailure(`game never booted in ${BOOT_MS} ms (set BOOT_MS to wait longer)${errors.length ? ': ' + errors[0] : ''}`);
   }
   await page.evaluate(() => globalThis.__psy.hold());
-  return { page, seed, errors, bootMs: Date.now() - t0 };
+  return { page, seed, errors, consoleErrors, bootMs: Date.now() - t0 };
 }
 
 // Run one check function as its own process: `SEED=n node scripts/checks/<name>.mjs`.

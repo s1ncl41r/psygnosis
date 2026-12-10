@@ -7,17 +7,60 @@ import { createMaterials } from './materials/index.js';
 import {
   buildBlock, buildCourt, buildDefender, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
 } from './shapes.js';
-import { buildLights } from './lights.js';
+import { buildLabLights, buildLights } from './lights.js';
+import { applyLabScene } from './labScene.js';
+import { createSkins } from './materials/skins.js';
+import { standingCreature } from './creatures/index.js';
 import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 
-export function createArtboard(canvas, looks, rules, wordsLayer) {
+// creatures: src/tuning/creatures.js. With looks.creatureArt on, the board uses the game's lab lights and adds
+// every creature in every expression, plus the creature skins.
+export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   const renderer = createRenderer(canvas, looks);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
   const layout = courtLayout(looks, rules);
-  scene.add(buildLights(looks, layout.court));
+  const art = looks.creatureArt;
+  const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
+  scene.add(lights);
   const mats = createMaterials(looks);
+  const lab = art ? applyLabScene(renderer, scene, looks, mats) : null;
+  const skins = art ? createSkins(creatures) : null;
+  const AB = looks.artboard;
+  const standing = [];
+  if (art) {
+    // Every creature (a row each) in every expression (a column each).
+    const roles = ['player', 'bumper', 'grabber', 'hugger'];
+    const names = Object.keys(creatures.expressions);
+    const G = AB.grid;
+    roles.forEach((role, ri) => {
+      const half = role === 'player' ? looks.playerRadius : rules[role].radius;
+      names.forEach((expr, ei) => {
+        const x = (ei - (names.length - 1) / 2) * G.col;
+        const s = standingCreature(role, `${role}-${expr}`, half, skins, creatures, x, G.z - ri * G.row, expr);
+        scene.add(s.c.space);
+        standing.push(s);
+      });
+    });
+    // The creature skins as swatches: smooth gummy, see-through gummy, and fur.
+    const W = AB.skinSwatches;
+    const sphere = new THREE.SphereGeometry(W.radius, W.segments[0], W.segments[1]);
+    const hue = new THREE.Color().setHSL(creatures.recipes.player.body.hue / 360, creatures.color.body.s, creatures.color.body.l);
+    const glassHue = new THREE.Color().setHSL(creatures.recipes.grabber.body.hue / 360, creatures.color.body.s, creatures.color.body.l);
+    const furHue = new THREE.Color().setHSL(creatures.recipes.hugger.body.hue / 360, creatures.color.body.s, creatures.color.body.l);
+    const swatch = (mat, k) => {
+      const m = new THREE.Mesh(sphere, mat);
+      m.position.set(W.x + k * W.gap, W.radius, W.z);
+      scene.add(m);
+      return m;
+    };
+    swatch(skins.gummy(hue, 0, { H: 1, nuc: W.radius }), 0);
+    swatch(skins.gummy(glassHue, 0, { H: 1, glass: creatures.skin.body.glass }), 1);
+    const furU = { len: { value: creatures.fur.len * W.radius }, lag: { value: new THREE.Vector3() }, faceY: { value: 0 }, dens: { value: creatures.fur.density / W.radius } };
+    const n = creatures.furShells;
+    for (let i = 0; i <= n; i++) swatch(i ? skins.fur(furHue, 0, i / n, furU) : skins.gummy(furHue, 0, { H: 1 }), 2);
+  }
   const gap = 1.6;
   const row = (items, z, each) => items.forEach((item, i) => each(item, (i - (items.length - 1) / 2) * gap, z));
 
@@ -134,8 +177,10 @@ export function createArtboard(canvas, looks, rules, wordsLayer) {
 
   const camera = new THREE.PerspectiveCamera(looks.camFov, 1, looks.camNear, looks.camFar);
   const tilt = THREE.MathUtils.degToRad(looks.camTiltDeg);
-  camera.position.set(0, Math.sin(tilt) * 22, Math.cos(tilt) * 22 + 1);
-  camera.lookAt(0, 0, 1);
+  const dist = art ? AB.creatureCamDistance : AB.camDistance;
+  const at = art ? AB.creatureLookAt : AB.lookAt;
+  camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist + at);
+  camera.lookAt(0, 0, at);
 
   function resize() {
     const w = canvas.clientWidth;
@@ -147,8 +192,23 @@ export function createArtboard(canvas, looks, rules, wordsLayer) {
   resize();
   globalThis.addEventListener?.('resize', resize);
 
+  let last = performance.now();
+  let time = 0;
+  const keyDir = new THREE.Vector3();
   return {
     draw() {
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, AB.maxFrame);
+      last = now;
+      time += dt;
+      if (art) {
+        camera.updateMatrixWorld();
+        keyDir.copy(lights.userData.key.position).transformDirection(camera.matrixWorldInverse);
+        skins.shared.uKeyV.value.copy(keyDir);
+        skins.shared.uTime.value = time;
+        for (const s of standing) s.update(dt, time, camera);
+        lab.update(dt);
+      }
       renderer.render(scene, camera);
     },
   };

@@ -1,0 +1,61 @@
+// Which expression each creature shows, from what the sim says it is doing (the map in
+// src/tuning/creatures.js, states). Short reactions (hit, a stomp landing, a bank's burst) come from sim
+// events and run for creatures.reactions seconds, over the state underneath.
+
+export function createExpressionPicker(T) {
+  const S = T.states;
+  const R = T.reactions;
+  const reacting = new Map(); // 'player' or a defender id -> { expr, left }
+  const react = (who, expr, secs) => reacting.set(who, { expr, left: secs });
+  const now = (who) => reacting.get(who)?.expr ?? null;
+
+  return {
+    onEvents(events, W) {
+      for (const e of events) {
+        if (e.type === 'hit') react('player', S.player.hit, R.hit);
+        else if (e.type === 'slamLand') {
+          react('player', S.player.slamLand, R.stomp);
+          // A slam landing on a defender's head stomps it too.
+          if (e.on != null) stomped(W, e.on);
+        } else if (e.type === 'bank' || e.type === 'dunk') react('player', S.player.banked, R.banked);
+        else if (e.type === 'stomp') stomped(W, e.id);
+      }
+    },
+    // Real seconds: reactions run out on screen time.
+    update(dt) {
+      for (const [who, r] of reacting) {
+        r.left -= dt;
+        if (r.left <= 0) reacting.delete(who);
+      }
+    },
+    player(W) {
+      const p = W.player;
+      const P = S.player;
+      return now('player')
+        ?? (W.defenders.some((d) => d.latched) ? P.hugged : null)
+        ?? (p.slamming ? P.slamFall : null)
+        ?? (p.phase === 'tackle' ? P.tackle : p.phase === 'slide' ? P.slide : null)
+        ?? (W.chain.length > 0 ? P.carry : P.rest);
+    },
+    defender(d) {
+      const M = S[d.type];
+      const r = now(d.id);
+      if (r) return r;
+      if (d.dizzy > 0) return M.dizzy;
+      if (d.type === 'bumper') return M[d.st] ?? M.stalk;
+      if (d.type === 'grabber') return d.loot !== null ? M.holding : M.rest;
+      return d.latched ? M.latched : M.rest;
+    },
+    forget(id) {
+      reacting.delete(id);
+    },
+    clear() {
+      reacting.clear();
+    },
+  };
+
+  function stomped(W, id) {
+    const d = W.defenders.find((q) => q.id === id);
+    if (d) react(id, S[d.type].stomped, R.stomp);
+  }
+}

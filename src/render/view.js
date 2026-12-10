@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { makeRng } from '../rng.js';
 import { createMaterials } from './materials/index.js';
 import { buildBlock, buildCourt, buildDefender, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
-import { buildLights } from './lights.js';
+import { createSkins } from './materials/skins.js';
+import { buildLabLights, buildLights } from './lights.js';
+import { applyLabScene } from './labScene.js';
 import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
+import { createCreatureLayer } from './creatures/index.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
 import { exitSpots, makeCourt } from '../sim/court.js';
 
@@ -58,21 +61,32 @@ function createPool(scene, build) {
   };
 }
 
-export function createView(canvas, looks, rules, wordsLayer) {
+// creatures: src/tuning/creatures.js (used while looks.creatureArt is on).
+export function createView(canvas, looks, rules, wordsLayer, creatures) {
   const renderer = createRenderer(canvas, looks);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
   const rng = makeRng('view');
+  const art = looks.creatureArt;
 
   const mats = createMaterials(looks);
   const layout = courtLayout(looks, rules);
   const court = buildCourt(looks, mats, layout);
   scene.add(court);
-  scene.add(buildLights(looks, layout.court));
+  const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
+  scene.add(lights);
+  const lab = art ? applyLabScene(renderer, scene, looks, mats) : null;
+  const skins = art ? createSkins(creatures) : null;
+  const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins) : null;
+  const keyDir = new THREE.Vector3();
+  const crown = new THREE.Vector3();
+  const gut = new THREE.Vector3();
   const bankRing = court.getObjectByName('bankRing');
   const hoop = court.getObjectByName('hoop');
   const wall = buildWall(looks, mats);
   scene.add(wall);
+  // The grey-box ball: drawn only with creature art off, but always kept, because the WO2 squash spring
+  // (effects) works on it and the creature's body copies the result.
   const player = buildPlayer(looks, mats);
   scene.add(player);
   const effects = createEffects(scene, mats, looks, wordsLayer);
@@ -110,6 +124,14 @@ export function createView(canvas, looks, rules, wordsLayer) {
     const model = g.children[0];
     const stars = g.children[1];
     placeAt(g, lerp(d.prevX, d.x, alpha), lerp(d.prevY, d.y, alpha), lerp(d.prevZ, d.z, alpha));
+    stars.visible = d.dizzy > 0;
+    if (stars.visible) {
+      stars.position.set(0, d.r + looks.stars.above, 0);
+      stars.rotation.y = time * looks.stars.spin;
+    }
+    // With creature art the creature layer draws the body; the grey-box model stays, hidden.
+    model.visible = !art;
+    if (art) return;
     if (d.dizzy > 0) turnTo(model, d.q);
     else model.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, headingToYaw(d.yaw));
     model.position.set(0, 0, 0);
@@ -117,7 +139,7 @@ export function createView(canvas, looks, rules, wordsLayer) {
     const c = looks.colors;
     if (d.type === 'bumper') {
       const hot = d.st === 'wind' || d.st === 'charge';
-      const flashOn = Math.sin(time * looks.windupFlashRate) > 0;
+      const flashOn = Math.sin(time * looks.greyWindupFlashRate) > 0;
       body.material.color.setHex(hot ? (d.st === 'wind' && flashOn ? c.white : c.danger) : c.bumper);
       body.material.emissive.setHex(hot ? c.dangerGlow : 0);
       if (d.st === 'wind') model.position.set(rng.range(-1, 1) * looks.windupShake, 0, rng.range(-1, 1) * looks.windupShake);
@@ -126,12 +148,14 @@ export function createView(canvas, looks, rules, wordsLayer) {
       body.scale.set(s, 2 - s, s);
       body.material.color.setHex(d.latched ? c.huggerClinging : c.hugger);
     }
-    stars.visible = d.dizzy > 0;
-    if (stars.visible) {
-      stars.position.set(0, d.r + looks.stars.above, 0);
-      stars.rotation.y = time * looks.stars.spin;
-    }
   }
+
+  // The bumper's wind-up glow pulse: smooth, windupFlashRate times a second.
+  const windupPulse = (t) => {
+    const [lo, hi] = looks.windupPulse;
+    return lo + (hi - lo) * (0.5 + 0.5 * Math.sin(t * looks.windupFlashRate * Math.PI * 2));
+  };
+  const lerpPos = (alpha) => (t) => [lerp(t.prevX, t.x, alpha), lerp(t.prevY, t.y, alpha), lerp(t.prevZ, t.z, alpha)];
 
   return {
     scene,
@@ -140,6 +164,7 @@ export function createView(canvas, looks, rules, wordsLayer) {
     onEvents(events, W) {
       effects.onEvents(events, W);
       stack.onEvents(events, W);
+      beings?.onEvents(events, W);
     },
     // W: the sim world. alpha: 0..1 blend between the previous and current step. dt: frame seconds.
     draw(W, alpha, dt) {
@@ -151,15 +176,40 @@ export function createView(canvas, looks, rules, wordsLayer) {
       placeAt(player, x, y, z);
       player.rotation.y = headingToYaw(p.facing);
       setLean(player, p.phase === 'tackle' ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : 0);
-      player.visible = !(p.safe > 0 && p.phase !== 'tackle' && Math.sin(time * looks.safeBlinkRate) > 0);
+      const shown = !(p.safe > 0 && p.phase !== 'tackle' && Math.sin(time * looks.safeBlinkRate) > 0);
+      player.visible = shown && !art;
+      if (art) {
+        const PL = creatures.playerLean;
+        beings.update(W, lerpPos(alpha), dt, time, follow.camera, {
+          squash: effects.squash,
+          lean: p.phase === 'tackle' ? PL.tackle : p.phase === 'slide' ? PL.slide : 0,
+          visible: shown,
+          frozen: W.paused || W.over,
+          windupPulse,
+        });
+        // The skins light from the key light's direction, in view space.
+        keyDir.copy(lights.userData.key.position).transformDirection(follow.camera.matrixWorldInverse);
+        skins.shared.uKeyV.value.copy(keyDir);
+        skins.shared.uTime.value = time;
+        lab.update(dt);
+      }
 
       blocks.sync(W.blocks, (b, m) => {
         const bright = b.state !== 'ground';
         m.material = bright ? mats.loot : mats.lootDim;
         m.visible = true;
+        m.scale.setScalar(1);
         if (b.state === 'carried') return; // the stack places it below
         if (b.state === 'stolen') {
           const d = W.defenders.find((q) => q.id === b.holder);
+          // With creature art the stolen block sits in the grabber's gut, where the nucleus is.
+          const size = art && d ? beings.gut(d.id, gut) : null;
+          if (size) {
+            m.position.copy(gut);
+            m.scale.setScalar(size / looks.lootSize);
+            m.rotation.set(time * creatures.gutSpin[0], time * creatures.gutSpin[1], 0);
+            return;
+          }
           if (d) {
             placeAt(m, d.x, d.y, d.z + d.r + rules.grabber.carryLift);
             m.rotation.set(0, time * looks.stolenSpin, 0);
@@ -173,7 +223,9 @@ export function createView(canvas, looks, rules, wordsLayer) {
           m.visible = !(Math.sin(b.ttl * (b.ttl < k.fastBelow ? k.fast : k.slow)) > 0);
         }
       });
-      stack.update(dt, W, x, y, z, (id) => blocks.get(id));
+      // The stack starts on the creature's crown (sim axes); grey-box: on top of the ball.
+      const base = art ? beings.crown(crown) : null;
+      stack.update(dt, W, base ? base.x : x, base ? base.z : y, base ? base.y : z + p.radius * 2, (id) => blocks.get(id));
       defenders.sync(W.defenders, (d, g) => drawDefender(d, g, alpha));
       props.sync(W.props, (q, m) => {
         placeAt(m, lerp(q.prevX, q.x, alpha), lerp(q.prevY, q.y, alpha), lerp(q.prevZ, q.z, alpha));
@@ -196,7 +248,25 @@ export function createView(canvas, looks, rules, wordsLayer) {
       follow.update(x, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
       renderer.render(scene, follow.camera);
     },
+    // What the creatures show, for checks: expression per entity id, glow, patch report, the stack's base.
+    art: art ? {
+      expressions: () => beings.expressions(),
+      states: creatures.states,
+      // Where block id is drawn (sim axes), or null.
+      blockAt: (id) => {
+        const m = blocks.get(id);
+        return m ? { x: m.position.x, y: m.position.z, z: m.position.y, scale: m.scale.x } : null;
+      },
+      glow: () => beings.glow(),
+      crown: () => beings.crown(new THREE.Vector3()),
+      gut: (id) => {
+        const v = new THREE.Vector3();
+        const size = beings.gut(id, v);
+        return size ? { x: v.x, y: v.z, z: v.y, size } : null;
+      },
+    } : null,
     reset() {
+      beings?.reset();
       blocks.clear();
       defenders.clear();
       props.clear();

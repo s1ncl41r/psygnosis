@@ -15,12 +15,12 @@ export function createStack(looks, rules) {
       }
       void W;
     },
-    // x, y, z: where the player is drawn (z = its lowest point). meshFor(id): the block's mesh.
-    update(dt, W, x, y, z, meshFor) {
-      const p = W.player;
+    // x, y, top: where the stack's base is drawn (sim axes; top: the height of the head it sits on).
+    // meshFor(id): the block's mesh.
+    update(dt, W, x, y, top, meshFor) {
       let tx = x;
       let ty = y;
-      let tz = z + p.radius * 2 + rules.stackStart;
+      let tz = top + rules.stackStart;
       for (let i = 0; i < W.chain.length; i++) {
         const id = W.chain[i];
         let s = spots.get(id);

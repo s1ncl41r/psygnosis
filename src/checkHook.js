@@ -7,10 +7,27 @@
 import { snapshot } from './sim/world.js';
 import { insideBy } from './sim/court.js';
 import { SOUND_EVENTS } from './audio/index.js';
+import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, audio, soundLog, seed, tables }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, audio, soundLog, seed, tables, art }) {
   const hook = {
     seed,
+    // Creature art (WO6), or null with looks.creatureArt off. What is drawn, after the last drawn frame:
+    //   expressions(): { player: name, <defender id>: name }; glow(): the same, each creature's glow;
+    //   crown(): the player creature's crown { x, y, z } (sim axes); gut(id): where a grabber holds a stolen
+    //   block { x, y, z, size }; blockAt(id): where block id is drawn { x, y, z, scale }; states: which
+    //   expression each sim state shows (creatures.states); patches(): every skin shader patch
+    //   { compiles: { gummy, fur }, applied, missing }; patchesPerCompile: { gummy, fur }.
+    creatures: art ? {
+      expressions: () => ({ ...art.expressions() }),
+      states: JSON.parse(JSON.stringify(art.states)),
+      blockAt: (id) => art.blockAt(id),
+      glow: () => ({ ...art.glow() }),
+      crown: () => { const v = art.crown(); return { x: v.x, y: v.z, z: v.y }; },
+      gut: (id) => art.gut(id),
+      patches: () => JSON.parse(JSON.stringify(patchReport)),
+      patchesPerCompile: PATCHES_PER_COMPILE,
+    } : null,
     // A copy of every tuning table, so a check can say "rules.bumperWindup" instead of a number.
     tuning: () => JSON.parse(JSON.stringify(tables)),
     // Sim steps per second, so a check can ask for "one second" without knowing the tuning.

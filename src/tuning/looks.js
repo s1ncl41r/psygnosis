@@ -1,6 +1,47 @@
 // Colours, sizes, light, camera and effect numbers. Grey-box only: no art direction yet.
 // The palette is the greybox's (reference/greybox.html): neutral greys, amber for loot, red for danger.
 export const looks = {
+  // WO6: draw the approved creatures (src/tuning/creatures.js) and the creature lab's scene. false draws the
+  // grey-box shapes and lights instead: shelved, not deleted.
+  creatureArt: true,
+  // The creature lab's scene (reference/creature-lab.html), used while creatureArt is on.
+  labScene: {
+    background: 0x07060b,
+    fog: { color: 0x07060b, near: 16, far: 44 },
+    court: 0x1d1829, courtRoughness: 0.72, courtEnv: 0.25,
+    rim: 0x2a2338, line: 0x3a3150, dark: 0x0b0910,
+    toneMapping: 'ACESFilmic', exposure: 1.05,
+    // The lab's light intensities are in three.js r128's legacy units; today's three.js lights are physical, so
+    // the same numbers come out this many times dimmer. Every lab light below is multiplied by it.
+    legacyLightScale: Math.PI,
+    key: { color: 0xfff1dc, intensity: 1.0, from: [-7, 11, 6] }, // soft key light, up and to the left
+    rimLight: { color: 0x6fa8ff, intensity: 0.85, from: [4, 5, -9] }, // cool rim from behind
+    hemi: { sky: 0x2b2542, ground: 0x050408, intensity: 0.3 }, // low fill
+    // Soft-box reflections: code-made glowing panels, blurred into an environment map once (PMREM).
+    // Each: colour, brightness, position, width, height. The last is the floor bounce.
+    panels: [
+      { color: 0xfff1dc, k: 3.2, at: [-7, 9, 6], size: [9, 6] },
+      { color: 0x6fa8ff, k: 2.2, at: [5, 4, -9], size: [7, 9] },
+      { color: 0x8a7ab0, k: 0.5, at: [9, 2, 5], size: [7, 7] },
+      { color: 0x241d33, k: 1, at: [0, -6, 0], size: [40, 40] },
+    ],
+    envBackground: 0x020203,
+    envBlur: 0.04,
+    // Drifting specks in the air.
+    specks: { count: 260, color: 0x8f86b8, size: 0.05, opacity: 0.5, spread: [40, 14, 40], drift: [0.05, 0.12], wrap: 14 },
+  },
+  // The art board's camera (distance, and where along the court it looks), and with creature art the grid of
+  // every creature in every expression behind the swatches: first row's z, row and column gaps.
+  artboard: {
+    camDistance: 22, lookAt: 1,
+    creatureCamDistance: 31, creatureLookAt: -3,
+    grid: { z: -8.7, row: 1.45, col: 1.35 },
+    skinSwatches: { x: -11.5, z: -5.2, gap: 1.2, radius: 0.4, segments: [32, 16] },
+    maxFrame: 0.1, // the board's animation ignores frame time beyond this
+  },
+  // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
+  // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
+  blobShadow: { size: 2.5, shrink: 0.22, maxShrink: 0.6, opacity: 0.6, lift: 0.02, texture: 64, solid: 0.15 },
   // Court: width (x) by depth (y in the sim), in units. Only the shelved rect court uses it; the round court's
   // size is rules.courtRadius.
   courtSize: [32, 20],
@@ -136,7 +177,12 @@ export const looks = {
   // Defenders.
   bumperFace: [0.5, 0.25, 0.08], // the dark face plate, and how high it sits
   bumperFaceUp: 0.1,
-  windupFlashRate: 40, // flashes per second while winding up
+  // The bumper's wind-up tell. With creature art: its own glow pulses windupFlashRate times a second, between
+  // windupPulse[0] and windupPulse[1] times its wind-up glow (smooth, no strobe). Grey-box (shelved): the body
+  // strobes white and red greyWindupFlashRate times a second.
+  windupFlashRate: 4,
+  windupPulse: [0.55, 1.6],
+  greyWindupFlashRate: 40,
   windupShake: 0.06, // random sideways shake while winding up
   grabberLength: 2.6, // cone length as a multiple of radius
   huggerEye: 0.09,
