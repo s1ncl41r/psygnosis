@@ -1,10 +1,11 @@
-// The creature lab's surroundings (WO6): ACES tone mapping at the lab's exposure, soft-box reflections from
+// The creature lab's surroundings (WO6): tone mapping at the lab's exposure (Neutral since WO7; ACES shelved), soft-box reflections from
 // code-made glowing panels (blurred into an environment map once, with PMREM), fog, the lab's court colours,
 // and specks drifting in the air. Every number is in looks.labScene.
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
 
-export function applyLabScene(renderer, scene, looks, mats) {
+// court: the sim's court helper (shape, radius, halfW, halfD), so the fog knows where the court ends.
+export function applyLabScene(renderer, scene, looks, mats, court) {
   const L = looks.labScene;
   renderer.toneMapping = THREE[`${L.toneMapping}ToneMapping`];
   renderer.toneMappingExposure = L.exposure;
@@ -28,7 +29,24 @@ export function applyLabScene(renderer, scene, looks, mats) {
   for (const m of panels) { m.geometry.dispose(); m.material.dispose(); }
 
   scene.background = new THREE.Color(L.background);
-  scene.fog = new THREE.Fog(L.fog.color, L.fog.near, L.fog.far);
+  // WO7: the court and everything on it are never fogged. Fog starts margin past the court's farthest point
+  // from the camera and is full depth after that, so it only darkens what lies beyond the rim. Set every frame
+  // from wherever the camera is (it follows the player, and the tuning panel can change its distance).
+  scene.fog = new THREE.Fog(L.fog.color, 1, 2);
+  const fogNow = { near: 0, far: 0, courtFar: 0 };
+  function fitFog(camera) {
+    const c = camera.position;
+    let far;
+    if (court.shape === 'rect') {
+      far = 0;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) far = Math.max(far, Math.hypot(c.x - sx * court.halfW, c.y, c.z - sz * court.halfD));
+    } else {
+      far = Math.hypot(Math.hypot(c.x, c.z) + court.radius, c.y);
+    }
+    scene.fog.near = far + L.fog.margin;
+    scene.fog.far = scene.fog.near + L.fog.depth;
+    Object.assign(fogNow, { near: scene.fog.near, far: scene.fog.far, courtFar: far, camera: { x: c.x, y: c.y, z: c.z } });
+  }
 
   // The court in the lab's colours.
   mats.court.color.setHex(L.court);
@@ -55,7 +73,10 @@ export function applyLabScene(renderer, scene, looks, mats) {
   specks.name = 'specks';
   scene.add(specks);
   return {
-    update(dt) {
+    // The fog now, the court's farthest point from the camera, and the camera (three.js axes).
+    fog: () => JSON.parse(JSON.stringify(fogNow)),
+    update(dt, camera) {
+      fitFog(camera);
       for (let i = 0; i < S.count; i++) {
         let y = pos[i * 3 + 1] + rise[i] * dt;
         if (y > S.wrap) y -= S.wrap;

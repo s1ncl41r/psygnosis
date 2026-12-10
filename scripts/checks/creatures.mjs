@@ -84,6 +84,7 @@ export default async function creatures(game) {
 
   // --- The player ---
   let stackAt = null;
+  const fogs = [];
   await withPage(async ({ page, step, states, see }) => {
     const P = states.player;
     let o = await step(({ psy }) => psy.advance(1));
@@ -131,6 +132,15 @@ export default async function creatures(game) {
     });
     expect(o.r, 'the stack never banked');
     see('player', 'bank', P.banked, o.ex.player);
+
+    // WO7: fog never touches the court. From the drawn camera, every point of the court (and its rim) is
+    // nearer than the fog's near distance. Checked with the player in the middle and out by the rim.
+    for (const at of [[0, -3], [9, 4]]) {
+      // (Steps frozen by the bank's hit-stop take no commands, so run a second of steps after the teleport.)
+      await page.evaluate((at) => { const psy = globalThis.__psy; psy.advance(psy.stepsPerSecond); psy.command({ type: 'teleport', x: at[0], y: at[1] }); psy.advance(psy.stepsPerSecond); }, at);
+      await page.waitForTimeout(1200); // the camera eases after the player in real time
+      fogs.push(await page.evaluate(() => ({ fog: globalThis.__psy.creatures.fog(), t: globalThis.__psy.tuning() })));
+    }
   });
 
   // --- Bumper: stalk, wind-up, charge, its hit on the player, dizzy, stomped ---
@@ -250,6 +260,19 @@ export default async function creatures(game) {
   const off = Math.hypot(s.bottom.x - s.crown.x, s.bottom.y - s.crown.y);
   const dz = s.bottom.z - (s.crown.z + s.start);
   expect(Math.abs(dz) < 0.12 && off < 0.3, `the stack's bottom block sits ${dz.toFixed(2)} above and ${off.toFixed(2)} beside crown + stackStart`);
+  // The fog's near distance is beyond every point of the court and its rim (sampled round the rim's outer edge,
+  // at the floor and at the rim's top; the farthest point of a disc from any camera is on its edge).
+  for (const { fog, t } of fogs) {
+    const R = t.rules.courtRadius + t.looks.rimWidth;
+    const c = fog.camera;
+    let far = 0;
+    for (let i = 0; i < 720; i++) {
+      const a = (i / 720) * Math.PI * 2;
+      for (const y of [0, t.looks.rimHeight]) far = Math.max(far, Math.hypot(R * Math.cos(a) - c.x, y - c.y, R * Math.sin(a) - c.z));
+    }
+    expect(fog.near > far, `fog starts ${fog.near.toFixed(2)} from the camera, inside the court (its farthest point is ${far.toFixed(2)})`);
+    notes.push(`camera at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}): fog starts ${fog.near.toFixed(1)} away, ${(fog.near - far).toFixed(1)} past the court's farthest point`);
+  }
   notes.push(`${shown.length} states showed their expressions`, `${total.applied} skin patches applied (${total.gummy} gummy and ${total.fur} fur compiles)`,
     `stolen block ${gd.toFixed(2)} from the grabber's centre`, `crown ${(s.crown.z - s.p.z).toFixed(2)} above the feet`);
   return notes.join('; ');

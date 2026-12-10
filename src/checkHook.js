@@ -9,7 +9,7 @@ import { insideBy } from './sim/court.js';
 import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, audio, soundLog, seed, tables, art }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, audio, soundLog, seed, tables, art }) {
   const hook = {
     seed,
     // Creature art (WO6), or null with looks.creatureArt off. What is drawn, after the last drawn frame:
@@ -25,6 +25,18 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
       glow: () => ({ ...art.glow() }),
       crown: () => { const v = art.crown(); return { x: v.x, y: v.z, z: v.y }; },
       gut: (id) => art.gut(id),
+      // legs(): per entity id, each leg after the last frame { stretch, ahead (shares of the leg's reach),
+      // starting (a step began this frame), mode ('step', 'dash', 'air' or 'tumble') }.
+      legs: () => art.legs(),
+      // fog(): the scene fog's near and far, and the camera's distance to the farthest point of the court.
+      fog: () => art.fog(),
+      // One sim step, then animate the creatures for dt seconds without drawing (the leg check runs hundreds).
+      stepAndAnimate(dt) {
+        input.poll();
+        simStep();
+        flushEvents();
+        animateOnly(dt);
+      },
       patches: () => JSON.parse(JSON.stringify(patchReport)),
       patchesPerCompile: PATCHES_PER_COMPILE,
     } : null,

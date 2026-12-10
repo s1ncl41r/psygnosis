@@ -25,6 +25,7 @@ const v6 = new THREE.Vector3();
 const hip = new THREE.Vector3();
 const knee = new THREE.Vector3();
 const home = new THREE.Vector3();
+const carry = new THREE.Vector3();
 const qUp = new THREE.Quaternion();
 const qYaw = new THREE.Quaternion();
 
@@ -34,6 +35,15 @@ function seg(m, a, b) {
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.scale.set(1, len, 1);
   m.quaternion.setFromUnitVectors(Y, v4.multiplyScalar(1 / len));
+}
+
+// Where the leg's IK aims for a foot: the ankle above (and, for wiry legs, behind) the foot point `at`.
+function footToAnkle(c, l, L, fwd, dir, out, at = l.foot) {
+  out.copy(at);
+  if (c.bip) { out.y += c.tars * L.bipedFoot[0]; out.addScaledVector(fwd, -c.tars * L.bipedFoot[1]); }
+  else if (c.wiry) { out.y += c.tars * L.wiryFoot[0]; out.addScaledVector(dir, -c.tars * L.wiryFoot[1]); }
+  else out.y += l.fr * L.softFoot;
+  return out;
 }
 
 // Switch expression; some give the body a kick, as the lab's setState().
@@ -117,62 +127,137 @@ export function animate(c, pose, dt, time, camera) {
     c.tumbleQ.copy(pose.tumble);
   } else if (c.tumble > 0) {
     c.tumble = Math.max(0, c.tumble - dt / T.uprightTime);
-    if (wasTumbling) for (const l of c.legs) { l.step = 0; l.from.copy(l.foot); }
+    if (wasTumbling) for (const l of c.legs) { l.step = -1; l.off = true; } // they step down from the flail
   }
   place(c, pose, time);
 
   // Legs: each foot plants, and steps in an arc when it trails too far; while tumbling they flail.
+  // WO7: the lead, the stride and the step time are sized to the leg and to the speed (the lab's fixed values
+  // were tuned for creatures wandering at walkRef; in the game they move many times faster in lab units).
+  // Fast moves (the tackle, the slide, the charge, or any speed above runAbove) sweep the feet back under the
+  // body instead of stepping.
   const L = T.legs;
   const splay = L.splay[st] ?? 1;
   const stepping = [0, 0];
   for (const l of c.legs) if (l.step >= 0) stepping[l.g]++;
   const fwd = v6.set(Math.sin(c.heading), 0, Math.cos(c.heading)).clone();
+  const reach = c.l1 + c.l2;
+  const leadDist = Math.min(speed * L.lead, L.leadMaxOfReach * reach);
+  const lx = speed > 1e-6 ? (pose.vx / speed) * leadDist : 0;
+  const lz = speed > 1e-6 ? (pose.vz / speed) * leadDist : 0;
+  const stride = Math.max(c.stepLen, Math.min(c.stepLen * speed / L.walkRef, L.strideMaxOfReach * reach));
+  const stepTime = speed > 1e-6 ? clamp(c.stepDur * L.walkRef / speed, L.stepTimeMin, c.stepDur) : c.stepDur;
+  const dashing = !pose.tumble && (pose.dash || (pose.grounded && speed > L.runAbove));
+  const stats = (c.legStats ??= c.legs.map(() => ({ stretch: 0, ahead: 0, starting: false })));
+  // Feet that are off the ground (in the air, the fast pose, a tumble) ride along with the body, then ease
+  // toward their pose; otherwise a fast body leaves them trailing far behind.
+  if (c.lastBase) carry.set(c.x - c.lastBase.x, c.y - c.lastBase.y, c.z - c.lastBase.z);
+  else { carry.set(0, 0, 0); c.lastBase = new THREE.Vector3(); }
+  c.lastBase.set(c.x, c.y, c.z);
   c.legs.forEach((l, i) => {
     home.copy(l.home).multiplyScalar(splay).applyAxisAngle(Y, c.heading);
-    home.x += c.x + c.vx * L.lead;
-    home.z += c.z + c.vz * L.lead;
+    home.x += c.x;
+    home.z += c.z;
     home.y = c.groundY;
-    if (!c.placed) l.foot.copy(home); // first frame: feet start planted, not walking in from the origin
+    hip.copy(l.hipLocal);
+    c.body.localToWorld(hip);
+    c.space.worldToLocal(hip);
+    v2.copy(l.dir).applyAxisAngle(Y, c.heading);
+    // How far ahead of the hip this foot stands at rest (legs that fan forward stand ahead), for checks.
+    footToAnkle(c, l, L, fwd, v2, v4, home);
+    const restAhead = ((v4.x - hip.x) * fwd.x + (v4.z - hip.z) * fwd.z) / reach;
+    let starting = false;
+    // First frame: feet start planted, not walking in from the origin. Same for a foot left far behind (a
+    // teleport, a restart): it is put straight home rather than striding across the court.
+    if (!c.placed || l.foot.distanceTo(hip) > L.snapBeyondOfReach * reach) { l.foot.copy(home); l.step = -1; l.off = false; }
     if (c.tumble > 0 && pose.tumble) {
       const F = T.flail;
       const ph = time * F.rate + i * F.legPhase;
       v1.copy(l.dir).multiplyScalar(l.home.length() * (1 + F.reach * Math.sin(ph)));
       v1.y = c.H * S * F.ride - c.stand * F.lift * (1 + Math.cos(ph * F.bobRate));
       v1.applyQuaternion(c.root.quaternion).add(c.root.position);
-      l.foot.lerp(v1, ease(L.tuck, dt));
+      l.foot.add(carry).lerp(v1, ease(L.tuck, dt));
       l.step = -1;
+      l.off = true;
+    } else if (dashing) {
+      // The fast pose: feet swept back behind the hips and tucked up, a dive rather than a reach. Heights are
+      // from the body's own ground level (c.y), so it holds through the tackle's hop.
+      v1.set(hip.x, c.y + c.stand * L.sweepTuck, hip.z).addScaledVector(fwd, -L.sweep * reach);
+      v1.x += (home.x - c.x) * L.sweepSpread;
+      v1.z += (home.z - c.z) * L.sweepSpread;
+      l.foot.add(carry).lerp(v1, ease(L.tuck, dt));
+      l.step = -1;
+      l.off = true;
     } else if (!pose.grounded) {
+      // In the air: tuck toward the hips, with no lead.
       v1.set(home.x, c.groundY + (c.y - c.groundY) * L.tuckHeight, home.z);
-      l.foot.lerp(v1, ease(L.tuck, dt));
+      l.foot.add(carry).lerp(v1, ease(L.tuck, dt));
       l.step = -1;
-    } else if (l.step >= 0) {
-      l.step += dt / c.stepDur;
-      const u = Math.min(l.step, 1);
-      l.foot.lerpVectors(l.from, home, u);
-      l.foot.y = c.groundY + Math.sin(PI * u) * c.lift;
-      if (u >= 1) { l.step = -1; l.foot.y = c.groundY; l.land = 1; c.bobV -= (L.landBob * S) / c.legs.length; }
+      l.off = true;
     } else {
-      l.foot.y = Math.max(c.groundY, l.foot.y - dt * L.settle);
-      const dx = l.foot.x - home.x;
-      const dz = l.foot.z - home.z;
-      if (Math.hypot(dx, dz) > c.stepLen * (stepping[1 - l.g] > 0 ? L.otherWait : 1)) {
-        l.step = 0;
-        l.from.copy(l.foot);
-        stepping[l.g]++;
+      home.x += lx;
+      home.z += lz;
+      // Keep the landing spot within reach: its ankle no farther than landWithin of maxStretchOfReach from the
+      // hip (a creature that stands with straight legs, like the player, would otherwise land overstretched).
+      footToAnkle(c, l, L, fwd, v2, v4, home);
+      const dy = hip.y - v4.y;
+      const maxD = L.maxStretchOfReach * L.landWithin * reach;
+      const allowed = Math.sqrt(Math.max(0, maxD * maxD - dy * dy));
+      const hx = v4.x - hip.x;
+      const hz = v4.z - hip.z;
+      const hd = Math.hypot(hx, hz);
+      if (hd > allowed) { home.x -= hx * (1 - allowed / hd); home.z -= hz * (1 - allowed / hd); }
+      // Back on the ground from the air, a tumble or the fast pose: step down from wherever the foot is.
+      if (l.off && l.step < 0) { l.step = 0; l.from.subVectors(l.foot, home); l.off = false; }
+      if (l.step < 0) {
+        l.foot.y = Math.max(c.groundY, l.foot.y - dt * L.settle);
+        footToAnkle(c, l, L, fwd, v2, v3);
+        const stretched = v3.distanceTo(hip) > L.maxStretchOfReach * reach;
+        const trail = Math.hypot(l.foot.x - home.x, l.foot.z - home.z);
+        if (stretched || trail > stride * (stepping[1 - l.g] > 0 ? L.otherWait : 1)) {
+          l.step = 0;
+          l.from.subVectors(l.foot, home); // a step is drawn relative to the body, so the foot never falls behind
+          stepping[l.g]++;
+          starting = true;
+        }
+      }
+      if (l.step >= 0) {
+        l.step += dt / stepTime;
+        const u = Math.min(l.step, 1);
+        l.foot.copy(home).addScaledVector(l.from, 1 - u);
+        l.foot.y = c.groundY + l.from.y * (1 - u) + Math.sin(PI * u) * c.lift;
+        if (u >= 1) { l.step = -1; l.foot.y = c.groundY; l.land = 1; c.bobV -= (L.landBob * S) / c.legs.length; }
       }
     }
     l.land = Math.max(0, l.land - dt * L.landDecay);
     // Two-bone IK from hip to foot.
-    hip.copy(l.hipLocal);
-    c.body.localToWorld(hip);
-    c.space.worldToLocal(hip);
-    v2.copy(l.dir).applyAxisAngle(Y, c.heading);
-    v3.copy(l.foot);
-    if (c.bip) { v3.y += c.tars * L.bipedFoot[0]; v3.addScaledVector(fwd, -c.tars * L.bipedFoot[1]); }
-    else if (c.wiry) { v3.y += c.tars * L.wiryFoot[0]; v3.addScaledVector(v2, -c.tars * L.wiryFoot[1]); }
-    else v3.y += l.fr * L.softFoot;
+    footToAnkle(c, l, L, fwd, v2, v3);
     v1.subVectors(v3, hip);
-    const dist = Math.min(v1.length(), (c.l1 + c.l2) * L.maxReach) || 1e-4;
+    // No straight-locked legs: when the body stands taller than the legs reach (the squash spring stretching
+    // the player, a hop's first frame), the foot lifts toward the hip rather than locking the leg straight.
+    const lim = L.maxStretchOfReach * reach;
+    const over = v1.length();
+    let lifted = false;
+    if (over > lim && !(c.tumble > 0 && pose.tumble)) {
+      v4.copy(v1).multiplyScalar(1 - lim / over);
+      l.foot.sub(v4);
+      v3.sub(v4);
+      v1.subVectors(v3, hip);
+      lifted = true;
+    }
+    // For checks: how stretched the leg is, and how far its foot is ahead of its hip, as shares of its reach.
+    const sg = stats[i];
+    sg.stretch = v1.length() / reach;
+    sg.ahead = (v1.x * fwd.x + v1.z * fwd.z) / reach;
+    sg.restAhead = restAhead;
+    sg.drop = (hip.y - v3.y) / reach; // how far the hip is above the ankle
+    sg.starting = starting;
+    sg.lifted = lifted;
+    sg.reached = over / reach; // before any lift
+    sg.step = l.step; // -1 planted (or not stepping), else how far through its step
+    sg.leg = i;
+    sg.mode = c.tumble > 0 && pose.tumble ? 'tumble' : dashing ? 'dash' : !pose.grounded ? 'air' : 'step';
+    const dist = Math.min(v1.length(), reach * L.maxReach) || 1e-4;
     v1.normalize();
     const a = (c.l1 * c.l1 - c.l2 * c.l2 + dist * dist) / (2 * dist);
     const hh = Math.sqrt(Math.max(c.l1 * c.l1 - a * a, 0));

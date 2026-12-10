@@ -161,6 +161,7 @@ async function bootGame() {
       flushEvents,
       eventLog,
       redraw: () => view.draw(W, 1, 0),
+      animateOnly: (dt) => view.draw(W, 1, dt, false),
       restart: (mode) => start(mode),
       audio,
       soundLog,

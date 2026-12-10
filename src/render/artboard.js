@@ -25,7 +25,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
   scene.add(lights);
   const mats = createMaterials(looks);
-  const lab = art ? applyLabScene(renderer, scene, looks, mats) : null;
+  const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
   const skins = art ? createSkins(creatures) : null;
   const AB = looks.artboard;
   const standing = [];
@@ -207,7 +207,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
         skins.shared.uKeyV.value.copy(keyDir);
         skins.shared.uTime.value = time;
         for (const s of standing) s.update(dt, time, camera);
-        lab.update(dt);
+        lab.update(dt, camera);
       }
       renderer.render(scene, camera);
     },

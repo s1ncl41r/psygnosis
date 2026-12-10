@@ -58,11 +58,19 @@ export default async function tuning(game) {
     const peakAfter = await page.evaluate(JUMP_PEAK);
 
     // Copy settings, and copy run stats (sandbox).
-    await page.click(`#tune button:text-is("${text('tune.copy')}")`);
-    await page.click(`#tune button:text-is("${text('over.copy')}")`);
+    // Each label is read right after its own click: the label goes back after looks.copiedLabelMs, which a slow
+    // browser can pass between two clicks.
+    const clickAndRead = async (label) => {
+      const sel = `#tune button:text-is("${label}")`;
+      const button = await page.$(sel);
+      await button.click();
+      // The copy resolves a moment after the click: wait for the label to change from its own text.
+      await page.waitForFunction(([b, was]) => b.textContent !== was, [button, label], { timeout: 5000 }).catch(() => {});
+      return button.evaluate((b) => b.textContent);
+    };
+    const done = [await clickAndRead(text('tune.copy')), await clickAndRead(text('over.copy'))];
     await settle(page);
     const clips = await copied();
-    const done = await page.$$eval('#tune button', (els) => els.map((b) => b.textContent));
     // In run rules the stats button hides (the run-over screen has its own).
     await page.click('#modeBtn');
     await settle(page);

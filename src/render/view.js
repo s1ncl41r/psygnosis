@@ -75,7 +75,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
   scene.add(court);
   const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
   scene.add(lights);
-  const lab = art ? applyLabScene(renderer, scene, looks, mats) : null;
+  const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
   const skins = art ? createSkins(creatures) : null;
   const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins) : null;
   const keyDir = new THREE.Vector3();
@@ -167,7 +167,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       beings?.onEvents(events, W);
     },
     // W: the sim world. alpha: 0..1 blend between the previous and current step. dt: frame seconds.
-    draw(W, alpha, dt) {
+    // render false: move and animate everything but skip the draw call (checks that step frames by the hundred).
+    draw(W, alpha, dt, render = true) {
       time += dt;
       const p = W.player;
       const x = lerp(p.prevX, p.x, alpha);
@@ -191,7 +192,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
         keyDir.copy(lights.userData.key.position).transformDirection(follow.camera.matrixWorldInverse);
         skins.shared.uKeyV.value.copy(keyDir);
         skins.shared.uTime.value = time;
-        lab.update(dt);
+        lab.update(dt, follow.camera);
       }
 
       blocks.sync(W.blocks, (b, m) => {
@@ -246,7 +247,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
 
       effects.update(dt, W, player, follow.camera, size);
       follow.update(x, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
-      renderer.render(scene, follow.camera);
+      if (render) renderer.render(scene, follow.camera);
     },
     // What the creatures show, for checks: expression per entity id, glow, patch report, the stack's base.
     art: art ? {
@@ -258,6 +259,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
         return m ? { x: m.position.x, y: m.position.z, z: m.position.y, scale: m.scale.x } : null;
       },
       glow: () => beings.glow(),
+      legs: () => beings.legs(),
+      fog: () => lab.fog(),
       crown: () => beings.crown(new THREE.Vector3()),
       gut: (id) => {
         const v = new THREE.Vector3();

@@ -7,10 +7,14 @@ export const looks = {
   // The creature lab's scene (reference/creature-lab.html), used while creatureArt is on.
   labScene: {
     background: 0x07060b,
-    fog: { color: 0x07060b, near: 16, far: 44 },
+    // WO7: fog starts margin (game units) past the court's farthest point from the camera, and is full depth
+    // units after that. Shelved: the lab's own near 16, far 44 (for the lab's closer camera), which fogged the court.
+    fog: { color: 0x07060b, margin: 1.5, depth: 25, shelved: { near: 16, far: 44 } },
     court: 0x1d1829, courtRoughness: 0.72, courtEnv: 0.25,
     rim: 0x2a2338, line: 0x3a3150, dark: 0x0b0910,
-    toneMapping: 'ACESFilmic', exposure: 1.05,
+    // WO7: Khronos PBR Neutral keeps saturated colours as they get bright. Shelved: 'ACESFilmic' (the lab's),
+    // which drained them; set the key back to use it.
+    toneMapping: 'Neutral', toneMappingShelved: ['ACESFilmic'], exposure: 1.05,
     // The lab's light intensities are in three.js r128's legacy units; today's three.js lights are physical, so
     // the same numbers come out this many times dimmer. Every lab light below is multiplied by it.
     legacyLightScale: Math.PI,
@@ -181,6 +185,8 @@ export const looks = {
   // windupPulse[0] and windupPulse[1] times its wind-up glow (smooth, no strobe). Grey-box (shelved): the body
   // strobes white and red greyWindupFlashRate times a second.
   windupFlashRate: 4,
+  // How long a copy button says "Copied" before its label comes back (milliseconds).
+  copiedLabelMs: 1500,
   windupPulse: [0.55, 1.6],
   greyWindupFlashRate: 40,
   windupShake: 0.06, // random sideways shake while winding up

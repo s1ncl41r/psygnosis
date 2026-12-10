@@ -222,6 +222,16 @@ export const creatures = {
     toes: [[-0.5, 0.82], [0, 1], [0.5, 0.82]], toeScale: 0.4, toeDrop: 0.15,
     // Animation: where a foot wants to be leads the body by lead seconds of velocity; a foot steps when it
     // trails more than its step length (otherWait times that while the other group is mid-step).
+    // WO7: the lead is capped at leadMaxOfReach of the leg's reach (l1 + l2); the stride grows with speed past
+    // walkRef (the lab's walking speed, lab units a second) up to strideMaxOfReach of reach, and the step time
+    // shrinks as walkRef / speed, down to stepTimeMin. A planted foot past maxStretchOfReach of reach from its
+    // hip steps at once. Above runAbove (lab units a second), and always in the player's tackle and slide and
+    // the bumper's charge, the feet stop stepping: they sweep back sweep of reach behind the hips, tucked up
+    // sweepTuck of stand height, keeping sweepSpread of their sideways spread.
+    leadMaxOfReach: 0.3, strideMaxOfReach: 0.7, walkRef: 2.3, stepTimeMin: 0.06, maxStretchOfReach: 0.9,
+    runAbove: 24, sweep: 0.45, sweepTuck: 0.35, sweepSpread: 0.5,
+    landWithin: 0.95, // a step lands no farther than this share of maxStretchOfReach from the hip
+    snapBeyondOfReach: 2, // a foot this far from its hip (a teleport, a restart) goes straight home
     lead: 0.12, otherWait: 2.2, tuck: 20, tuckHeight: 0.85, settle: 8, landDecay: 7, landBob: 0.5,
     footLand: [0.3, 0.45], footShape: [1.25, 0.6, 1.55],
     bipedFoot: [0.3, 0.7, 0.25], wiryFoot: [0.82, 0.42], softFoot: 0.45,

@@ -1,5 +1,6 @@
 // Run stats as labelled rows (all text from src/i18n/en.json), and as plain text to copy.
 import { t } from '../i18n/index.js';
+import { looks } from '../tuning/looks.js';
 
 export function statRows(W) {
   const s = W.stats;
@@ -41,7 +42,7 @@ export function statsText(W, tuning) {
 export function copyWithFeedback(button, text, label) {
   const done = (ok) => {
     button.textContent = t(ok ? 'copy.done' : 'copy.failed');
-    setTimeout(() => { button.textContent = label; }, 1500);
+    setTimeout(() => { button.textContent = label; }, looks.copiedLabelMs);
   };
   try {
     globalThis.navigator.clipboard.writeText(text).then(() => done(true), () => done(false));

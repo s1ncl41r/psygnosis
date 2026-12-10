@@ -98,6 +98,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const still = extras.frozen;
       const pp = pose(player, px, py, pz, pz + p.radius, p.radius, still ? 0 : p.vx, still ? 0 : p.vy, still ? 0 : p.vz,
         p.facing, p.grounded, picker.player(W));
+      pp.dash = p.phase === 'tackle' || p.phase === 'slide';
       pp.sq = extras.squash;
       pp.lean = extras.lean;
       animate(player, pp, dt, time, camera);
@@ -137,6 +138,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         }
         const dp = pose(c, dx, dy, dz - d.r, dz, d.r, still ? 0 : vx, still ? 0 : vy, still ? 0 : d.vz, heading, grounded, expr);
         if (d.dizzy > 0 && !d.latched) dp.tumble = q.set(-d.q[0], -d.q[2], -d.q[1], d.q[3]).clone();
+        dp.dash = d.type === 'bumper' && d.st === 'charge';
         if (d.type === 'bumper' && d.st === 'wind') {
           const sh = looks.windupShake / c.fit;
           dp.shake = [rng.range(-sh, sh), rng.range(-sh, sh)];
@@ -172,6 +174,13 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     expressions() {
       const out = { player: player.expr };
       for (const [id, c] of defenders) out[id] = c.expr;
+      return out;
+    },
+    // Each creature's legs after the last frame (for checks): { player: [{ stretch, ahead, starting, mode }], ... }.
+    legs() {
+      const copy = (c) => (c.legStats ?? []).map((s) => ({ ...s }));
+      const out = { player: copy(player) };
+      for (const [id, c] of defenders) out[id] = copy(c);
       return out;
     },
     glow() {
