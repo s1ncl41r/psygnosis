@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>%TITLE%</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1d20; }
+      #game { display: block; width: 100vw; height: 100vh; }
+      .hud {
+        position: fixed; left: 0; right: 0; pointer-events: none;
+        font: 14px/1.4 system-ui, sans-serif; color: #d8d8d8; text-align: center;
+      }
+      #hint { bottom: 12px; opacity: 0.7; }
+      #paused { top: 40%; font-size: 32px; letter-spacing: 0.1em; display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hint" class="hud"></div>
+    <div id="paused" class="hud"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

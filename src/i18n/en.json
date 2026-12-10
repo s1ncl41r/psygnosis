@@ -1,0 +1,17 @@
+{
+  "title": {
+    "text": "Psygnosis",
+    "where": "Browser tab title",
+    "note": "The game's name. Keep it short; it shows in the tab."
+  },
+  "hint.controls": {
+    "text": "Move: left stick or WASD · Pause: Start or Esc",
+    "where": "Bottom of the screen during play",
+    "note": "Grey-box control reminder. Names the real buttons, so keep the button names if you translate."
+  },
+  "pause.title": {
+    "text": "Paused",
+    "where": "Middle of the screen while paused",
+    "note": "One word. Shown over the frozen court."
+  }
+}
