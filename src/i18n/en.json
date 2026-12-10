@@ -13,7 +13,7 @@
   "tune.close": { "text": "Close tuning", "where": "Top bar button while the tuning panel is open", "note": "" },
 
   "sandbox.label": { "text": "Sandbox:", "where": "Bottom bar, before the spawn buttons", "note": "The buttons work in both modes." },
-  "sandbox.bumper": { "text": "Add bumper", "where": "Bottom bar button", "note": "Adds a cube defender at a corner exit." },
+  "sandbox.bumper": { "text": "Add bumper", "where": "Bottom bar button", "note": "Adds a cube defender at one of the exits on the rim." },
   "sandbox.grabber": { "text": "Add grabber", "where": "Bottom bar button", "note": "Adds a cone defender." },
   "sandbox.hugger": { "text": "Add hugger", "where": "Bottom bar button", "note": "Adds a ball defender." },
   "sandbox.clearDefenders": { "text": "Remove defenders", "where": "Bottom bar button", "note": "Removes every defender; grabbers drop what they carry." },

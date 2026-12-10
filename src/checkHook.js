@@ -5,8 +5,10 @@
 // can add exactly what it needs with command().
 
 import { snapshot } from './sim/world.js';
+import { insideBy } from './sim/court.js';
+import { SOUND_EVENTS } from './audio/index.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, seed, tables }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, restart, audio, soundLog, seed, tables }) {
   const hook = {
     seed,
     // A copy of every tuning table, so a check can say "rules.bumperWindup" instead of a number.
@@ -15,6 +17,8 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     stepsPerSecond: Math.round(1 / clock.stepTime),
     // A plain copy of sim state; changing it changes nothing.
     state: () => snapshot(world()),
+    // How far (x, y) is inside the court's edge (negative: outside), whatever the court's shape.
+    insideBy: (x, y) => insideBy(world().court, x, y),
     // Fake a controller through src/input.js: { stick: [x, y], jump, tackle, pause }.
     // reads: how many input reads it lasts before the fake pad goes neutral (default: until fed again).
     feed: (state, reads) => input.feed(state, reads),
@@ -22,20 +26,22 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     // Queue a sim command, as the sandbox buttons do, plus check-only ones:
     //   { type: 'addDefender', kind, at: [x, y] }, { type: 'addBlocks', n, at: [x, y, z?] },
     //   { type: 'addProp', kind, at }, { type: 'clearDefenders' }, { type: 'clearProps' },
-    //   { type: 'teleport', x, y, z? } (checks only).
+    //   { type: 'teleport', x, y, z? }, { type: 'throwBlock', id, v: [x, y, z] } (checks only).
     command: (c) => world().commands.push(JSON.parse(JSON.stringify(c))),
     // Stop real time from moving the sim; from then on only advance() and frame() step it.
     hold: () => clock.hold(),
     release: () => clock.release(),
-    // Run exactly n sim steps, reading input once per step, then draw once. Returns the state after.
+    // Run exactly n sim steps, reading input once per step. Returns the state after.
     // A step frozen by hit-stop counts as a step (and takes no input).
+    // It does not draw: the page's own frame loop draws what's there. (Until WO5 it drew once per call, and
+    // checks call advance(1) hundreds of times in a row; in software drawing that queued seconds of frames
+    // that the browser had to work through before the page could close or the next one boot.)
     advance(n) {
       for (let i = 0; i < n; i++) {
         input.poll();
         simStep();
       }
       flushEvents();
-      redraw();
       return snapshot(world());
     },
     // Run one frame of the real frame loop as if dt seconds had passed (0 gives a frame with no sim step).
@@ -50,6 +56,15 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     },
     // Start over in a mode ('sandbox' or 'run'), same seed and scene.
     restart: (mode) => restart(mode),
+    // Sound: whether it has started (first real key or button press), every sound id played since the page
+    // loaded (or clearSounds), and a way to hand the sound module made-up events, as the frame loop does.
+    audioStarted: () => audio.started,
+    sounds: () => soundLog.slice(),
+    clearSounds: () => {
+      soundLog.length = 0;
+    },
+    soundEvents: SOUND_EVENTS,
+    hearEvents: (events) => audio.onEvents(events),
     // Milliseconds per sim step and per drawn frame, averaged over n of each (for perf reports).
     timeSteps(n) {
       const t0 = performance.now();

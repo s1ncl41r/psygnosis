@@ -21,21 +21,40 @@ export function createPhysics(feel, court) {
   let bounce = feel.bounce;
 
   // Static court: floor slab under z = 0, and tall walls just outside the edge.
-  const { halfW, halfD } = court;
   const courtColliders = [];
-  const fixedBox = (x, y, z, hx, hy, hz) => {
-    const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  // rotZ: turn about the up axis (radians).
+  const fixedBox = (x, y, z, hx, hy, hz, rotZ = 0) => {
+    const desc = RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z)
+      .setRotation({ x: 0, y: 0, z: Math.sin(rotZ / 2), w: Math.cos(rotZ / 2) });
+    const b = world.createRigidBody(desc);
     courtColliders.push(
       world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(feel.friction).setRestitution(bounce), b),
     );
   };
   const t = feel.wallThickness;
   const h = feel.wallHeight / 2;
-  fixedBox(0, 0, -feel.floorThickness / 2, halfW + t * 2, halfD + t * 2, feel.floorThickness / 2);
-  fixedBox(-halfW - t / 2, 0, h, t / 2, halfD + t * 2, h);
-  fixedBox(halfW + t / 2, 0, h, t / 2, halfD + t * 2, h);
-  fixedBox(0, -halfD - t / 2, h, halfW + t * 2, t / 2, h);
-  fixedBox(0, halfD + t / 2, h, halfW + t * 2, t / 2, h);
+  const ft = feel.floorThickness / 2;
+  if (court.shape === 'rect') {
+    const { halfW, halfD } = court;
+    fixedBox(0, 0, -ft, halfW + t * 2, halfD + t * 2, ft);
+    fixedBox(-halfW - t / 2, 0, h, t / 2, halfD + t * 2, h);
+    fixedBox(halfW + t / 2, 0, h, t / 2, halfD + t * 2, h);
+    fixedBox(0, -halfD - t / 2, h, halfW + t * 2, t / 2, h);
+    fixedBox(0, halfD + t / 2, h, halfW + t * 2, t / 2, h);
+  } else {
+    // Circle: one square slab under the whole disc (the walls keep everything on the round part), and a ring
+    // of flat pieces whose inner faces touch the rim. Each piece spans its share of the outer circle, a little
+    // longer, so neighbours overlap and leave no gap.
+    const R = court.radius;
+    fixedBox(0, 0, -ft, R + t * 2, R + t * 2, ft);
+    const n = court.segments;
+    const halfLen = (R + t) * Math.tan(Math.PI / n) * court.wallOverlap;
+    for (let k = 0; k < n; k++) {
+      const a = (2 * Math.PI * k) / n;
+      const c = R + t / 2;
+      fixedBox(Math.cos(a) * c, Math.sin(a) * c, h, t / 2, halfLen, h, a);
+    }
+  }
 
   // spec: { x, y, z, mass, fixed, lockRotations, damping, angDamping, ccd, actor, rotY, spin: [x,y,z] }
   function add(colliderDesc, spec) {

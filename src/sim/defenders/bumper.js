@@ -3,6 +3,7 @@
 
 import { daze } from '../actions.js';
 import { steer } from './common.js';
+import { insideBy, outward } from '../court.js';
 
 export function updateBumper(W, d, ctx) {
   const b = W.rules.bumper;
@@ -40,15 +41,16 @@ export function updateBumper(W, d, ctx) {
     }
   } else if (d.st === 'charge') {
     d.tm -= dt;
-    const { halfW, halfD } = W.court;
-    const gap = d.r + b.bonkWallGap;
     if (d.tm <= 0) {
       d.st = 'stalk';
       d.cd = W.rngDefenders.range(b.rest[0], b.rest[1]);
-    } else if (Math.abs(d.x) > halfW - gap || Math.abs(d.y) > halfD - gap) {
+    } else if (insideBy(W.court, d.x, d.y) < d.r + b.bonkWallGap) {
       daze(W, d, b.bonkDizzy, 'bonk');
-      d.vx *= -b.bonkRebound;
-      d.vy *= -b.bonkRebound;
+      // Bounce off the wall's angle: reverse the part of the charge going into the wall, keep the part along it.
+      const [nx, ny] = outward(W.court, d.x, d.y);
+      const into = Math.max(0, d.vx * nx + d.vy * ny);
+      d.vx = (d.vx - 2 * into * nx) * b.bonkRebound;
+      d.vy = (d.vy - 2 * into * ny) * b.bonkRebound;
       d.vz = b.bonkUp * W.feel.chaos;
       W.physics.setVel(d.body, d.vx, d.vy, d.vz);
       W.emit({ type: 'bonk', id: d.id, x: d.x, y: d.y, z: d.z });

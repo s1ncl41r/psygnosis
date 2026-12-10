@@ -1,16 +1,17 @@
 // Sandbox props: a fixed ramp, a big ball, a loose 3 by 3 crate stack. Plain physics; no rules of their own.
 
 import { putBack } from './loot.js';
+import { randomSpot } from './court.js';
 
+// A random spot for an added prop: inside the edge margin, and pushed straight out from the bank if too near it.
 function place(W, at) {
   const r = W.rules;
   if (at) return at;
-  const rng = W.rngProps;
-  const { halfW, halfD } = W.court;
-  let x = rng.range(-halfW + r.propEdgeMargin[0], halfW - r.propEdgeMargin[0]);
-  const y = rng.range(-halfD + r.propEdgeMargin[1], halfD - r.propEdgeMargin[1]);
-  if (Math.hypot(x, y) < r.propAvoidBank) x += x < 0 ? -r.propAvoidBank : r.propAvoidBank;
-  return [x, y];
+  const [x, y] = randomSpot(W.court, W.rngProps, r.propEdgeMargin);
+  const m = Math.hypot(x, y);
+  if (m >= r.propAvoidBank) return [x, y];
+  if (m === 0) return [r.propAvoidBank, 0];
+  return [(x / m) * r.propAvoidBank, (y / m) * r.propAvoidBank];
 }
 
 const BODIES = { ball: 1, crates: 9, ramp: 1 };

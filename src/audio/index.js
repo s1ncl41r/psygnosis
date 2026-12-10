@@ -24,7 +24,8 @@ const EVENT_SOUNDS = {
   denied: () => ['denied'],
 };
 
-export function createAudio(sound) {
+// onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).
+export function createAudio(sound, onPlay = null) {
   let ctx = null;
   let noiseBuf = null;
   const rng = makeRng('sound');
@@ -71,7 +72,10 @@ export function createAudio(sound) {
   // Play a recipe by sound id. n: stack height or blocks banked. speed: impact speed.
   function play(id, n = 0, speed = 0) {
     if (!ctx || sound.volume <= 0) return;
-    for (const L of sound.recipes[id] ?? []) {
+    const recipe = sound.recipes[id];
+    if (!recipe) return;
+    onPlay?.(id);
+    for (const L of recipe) {
       const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed);
       if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, L.delay);
       else if (L.noise !== undefined) noise(L.noise, vol, L.freq, L.delay);
@@ -110,3 +114,6 @@ export function createAudio(sound) {
     play,
   };
 }
+
+// The sim event types that make a sound (for checks: each permanent sound id must be reachable from one).
+export const SOUND_EVENTS = Object.keys(EVENT_SOUNDS);

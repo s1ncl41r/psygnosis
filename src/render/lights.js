@@ -1,7 +1,9 @@
 // One directional key light with soft shadows, plus a soft hemisphere fill.
 import * as THREE from 'three';
+import { courtReach } from '../sim/court.js';
 
-export function buildLights(looks) {
+// court: from the sim's court helper (src/sim/court.js), so the shadows cover whatever shape it is.
+export function buildLights(looks, court) {
   const group = new THREE.Group();
   group.name = 'lights';
 
@@ -19,8 +21,7 @@ export function buildLights(looks) {
   sun.shadow.normalBias = looks.shadowNormalBias;
 
   // Fit the shadow camera to the court plus a margin.
-  const [w, d] = looks.courtSize;
-  const half = Math.hypot(w, d) / 2 + looks.shadowMargin;
+  const half = courtReach(court) + looks.shadowMargin;
   const cam = sun.shadow.camera;
   cam.left = -half;
   cam.right = half;

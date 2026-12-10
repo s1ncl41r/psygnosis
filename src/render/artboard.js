@@ -8,19 +8,20 @@ import {
   buildBlock, buildCourt, buildDefender, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
 } from './shapes.js';
 import { buildLights } from './lights.js';
-import { createRenderer, exitSpots } from './view.js';
+import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 
 export function createArtboard(canvas, looks, rules, wordsLayer) {
   const renderer = createRenderer(canvas, looks);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
-  scene.add(buildLights(looks));
+  const layout = courtLayout(looks, rules);
+  scene.add(buildLights(looks, layout.court));
   const mats = createMaterials(looks);
   const gap = 1.6;
   const row = (items, z, each) => items.forEach((item, i) => each(item, (i - (items.length - 1) / 2) * gap, z));
 
-  scene.add(buildCourt(looks, mats, exitSpots(looks, rules), { radius: rules.bankRadius, hoopHeight: rules.hoopHeight }));
+  scene.add(buildCourt(looks, mats, layout));
   const wall = buildWall(looks, mats);
   setWall(wall, looks, 30);
   scene.add(wall);

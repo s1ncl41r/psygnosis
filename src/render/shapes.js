@@ -6,30 +6,49 @@ import * as THREE from 'three';
 const flatOn = (geo) => geo.rotateX(-Math.PI / 2);
 
 // The court: floor, rim, markings, exits, the bank circle, its ring, the hoop and its posts.
-// exits: [[x, y], ...] in sim axes. bank: { radius, hoopHeight }.
-export function buildCourt(looks, mats, exits, bank) {
-  const [w, d] = looks.courtSize;
+// layout: { court (src/sim/court.js), exits: [[x, y], ...] in sim axes, bank: { radius, hoopHeight } }.
+export function buildCourt(looks, mats, layout) {
+  const { court, exits, bank } = layout;
   const group = new THREE.Group();
   group.name = 'court';
-
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(w, looks.courtThickness, d), mats.court);
-  floor.position.y = -looks.courtThickness / 2;
-  floor.receiveShadow = true;
-  group.add(floor);
-
   const rw = looks.rimWidth;
   const rh = looks.rimHeight;
-  for (const [sx, sz, x, z] of [
-    [w + rw * 2, rw, 0, -(d + rw) / 2],
-    [w + rw * 2, rw, 0, (d + rw) / 2],
-    [rw, d, -(w + rw) / 2, 0],
-    [rw, d, (w + rw) / 2, 0],
-  ]) {
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(sx, rh, sz), mats.rim);
-    rim.position.set(x, rh / 2, z);
+  const round = court.shape !== 'rect';
+
+  if (round) {
+    // A disc of floor, and the rim as a low round wall from the court's edge outward.
+    const R = court.radius;
+    const n = looks.courtCurveSegments;
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(R, R, looks.courtThickness, n), mats.court);
+    floor.position.y = -looks.courtThickness / 2;
+    floor.receiveShadow = true;
+    group.add(floor);
+    const outline = new THREE.Shape().absarc(0, 0, R + rw, 0, Math.PI * 2, false);
+    outline.holes.push(new THREE.Path().absarc(0, 0, R, 0, Math.PI * 2, true));
+    const rimGeo = new THREE.ExtrudeGeometry(outline, { depth: rh, bevelEnabled: false, curveSegments: n });
+    const rim = new THREE.Mesh(rimGeo.rotateX(-Math.PI / 2), mats.rim);
     rim.castShadow = true;
     rim.receiveShadow = true;
     group.add(rim);
+  } else {
+    const w = court.halfW * 2;
+    const d = court.halfD * 2;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, looks.courtThickness, d), mats.court);
+    floor.position.y = -looks.courtThickness / 2;
+    floor.receiveShadow = true;
+    group.add(floor);
+    for (const [sx, sz, x, z] of [
+      [w + rw * 2, rw, 0, -(d + rw) / 2],
+      [w + rw * 2, rw, 0, (d + rw) / 2],
+      [rw, d, -(w + rw) / 2, 0],
+      [rw, d, (w + rw) / 2, 0],
+    ]) {
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(sx, rh, sz), mats.rim);
+      rim.position.set(x, rh / 2, z);
+      rim.castShadow = true;
+      rim.receiveShadow = true;
+      group.add(rim);
+    }
   }
 
   const mark = (geo, mat, x, z, lift) => {
@@ -42,7 +61,8 @@ export function buildCourt(looks, mats, exits, bank) {
   const lw = looks.markWidth;
   const lift = looks.markLift;
   mark(new THREE.RingGeometry(looks.markRingRadius - lw / 2, looks.markRingRadius + lw / 2, 64), mats.rim, 0, 0, lift);
-  mark(new THREE.PlaneGeometry(lw, d), mats.rim, 0, 0, lift);
+  // A centre line says "two ends": only the shelved rectangle has one.
+  if (!round) mark(new THREE.PlaneGeometry(lw, court.halfD * 2), mats.rim, 0, 0, lift);
   for (const [x, y] of exits) mark(new THREE.CircleGeometry(looks.exitRadius, 32), mats.dark, x, y, lift * 2);
   mark(new THREE.CircleGeometry(bank.radius, 48), mats.dark, 0, 0, lift * 2);
 

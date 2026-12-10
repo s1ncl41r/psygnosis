@@ -1,4 +1,4 @@
-// Defenders: spawning at the corner exits, the per-step update (dizzy, leaving, each type's state machine),
+// Defenders: spawning at the exits on the rim, the per-step update (dizzy, leaving, each type's state machine),
 // and reading bodies back after physics. Each type's rules live in their own file.
 
 import { dropLoot, tumble, unlatch } from '../actions.js';
@@ -17,7 +17,8 @@ export function spawnDefender(W, kind, at) {
   const type = kind ?? r.spawnOrder[W.spawnSeq++ % r.spawnOrder.length];
   const spec = r[type];
   const rng = W.rngDefenders;
-  const [x, y] = at ?? exits(W)[rng.int(4)];
+  const ex = exits(W);
+  const [x, y] = at ?? ex[rng.int(ex.length)];
   const z = spec.radius + r.spawnLift;
   const shape = { x, y, z, mass: spec.mass, lockRotations: true, damping: r.defenderDamping, actor: true, ccd: true };
   const body = type === 'bumper'

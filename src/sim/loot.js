@@ -5,15 +5,11 @@
 // Block states: 'ground' (on the court, pickable), 'loose' (scattered: briefly unpickable, may expire),
 // 'carried' (in W.chain), 'stolen' (held by a grabber).
 
+import { insideBy, randomSpot } from './court.js';
+
+// The exit spots on the rim, worked out once when the world is made.
 export function exits(W) {
-  const { halfW, halfD } = W.court;
-  const i = W.rules.exitInset;
-  return [
-    [-halfW + i, -halfD + i],
-    [halfW - i, -halfD + i],
-    [-halfW + i, halfD - i],
-    [halfW - i, halfD - i],
-  ];
+  return W.exits;
 }
 
 export function findBlock(W, id) {
@@ -46,7 +42,6 @@ export function spawnBlock(W, at) {
   const r = W.rules;
   if (W.blocks.length >= r.maxBlocks) return null;
   const rng = W.rngLoot;
-  const { halfW, halfD } = W.court;
   const ex = exits(W);
   let x;
   let y;
@@ -55,8 +50,7 @@ export function spawnBlock(W, at) {
   } else {
     let n = 0;
     do {
-      x = rng.range(-halfW + r.lootEdgeMargin, halfW - r.lootEdgeMargin);
-      y = rng.range(-halfD + r.lootEdgeMargin, halfD - r.lootEdgeMargin);
+      [x, y] = randomSpot(W.court, rng, r.lootEdgeMargin);
       n++;
     } while (
       n < r.lootPlaceTries &&
@@ -173,9 +167,7 @@ export function updateLoot(W) {
 // Anything that ends up outside the court or below the floor is put back inside.
 export function putBack(W, thing) {
   const r = W.rules;
-  const { halfW, halfD } = W.court;
-  const m = r.outOfBoundsMargin;
-  if (thing.z > r.outOfBoundsDepth && Math.abs(thing.x) < halfW + m && Math.abs(thing.y) < halfD + m) return;
+  if (thing.z > r.outOfBoundsDepth && insideBy(W.court, thing.x, thing.y) > -r.outOfBoundsMargin) return;
   const rng = W.rngLoot;
   const x = rng.range(-r.resetArea, r.resetArea);
   const y = rng.range(-r.resetArea, r.resetArea);

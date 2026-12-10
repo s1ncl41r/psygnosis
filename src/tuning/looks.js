@@ -1,12 +1,14 @@
 // Colours, sizes, light, camera and effect numbers. Grey-box only: no art direction yet.
 // The palette is the greybox's (reference/greybox.html): neutral greys, amber for loot, red for danger.
 export const looks = {
-  // Court: width (x) by depth (y in the sim), in units.
+  // Court: width (x) by depth (y in the sim), in units. Only the shelved rect court uses it; the round court's
+  // size is rules.courtRadius.
   courtSize: [32, 20],
   courtThickness: 0.2,
   rimHeight: 0.6,
   rimWidth: 0.4,
-  // Court markings (greybox): a ring around the bank, a centre line, dark exits in the corners.
+  courtCurveSegments: 96, // how smooth the round floor and rim are drawn
+  // Court markings: a ring around the bank, dark exit pads on the rim (the rect court adds a centre line).
   markRingRadius: 5,
   markWidth: 0.1,
   exitRadius: 1,

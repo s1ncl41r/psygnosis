@@ -1,6 +1,15 @@
 // Game rules: loot, bank, defenders, modes. Plain data: no imports, no logic.
 // Values named in WO3 are marked (WO3); everything else is taken from the greybox (reference/greybox.html).
 export const rules = {
+  // --- Court (WO5) ---
+  // 'circle' is the court. 'rect' (looks.courtSize) is shelved: never offered, its code kept working.
+  courtShape: 'circle',
+  courtRadius: 14, // about the floor area of the old 32 by 20 rectangle
+  wallSegments: 48, // flat wall pieces round the rim, each overlapping its neighbours
+  wallOverlap: 1.05, // each piece is this much longer than the gap it covers
+  exitCount: 4, // spaced evenly round the rim...
+  exitFirstAngle: 45, // ...starting here (degrees from +x toward +y): where the old corners were
+
   // --- Loot ---
   lootCount: 14, // (WO3) blocks on the court at the start
   lootHalf: 0.22, // half-size of a block (greybox box 0.44)
@@ -59,7 +68,7 @@ export const rules = {
   maxHeatDefenders: 11, // run rules heat cap
   maxDefenders: 14, // (WO3) cap on defenders
   heatCheckEvery: 0.4, // seconds between heat checks
-  exitInset: 1.3, // exits sit this far in from each court corner
+  exitInset: 1.3, // exits sit this far in from the rim (rect: from each corner, on both axes)
   exitReach: 1, // a leaving defender is gone within this of an exit
   spawnOrder: ['bumper', 'grabber', 'bumper', 'grabber', 'hugger', 'grabber', 'bumper', 'hugger', 'grabber', 'bumper'],
   firstCooldown: [0.5, 1.5], // a new defender's first cooldown range
@@ -183,13 +192,22 @@ export const rules = {
   bigBall: { radius: 1.1, mass: 1.6, damping: 0.15, angDamping: 0.2, dropHeight: 3 },
   crate: { half: 0.4, mass: 0.35, damping: 0.2, gap: 0.82, lift: 0.02 },
   ramp: { half: [2.6, 1.7, 0.15], height: 0.72, tilt: 0.3 },
-  propEdgeMargin: [4, 3],
+  propEdgeMargin: [4, 3], // an added prop keeps this far in from the edge ([across, along]; a circle uses the larger)
   propAvoidBank: 5,
-  sandboxProps: [
-    ['ramp', -9, -4.5],
-    ['ball', 9, -4],
-    ['crates', 9.5, 5],
-  ],
+  // The sandbox's starting props, per court shape: [kind, x, y].
+  sandboxProps: {
+    // (WO5) Three of the four gaps between exits; the one toward the camera (where the player starts) stays open.
+    circle: [
+      ['ramp', -9, 0],
+      ['ball', 0, -9],
+      ['crates', 9, 0],
+    ],
+    rect: [
+      ['ramp', -9, -4.5],
+      ['ball', 9, -4],
+      ['crates', 9.5, 5],
+    ],
+  },
   outOfBoundsDepth: -3, // anything below this is put back
   outOfBoundsMargin: 0.5, // ...or further than this outside the court edge
   scatterMinLift: 0.08, // a scattered block starts at least this far above resting height

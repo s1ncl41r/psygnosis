@@ -7,6 +7,7 @@
 
 import { makeRng } from '../rng.js';
 import { createPhysics } from './physics.js';
+import { exitSpots, makeCourt } from './court.js';
 import { createPlayer, playerIntent, playerSettle, playerState } from './player.js';
 import { settleBlocks, spawnBlock, updateLoot } from './loot.js';
 import { updateBank, updateStreak } from './bank.js';
@@ -41,8 +42,7 @@ export function newStats(mode) {
 export function createWorld({ feel, rules, looks }, seed, options = {}) {
   const mode = options.mode ?? 'sandbox';
   const scene = options.scene ?? 'default';
-  const [w, d] = looks.courtSize;
-  const court = { halfW: w / 2, halfD: d / 2 };
+  const court = makeCourt(rules, looks);
   const rng = makeRng(seed);
   const W = {
     feel,
@@ -55,6 +55,7 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     mode,
     options: { scene, respawn: scene !== 'empty' },
     court,
+    exits: exitSpots(court, rules),
     physics: createPhysics(feel, court),
     rngLoot: rng.fork('loot'),
     rngScatter: rng.fork('scatter'),
@@ -96,7 +97,7 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     for (let i = 0; i < rules.lootCount; i++) spawnBlock(W);
     if (mode === 'sandbox') {
       for (const t of DEFENDER_TYPES) spawnDefender(W, t);
-      for (const [kind, x, y] of rules.sandboxProps) addProp(W, kind, [x, y]);
+      for (const [kind, x, y] of rules.sandboxProps[court.shape]) addProp(W, kind, [x, y]);
     } else {
       for (let i = 0; i < rules.baseDefenders; i++) spawnDefender(W);
     }
@@ -117,6 +118,11 @@ function runCommands(W) {
     else if (c.type === 'addProp') {
       if (!addProp(W, c.kind, c.at)) W.emit({ type: 'denied', action: 'prop' });
     } else if (c.type === 'clearProps') clearProps(W);
+    else if (c.type === 'throwBlock') {
+      // Checks only: set a block on the court moving at v = [x, y, z].
+      const b = W.blocks.find((q) => q.id === c.id);
+      if (b && b.body !== null) W.physics.setVel(b.body, c.v[0], c.v[1], c.v[2]);
+    }
     else if (c.type === 'teleport') {
       const p = W.player;
       W.physics.setPos(p.body, c.x, c.y, (c.z ?? 0) + p.radius);

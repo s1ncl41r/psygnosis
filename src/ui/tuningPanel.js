@@ -26,7 +26,8 @@ const GROUPS = [
   ]],
   ['tune.rules', [
     ['tune.playerSpeed', 'feel', 'playerSpeed', 5, 14, 0.5],
-    ['tune.defenderSpeed', 'rules', 'defenderSpeed', 2, 11, 0.5],
+    // Step 0.1 (WO5): at 0.5 the slider could not sit on the starting 5.7, and touching it lost that value.
+    ['tune.defenderSpeed', 'rules', 'defenderSpeed', 2, 11, 0.1],
     ['tune.heatPerBlock', 'rules', 'heatPerBlock', 0, 0.15, 0.01],
     ['tune.blocksPerDefender', 'rules', 'blocksPerDefender', 1, 8, 1],
     ['tune.baseDefenders', 'rules', 'baseDefenders', 0, 8, 1],
@@ -66,6 +67,9 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
       const out = document.createElement('span');
       const input = document.createElement('input');
       Object.assign(input, { type: 'range', min, max, step, value: tables[table][key] });
+      // Which tuning value this slider sets (read by checks).
+      input.dataset.table = table;
+      input.dataset.key = key;
       out.textContent = String(tables[table][key]);
       input.addEventListener('input', () => {
         tables[table][key] = parseFloat(input.value);

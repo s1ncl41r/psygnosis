@@ -7,11 +7,39 @@
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SEED = Number(process.env.SEED ?? 1) >>> 0;
+// How long a page may take to boot before the check fails (ms). Slow machines and software drawing need more.
+export const BOOT_MS = Number(process.env.BOOT_MS ?? 20000);
 
 export class CheckFailure extends Error {}
+
+// A player-facing string by id, from src/i18n/en.json, so checks can find buttons by what they say.
+let STRINGS = null;
+export function text(id) {
+  STRINGS ??= JSON.parse(readFileSync(resolve(ROOT, 'src/i18n/en.json'), 'utf8'));
+  if (!STRINGS[id]) throw new CheckFailure(`no string "${id}" in en.json`);
+  return STRINGS[id].text;
+}
+
+// Wait for the page to draw a frame or two, so the HUD and screens catch up with the sim.
+export async function settle(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+// Make navigator.clipboard.writeText record what it was given (headless Chrome has no clipboard to read).
+export async function catchClipboard(page) {
+  await page.evaluate(() => {
+    globalThis.__copied = [];
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (s) => { globalThis.__copied.push(s); return Promise.resolve(); } },
+    });
+  });
+  return () => page.evaluate(() => globalThis.__copied.slice());
+}
 
 export function expect(cond, message) {
   if (!cond) throw new CheckFailure(message);
@@ -65,14 +93,17 @@ export async function openGame(game, opts = {}) {
   const page = await game.browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}`);
+  const t0 = Date.now();
   try {
-    await page.waitForFunction(() => globalThis.__psy, null, { timeout: 10000 });
+    await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}`, { timeout: BOOT_MS });
+    await page.waitForFunction(() => globalThis.__psy, null, { timeout: Math.max(1, BOOT_MS - (Date.now() - t0)) });
   } catch {
-    throw new CheckFailure(`game never booted${errors.length ? ': ' + errors[0] : ''}`);
+    // Close it: a page left open keeps running in real time and slows every check after it.
+    await page.close().catch(() => {});
+    throw new CheckFailure(`game never booted in ${BOOT_MS} ms (set BOOT_MS to wait longer)${errors.length ? ': ' + errors[0] : ''}`);
   }
   await page.evaluate(() => globalThis.__psy.hold());
-  return { page, seed, errors };
+  return { page, seed, errors, bootMs: Date.now() - t0 };
 }
 
 // Run one check function as its own process: `SEED=n node scripts/checks/<name>.mjs`.

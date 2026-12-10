@@ -67,7 +67,9 @@ async function bootGame() {
   const input = createInput(globalThis.window);
   const clock = createClock(feel);
   const view = createView(canvas, looks, rules, $('words'));
-  const audio = createAudio(sound);
+  // Check pages keep a log of every sound that plays.
+  const soundLog = [];
+  const audio = createAudio(sound, checking ? (id) => soundLog.push(id) : null);
   input.onFirstPress(() => audio.start());
   const hud = createHud(stage);
   const eventLog = [];
@@ -159,6 +161,8 @@ async function bootGame() {
       eventLog,
       redraw: () => view.draw(W, 1, 0),
       restart: (mode) => start(mode),
+      audio,
+      soundLog,
       seed,
       tables,
     });

@@ -9,6 +9,7 @@ import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
+import { exitSpots, makeCourt } from '../sim/court.js';
 
 export function createRenderer(canvas, looks) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -19,16 +20,11 @@ export function createRenderer(canvas, looks) {
   return renderer;
 }
 
-// Exit positions in sim axes, from the rules (so drawing and sim agree).
-export function exitSpots(looks, rules) {
-  const [w, d] = looks.courtSize;
-  const i = rules.exitInset;
-  return [
-    [-w / 2 + i, -d / 2 + i],
-    [w / 2 - i, -d / 2 + i],
-    [-w / 2 + i, d / 2 - i],
-    [w / 2 - i, d / 2 - i],
-  ];
+// The court as drawn: its shape and exits come from the sim's court helper, so drawing and sim agree.
+// (A plain-math module: the renderer reads it, the sim never reads the renderer.)
+export function courtLayout(looks, rules) {
+  const court = makeCourt(rules, looks);
+  return { court, exits: exitSpots(court, rules), bank: { radius: rules.bankRadius, hoopHeight: rules.hoopHeight } };
 }
 
 // Keeps one drawn object per sim entity id: creates new ones, removes gone ones.
@@ -69,9 +65,10 @@ export function createView(canvas, looks, rules, wordsLayer) {
   const rng = makeRng('view');
 
   const mats = createMaterials(looks);
-  const court = buildCourt(looks, mats, exitSpots(looks, rules), { radius: rules.bankRadius, hoopHeight: rules.hoopHeight });
+  const layout = courtLayout(looks, rules);
+  const court = buildCourt(looks, mats, layout);
   scene.add(court);
-  scene.add(buildLights(looks));
+  scene.add(buildLights(looks, layout.court));
   const bankRing = court.getObjectByName('bankRing');
   const hoop = court.getObjectByName('hoop');
   const wall = buildWall(looks, mats);
