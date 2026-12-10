@@ -4,6 +4,8 @@
 // The player's z is the height of the ball's lowest point (0 standing on the court).
 
 import { scatter, wave } from './actions.js';
+import { claimSlamDunk } from './style.js';
+import { trampolineUnder } from './props.js';
 
 export const PHASE = Object.freeze({ none: 'none', tackle: 'tackle', slide: 'slide' });
 
@@ -37,6 +39,10 @@ export function createPlayer(W, radius, x, y) {
     hitThisTackle: [],
     // Vertical speed just before the last physics step, for landing impact speed.
     fallSpeed: 0,
+    // Extra jumps left in the air (double jump, bought at home in WO8); refilled on landing.
+    airJumps: 0,
+    // Seconds since the last stomp (a stomp-dunk needs one within rules.style.stompWindow).
+    sinceStomp: Infinity,
     prevX: x, prevY: y, prevZ: 0,
   };
 }
@@ -128,12 +134,28 @@ function advancePhase(W, p, dt) {
   }
 }
 
-function tryJump(W, p, jumpFactor) {
+// Air jumps the player gets per trip off the ground (double jump, bought at home).
+function airJumpsOwned(W) {
+  const n = W.run?.owned.doubleJump ?? 0;
+  return n * W.rules.shop.doubleJump.airJumps;
+}
+
+function tryJump(W, p, jumpFactor, pressedNow) {
   const { feel } = W;
   if (p.jumpBuffered <= 0) return;
   if (p.phase !== PHASE.none || p.slamming) return;
   const canCoyote = !p.jumping && p.sinceGrounded <= feel.coyoteTime;
-  if (!p.grounded && !canCoyote) return;
+  if (!p.grounded && !canCoyote) {
+    // Double jump: a fresh press in the air spends an air jump.
+    if (!pressedNow || p.airJumps <= 0) return;
+    p.airJumps--;
+    p.jumpBuffered = 0;
+    p.vz = feel.jumpPower * jumpFactor * W.rules.shop.doubleJump.power;
+    p.jumping = true;
+    W.emit({ type: 'doubleJump', x: p.x, y: p.y, z: p.z });
+    W.onJump(p);
+    return;
+  }
   p.jumpBuffered = 0;
   p.vz = feel.jumpPower * jumpFactor;
   p.grounded = false;
@@ -155,14 +177,16 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   p.tackleCooldown = Math.max(0, p.tackleCooldown - dt);
   p.slamCooldown = Math.max(0, p.slamCooldown - dt);
   p.safe = Math.max(0, p.safe - dt);
+  p.sinceStomp += dt;
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
   if (!p.grounded) p.sinceGrounded += dt;
 
-  if (actions.tacklePressed) pressTackle(W, p, actions.move);
+  // A tackle press just after a dunk makes it a slam-dunk (WO8) instead of tackling or slamming.
+  if (actions.tacklePressed && !claimSlamDunk(W)) pressTackle(W, p, actions.move);
   steer(W, p, actions.move, speedFactor, dt);
   advancePhase(W, p, dt);
   if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
-  tryJump(W, p, jumpFactor);
+  tryJump(W, p, jumpFactor, actions.jumpPressed);
 
   if (p.phase === PHASE.none && !p.slamming && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
     p.facing = Math.atan2(p.vy, p.vx);
@@ -185,7 +209,19 @@ export function playerSettle(W) {
   // Rising off the ground (jump or hop) isn't grounded even while the contact lingers for a step.
   p.grounded = W.physics.grounded(p.body) && !(p.vz > 0.5 && !wasGrounded);
   if (p.grounded && !wasGrounded) land(W, p, Math.max(0, p.fallSpeed));
-  if (p.grounded) p.sinceGrounded = 0;
+  if (p.grounded) {
+    p.sinceGrounded = 0;
+    p.airJumps = airJumpsOwned(W);
+  }
+  // On a trampoline (bought at home, WO8): launched high, whatever the jump button says.
+  if (p.grounded && W.props.length && trampolineUnder(W, p.x, p.y, p.z)) {
+    p.vz = W.feel.jumpPower * W.rules.builds.trampoline.launch;
+    p.grounded = false;
+    p.jumping = false;
+    p.airJumps = airJumpsOwned(W);
+    W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+    W.emit({ type: 'trampoline', id: 0, x: p.x, y: p.y });
+  }
 }
 
 function land(W, p, speed) {

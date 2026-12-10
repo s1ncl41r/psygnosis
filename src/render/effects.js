@@ -17,6 +17,12 @@ const WORDS = {
   hit: (e) => (e.lost ? ['word.lost', 'danger', { n: e.lost }] : ['word.ouch', 'danger']),
   streakLost: () => ['word.streakLost', 'plain'],
   drop: (e) => (e.reason === 'hug' ? ['word.dropOne', 'plain'] : null),
+  // The loop (WO8).
+  buzzer: () => ['word.buzzer', 'dunk'],
+  lost: () => ['word.lostOne', 'danger'],
+  roundStart: (e) => ['word.round', 'streak', { n: e.round }],
+  trampoline: () => ['word.trampoline', 'plain'],
+  doubleJump: () => ['word.doubleJump', 'plain'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -63,14 +69,14 @@ export function createEffects(scene, mats, looks, wordsLayer) {
     parts.push({ m, vx, vy, vz, ttl });
   }
 
-  // x, y, z in sim axes; style: a key of looks.words.
-  function say(id, style, x, y, z, vars) {
+  // x, y, z in sim axes; style: a key of looks.words. size: optional px, instead of the style's.
+  function say(id, style, x, y, z, vars, size) {
     if (!wordsLayer) return;
     const w = looks.words[style];
     const el = document.createElement('span');
     el.textContent = t(id, vars);
     el.style.color = w.color;
-    el.style.fontSize = w.size + 'px';
+    el.style.fontSize = (size ?? w.size) + 'px';
     wordsLayer.appendChild(el);
     words.push({ el, x, y, z: w.at ?? z + (w.up ?? 0), ttl: w.ttl, life: w.ttl });
   }
@@ -144,6 +150,34 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
           case 'expire':
             burst(B.expire, e.x, e.y, 0);
+            break;
+          // The loop (WO8).
+          case 'buzzer':
+            addShake(S.buzzer);
+            break;
+          case 'lost':
+            // Each block pops where it was drawn on the stack (view.js passes that spot).
+            burst(B.lost, e.x, e.y, e.z);
+            addShake(S.lost);
+            break;
+          case 'style':
+            if (e.value > 0) {
+              const big = looks.words.style;
+              say('word.style', 'style', 0, 0, 0, { move: t('style.' + e.move), n: e.earned }, big.size + big.perValue * e.value);
+              burst(B.style, 0, 0, 0, e.value);
+            }
+            break;
+          case 'doubleJump':
+            sv += sq.jumpKick;
+            burst(B.doubleJump, e.x, e.y, e.z);
+            break;
+          case 'trampoline':
+            if (e.id === 0) sv += sq.trampolineKick;
+            ring(R.trampoline, e.x, e.y);
+            burst(B.trampoline, e.x, e.y, 0);
+            break;
+          case 'magnet':
+            ring(R.magnet, e.x, e.y);
             break;
           default:
             break;

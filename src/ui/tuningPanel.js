@@ -38,6 +38,31 @@ const GROUPS = [
   ['tune.sound', [['tune.volume', 'sound', 'volume', 0, 1, 0.05]]],
 ];
 
+// WO8: round time, defenders per round, every style value and every shop price, from the rules table itself.
+// A key may be a path into a nested table ('round.time'). Label: an id, or [id, vars].
+const loopGroup = (rules) => ['tune.loop', [
+  ['tune.roundTime', 'rules', 'round.time', 15, 180, 5],
+  ['tune.defendersPerRound', 'rules', 'round.defendersPerRound', 0, 4, 1],
+  ...Object.keys(rules.style.value).map((m) =>
+    [['tune.styleValue', { move: ['style.' + m] }], 'rules', 'style.value.' + m, 0, 10, 1]),
+  ...rules.shop.items.map((id) =>
+    [['tune.price', { item: [`shop.${id}.name`] }], 'rules', `shop.${id}.price`, 0, 40, 1]),
+]];
+
+// A tuning value by path ('round.time'), and setting it.
+const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);
+function setPath(table, path, v) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  keys.reduce((o, k) => o[k], table)[last] = v;
+}
+// A label: an i18n id, or [id, vars] where a var given as [id] is itself translated.
+function label(l) {
+  if (typeof l === 'string') return t(l);
+  const [id, vars] = l;
+  return t(id, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, Array.isArray(v) ? t(v[0]) : v])));
+}
+
 const CSS = `
 #tune { position: absolute; top: 8px; right: 14px; bottom: 8px; overflow: auto; box-sizing: border-box; width: 280px;
   background: rgba(27,29,32,.96); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px;
@@ -58,24 +83,24 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
   panel.hidden = true;
   stage.appendChild(panel);
 
-  for (const [group, sliders] of GROUPS) {
+  for (const [group, sliders] of [...GROUPS, loopGroup(tables.rules)]) {
     const h = document.createElement('h2');
     h.textContent = t(group);
     panel.appendChild(h);
-    for (const [label, table, key, min, max, step] of sliders) {
+    for (const [name, table, key, min, max, step] of sliders) {
       const l = document.createElement('label');
       const out = document.createElement('span');
       const input = document.createElement('input');
-      Object.assign(input, { type: 'range', min, max, step, value: tables[table][key] });
-      // Which tuning value this slider sets (read by checks).
+      Object.assign(input, { type: 'range', min, max, step, value: getPath(tables[table], key) });
+      // Which tuning value this slider sets (read by checks; key may be a dotted path).
       input.dataset.table = table;
       input.dataset.key = key;
-      out.textContent = String(tables[table][key]);
+      out.textContent = String(getPath(tables[table], key));
       input.addEventListener('input', () => {
-        tables[table][key] = parseFloat(input.value);
+        setPath(tables[table], key, parseFloat(input.value));
         out.textContent = input.value;
       });
-      l.append(t(label) + ' ', out, input);
+      l.append(label(name) + ' ', out, input);
       panel.appendChild(l);
     }
   }
@@ -108,7 +133,7 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
 
   return {
     show,
-    // The stats copy button only shows in sandbox mode (run rules show stats on the run-over screen).
+    // The stats copy button only shows in sandbox mode (the run and endless show stats on the run-over screen).
     setMode(mode) {
       copyStats.hidden = mode !== 'sandbox';
     },

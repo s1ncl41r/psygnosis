@@ -14,12 +14,25 @@ import { updateBank, updateStreak } from './bank.js';
 import { updateContacts, throwOffClinging } from './contacts.js';
 import { DEFENDER_TYPES, removeDefender, settleDefenders, spawnDefender, updateDefenders, updateHeat } from './defenders/index.js';
 import { addProp, clearProps, settleProps } from './props.js';
+import { buy, heatBase, newRun, nextRound, startDefenders, updateBuzzer, updateRound } from './round.js';
+import { STYLE_MOVES, updateStyle } from './style.js';
 
-export const MODES = ['sandbox', 'run'];
+// 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
+export const MODES = ['sandbox', 'run', 'endless'];
+// Modes with health, where a run can end.
+export const hasHealth = (W) => W.mode !== 'sandbox';
 
 export function newStats(mode) {
   return {
     mode,
+    // The loop (WO8): rounds reached, currencies earned, style banks by move, blocks lost at the buzzer,
+    // items bought (shop ids, in order).
+    rounds: 1,
+    lootEarned: 0,
+    styleEarned: 0,
+    styleBanks: Object.fromEntries(STYLE_MOVES.map((m) => [m, 0])),
+    lostAtBuzzer: 0,
+    bought: [],
     time: 0,
     banks: 0,
     blocksBanked: 0,
@@ -37,7 +50,7 @@ export function newStats(mode) {
   };
 }
 
-// tuning: { feel, rules, looks }. options: { mode: 'sandbox' | 'run', scene: 'default' | 'empty' }.
+// tuning: { feel, rules, looks }. options: { mode: 'sandbox' | 'run' | 'endless', scene: 'default' | 'empty' }.
 // Call after initPhysics() has resolved.
 export function createWorld({ feel, rules, looks }, seed, options = {}) {
   const mode = options.mode ?? 'sandbox';
@@ -73,6 +86,9 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     streakLeft: 0,
     banked: 0,
     hp: rules.health,
+    maxHp: rules.health,
+    // The loop's state (mode 'run' only; see src/sim/round.js), else null.
+    run: mode === 'run' ? newRun(rules) : null,
     heatTimer: 0,
     spawnSeq: 0,
     hitStopSteps: 0,
@@ -99,10 +115,33 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
       for (const t of DEFENDER_TYPES) spawnDefender(W, t);
       for (const [kind, x, y] of rules.sandboxProps[court.shape]) addProp(W, kind, [x, y]);
     } else {
-      for (let i = 0; i < rules.baseDefenders; i++) spawnDefender(W);
+      const n = mode === 'run' ? startDefenders(rules, 1) : rules.baseDefenders;
+      for (let i = 0; i < n; i++) spawnDefender(W);
     }
   }
   return W;
+}
+
+// Back to the start, standing still, every move ready (a new round).
+function resetPlayer(W) {
+  const p = W.player;
+  const [x, y] = W.rules.playerStart;
+  W.physics.setPos(p.body, x, y, p.radius);
+  W.physics.setVel(p.body, 0, 0, 0);
+  Object.assign(p, {
+    x, y, z: 0, prevX: x, prevY: y, prevZ: 0, vx: 0, vy: 0, vz: 0, facing: -Math.PI / 2,
+    phase: 'none', phaseLeft: 0, slamming: false, jumping: false, jumpBuffered: 0, sinceGrounded: 0,
+    tackleCooldown: 0, slamCooldown: 0, safe: 0, hitThisTackle: [], airJumps: 0, sinceStomp: Infinity,
+  });
+}
+
+// Every body stays where it is this step (hit-stop, the buzzer, the home): no in-between drawing.
+function holdStill(W) {
+  const p = W.player;
+  p.prevX = p.x; p.prevY = p.y; p.prevZ = p.z;
+  for (const list of [W.blocks, W.defenders, W.props]) {
+    for (const t of list) { t.prevX = t.x; t.prevY = t.y; t.prevZ = t.z; }
+  }
 }
 
 export function freeWorld(W) {
@@ -123,7 +162,18 @@ function runCommands(W) {
       const b = W.blocks.find((q) => q.id === c.id);
       if (b && b.body !== null) W.physics.setVel(b.body, c.v[0], c.v[1], c.v[2]);
     }
-    else if (c.type === 'teleport') {
+    else if (c.type === 'buy') buy(W, c.item);
+    else if (c.type === 'nextRound') nextRound(W, resetPlayer);
+    else if (c.type === 'set') {
+      // Checks only: set health, max health, the run's wallet or its time left.
+      if (c.hp !== undefined) W.hp = c.hp;
+      if (c.maxHp !== undefined) W.maxHp = c.maxHp;
+      if (W.run) {
+        if (c.loot !== undefined) W.run.wallet.loot = c.loot;
+        if (c.style !== undefined) W.run.wallet.style = c.style;
+        if (c.timeLeft !== undefined) W.run.timeLeft = c.timeLeft;
+      }
+    } else if (c.type === 'teleport') {
       const p = W.player;
       W.physics.setPos(p.body, c.x, c.y, (c.z ?? 0) + p.radius);
       W.physics.setVel(p.body, 0, 0, 0);
@@ -142,11 +192,7 @@ export function isFrozen(W) {
 // One frozen step of hit-stop: time stands still, nothing moves, no input is used.
 export function freezeStep(W) {
   W.hitStopSteps--;
-  const p = W.player;
-  p.prevX = p.x; p.prevY = p.y; p.prevZ = p.z;
-  for (const list of [W.blocks, W.defenders, W.props]) {
-    for (const t of list) { t.prevX = t.x; t.prevY = t.y; t.prevZ = t.z; }
-  }
+  holdStill(W);
   W.tick++;
 }
 
@@ -154,6 +200,13 @@ export function freezeStep(W) {
 export function stepWorld(W, actions) {
   if (W.paused || W.over) return;
   runCommands(W);
+  // The loop between rounds: the buzzer pops the stack, then the home is open. Nothing on the court moves.
+  if (W.run && W.run.phase !== 'play') {
+    holdStill(W);
+    if (W.run.phase === 'buzzer') updateBuzzer(W);
+    W.tick++;
+    return;
+  }
   const { rules } = W;
   const carry = W.chain.length;
   const clinging = W.defenders.reduce((n, d) => n + (d.latched ? 1 : 0), 0);
@@ -173,11 +226,16 @@ export function stepWorld(W, actions) {
   updateLoot(W);
   updateBank(W);
   updateStreak(W);
-  if (W.mode === 'run') updateHeat(W);
+  // Heat brings defenders in, except on a check's empty court (which gets only what it asks for).
+  if (hasHealth(W) && W.options.respawn) updateHeat(W, heatBase(W));
 
   const s = W.stats;
   s.time += W.dt;
   s.stateTime[playerState(W.player, clinging)] += W.dt;
+  if (W.run) {
+    updateStyle(W);
+    updateRound(W);
+  }
   W.tick++;
 }
 
@@ -213,19 +271,21 @@ export function snapshot(W) {
     streakLeft: W.streakLeft,
     banked: W.banked,
     hp: W.hp,
+    maxHp: W.maxHp,
+    run: W.run ? JSON.parse(JSON.stringify(W.run)) : null,
     chain: W.chain.slice(),
     player: {
       x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,
       prevZ: p.prevZ, facing: p.facing, radius: p.radius, grounded: p.grounded,
       phase: p.phase, slamming: p.slamming, tackleCooldown: p.tackleCooldown, slamCooldown: p.slamCooldown,
-      safe: p.safe,
+      safe: p.safe, airJumps: p.airJumps,
     },
     defenders: W.defenders.map((d) => ({
       ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, leaving: d.leaving,
       q: d.q.slice(), windup: d.windup,
     })),
     blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, q: b.q.slice() })),
-    props: W.props.map((q) => ({ ...pos(q), kind: q.kind, q: q.q.slice() })),
+    props: W.props.map((q) => ({ ...pos(q), kind: q.kind, build: !!q.build, q: q.q.slice() })),
     stats: JSON.parse(JSON.stringify(W.stats)),
   };
 }

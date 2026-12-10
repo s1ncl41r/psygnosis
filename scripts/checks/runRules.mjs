@@ -1,14 +1,14 @@
-// Run rules, through the mode button: health shows, a charge hit costs 1, the run ends at 0 with the run-over
-// screen and its stats, "Copy run stats" copies, and "Start new run" starts again at full health.
+// The old run rules, shelved as mode 'endless' in WO8 (?mode=endless): health shows, a charge hit costs 1, the
+// run ends at 0 with the run-over screen and its stats, "Copy run stats" copies, and "Start new run" starts
+// again at full health.
 import { catchClipboard, expect, openGame, runIfMain, settle, text } from '../lib/harness.mjs';
 
 const PIPS = () => [...document.querySelectorAll('#hudPips i')].map((i) => i.classList.contains('on'));
 
 export default async function runRules(game) {
-  const { page, errors } = await openGame(game);
+  const { page, errors } = await openGame(game, { mode: 'endless' });
   try {
     const copied = await catchClipboard(page);
-    await page.click('#modeBtn');
     await page.evaluate(() => globalThis.__psy.advance(1));
     await settle(page);
     const start = await page.evaluate((PIPS) => ({
@@ -51,7 +51,7 @@ export default async function runRules(game) {
     }), PIPS.toString());
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
-    expect(start.s.mode === 'run' && start.s.hp === start.health, `run rules started in ${start.s.mode} with ${start.s.hp} health`);
+    expect(start.s.mode === 'endless' && start.s.hp === start.health, `endless started in ${start.s.mode} with ${start.s.hp} health`);
     expect(start.pipsShown && start.pips.length === start.health && start.pips.every(Boolean), `health pips: ${JSON.stringify(start.pips)}`);
     expect(r.hits.length > 0, 'nothing hit the player');
     for (const h of r.hits) {
@@ -61,7 +61,7 @@ export default async function runRules(game) {
     expect(r.hits.length === start.health / start.damage, `${r.hits.length} hits ended the run, want ${start.health / start.damage}`);
     expect(screen.shown && screen.title === text('over.title') && screen.rows > 10, `run-over screen: shown ${screen.shown}, ${screen.rows} rows`);
     expect(clips.length === 1 && clips[0].includes(text('stats.hits')), 'Copy run stats did not copy the stats');
-    expect(!again.overShown && again.s.mode === 'run' && again.s.hp === start.health && !again.s.over, 'Start new run did not start again at full health');
+    expect(!again.overShown && again.s.mode === 'endless' && again.s.hp === start.health && !again.s.over, 'Start new run did not start again at full health');
     expect(again.pips.every(Boolean), 'health pips did not refill');
     return `${r.hits.length} hits at -${start.damage} each ended the run after ${r.seconds.toFixed(1)} s; run-over screen showed ${screen.rows} stat rows, copied, restarted`;
   } finally {

@@ -3,6 +3,8 @@
 
 import { daze, fling, hitStop, peel } from './actions.js';
 import { findBlock, removeBlock, spawnBlock } from './loot.js';
+import { lootOnBank } from './round.js';
+import { styleOnBank } from './style.js';
 
 export function updateStreak(W) {
   if (W.streakLeft <= 0) return;
@@ -36,6 +38,9 @@ function bank(W, dunk) {
   s.banks++;
   s.blocksBanked += n;
   s.bestStreak = Math.max(s.bestStreak, W.mult);
+  // The loop (WO8): loot into the wallet, and the bank's style move (read before the dunk changes the player).
+  lootOnBank(W, n);
+  styleOnBank(W, dunk, n);
   if (dunk) {
     s.dunks++;
     p.vx = 0;

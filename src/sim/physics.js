@@ -56,13 +56,19 @@ export function createPhysics(feel, court) {
     }
   }
 
-  // spec: { x, y, z, mass, fixed, lockRotations, damping, angDamping, ccd, actor, rotY, spin: [x,y,z] }
+  // spec: { x, y, z, mass, fixed, lockRotations, damping, angDamping, ccd, actor, rotY, rotZ, upright, spin: [x,y,z] }
+  // rotY / rotZ: a turn (radians) about that axis. upright: stand a cylinder's axis on z (Rapier's is y).
   function add(colliderDesc, spec) {
     let bodyDesc = spec.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic();
     bodyDesc = bodyDesc.setTranslation(spec.x, spec.y, spec.z);
     if (spec.rotY) {
       const s = Math.sin(spec.rotY / 2);
       bodyDesc = bodyDesc.setRotation({ x: 0, y: s, z: 0, w: Math.cos(spec.rotY / 2) });
+    } else if (spec.rotZ) {
+      const s = Math.sin(spec.rotZ / 2);
+      bodyDesc = bodyDesc.setRotation({ x: 0, y: 0, z: s, w: Math.cos(spec.rotZ / 2) });
+    } else if (spec.upright) {
+      bodyDesc = bodyDesc.setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
     }
     if (!spec.fixed) {
       bodyDesc = bodyDesc.setLinearDamping(spec.damping ?? 0).setAngularDamping(spec.angDamping ?? 0);
@@ -96,6 +102,10 @@ export function createPhysics(feel, court) {
     },
     addBox(spec) {
       return add(RAPIER.ColliderDesc.cuboid(spec.half[0], spec.half[1], spec.half[2]), spec);
+    },
+    // A cylinder standing on z: spec.r, spec.halfHeight.
+    addCylinder(spec) {
+      return add(RAPIER.ColliderDesc.cylinder(spec.halfHeight, spec.r), { ...spec, upright: true });
     },
     remove(id) {
       const e = get(id);

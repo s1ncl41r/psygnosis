@@ -33,17 +33,23 @@ export default async function tuning(game) {
     const open = await page.$eval('#tune', (el) => !el.hidden);
 
     // Every slider: move it to an end it isn't at, and see the tuning table take the value.
+    // A slider's key may be a dotted path into a nested table (WO8: 'round.time').
     const sliders = await page.$$eval('#tune input[type=range]', (els) => els.map((el) => {
-      const before = globalThis.__psy.tuning()[el.dataset.table][el.dataset.key];
+      const read = () => el.dataset.key.split('.').reduce((o, k) => o[k], globalThis.__psy.tuning()[el.dataset.table]);
+      const before = read();
       const to = Number(el.value) === Number(el.max) ? el.min : el.max;
       el.value = to;
       el.dispatchEvent(new Event('input', { bubbles: true }));
-      const after = globalThis.__psy.tuning()[el.dataset.table][el.dataset.key];
+      const after = read();
       // Put it back.
       el.value = String(before);
       el.dispatchEvent(new Event('input', { bubbles: true }));
-      return { name: `${el.dataset.table}.${el.dataset.key}`, before, to: Number(to), after, back: globalThis.__psy.tuning()[el.dataset.table][el.dataset.key] };
+      return { name: `${el.dataset.table}.${el.dataset.key}`, before, to: Number(to), after, back: read() };
     }));
+    const loop = await page.evaluate(() => {
+      const r = globalThis.__psy.tuning().rules;
+      return 2 + Object.keys(r.style.value).length + r.shop.items.length;
+    });
 
     // Live effect on play: player speed and jump power, each measured, slid, measured again.
     const set = (table, key, v) => page.$eval(`#tune input[data-table="${table}"][data-key="${key}"]`, (el, v) => {
@@ -71,15 +77,19 @@ export default async function tuning(game) {
     const done = [await clickAndRead(text('tune.copy')), await clickAndRead(text('over.copy'))];
     await settle(page);
     const clips = await copied();
-    // In run rules the stats button hides (the run-over screen has its own).
+    // In the run the stats button hides (the run-over screen has its own).
     await page.click('#modeBtn');
     await settle(page);
     const statsHiddenInRun = await page.$eval(`#tune button:nth-last-of-type(1)`, (b) => b.hidden);
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     expect(open, 'the tuning button did not open the panel');
-    // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1.
-    expect(sliders.length === 22, `${sliders.length} sliders, want the 22 WO3 named`);
+    // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
+    // per round, every style value, every shop price.
+    expect(sliders.length === 22 + loop, `${sliders.length} sliders, want the 22 WO3 named plus ${loop} in Loop`);
+    for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price']) {
+      expect(sliders.some((s) => s.name === 'rules.' + key), `no Loop slider for rules.${key}`);
+    }
     for (const s of sliders) {
       expect(s.after === s.to, `slider ${s.name} set to ${s.to} left the value at ${s.after}`);
       expect(s.back === s.before, `slider ${s.name} could not be put back to ${s.before}`);
@@ -91,7 +101,7 @@ export default async function tuning(game) {
     expect(settings.feel?.playerSpeed === 5 && settings.rules && settings.looks && settings.sound, 'Copy settings did not copy every tuning table with live values');
     expect(clips[1].startsWith(text('title')) && clips[1].includes(text('stats.score')), 'Copy run stats did not copy the stats');
     expect(done.filter((s) => s === text('copy.done')).length === 2, `copy buttons did not say "${text('copy.done')}": ${done.join(' / ')}`);
-    expect(statsHiddenInRun, 'Copy run stats still shows in run rules');
+    expect(statsHiddenInRun, 'Copy run stats still shows in the run');
     return `${sliders.length} sliders write live; speed 5: ${runBefore.toFixed(2)} -> ${runAfter.toFixed(2)} units/s; jump 8: peak ${peakBefore.toFixed(2)} -> ${peakAfter.toFixed(2)}; both copies work`;
   } finally {
     await page.close();

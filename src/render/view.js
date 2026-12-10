@@ -162,7 +162,13 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
     materials: mats,
     size,
     onEvents(events, W) {
-      effects.onEvents(events, W);
+      // A block lost at the buzzer pops where it was drawn on the swaying stack (its mesh is still pooled
+      // until the next draw), not at the sim's straight-up stack spot.
+      const shown = events.map((e) => {
+        const m = e.type === 'lost' ? blocks.get(e.id) : null;
+        return m ? { ...e, x: m.position.x, y: m.position.z, z: m.position.y } : e;
+      });
+      effects.onEvents(shown, W);
       stack.onEvents(events, W);
       beings?.onEvents(events, W);
     },
@@ -185,7 +191,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
           squash: effects.squash,
           lean: p.phase === 'tackle' ? PL.tackle : p.phase === 'slide' ? PL.slide : 0,
           visible: shown,
-          frozen: W.paused || W.over,
+          // Between rounds (WO8) the court stands still, as when paused.
+          frozen: W.paused || W.over || (W.run !== null && W.run.phase !== 'play'),
           windupPulse,
         });
         // The skins light from the key light's direction, in view space.

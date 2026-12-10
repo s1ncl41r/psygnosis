@@ -3,6 +3,10 @@
 //   jump           held. jumpPressed: a press since the last sim step took one.
 //   tacklePressed  a press since the last sim step took one.
 //   pause          held. pausePressed likewise.
+// Menu presses (the home between rounds, WO8; the run-over screen):
+//   upPressed, downPressed   d-pad, the stick pushed past feel.menuStick, or W/S and the arrow keys
+//   confirmPressed           the south button, Space or Enter (buy; start a new run)
+//   nextPressed              Start or N (start the next round)
 //
 // Press latch: poll() samples devices once per frame and latches every new press. take() hands the latched
 // presses to exactly one sim step and clears them, so a press on a frame with no sim step waits for the next
@@ -20,6 +24,8 @@ const PAD_SOUTH = 0;
 const PAD_EAST = 1;
 const PAD_WEST = 2;
 const PAD_START = 9;
+const PAD_DPAD_UP = 12;
+const PAD_DPAD_DOWN = 13;
 
 const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
@@ -29,9 +35,12 @@ const KEYS = {
   jump: ['Space'],
   tackle: ['ShiftLeft', 'ShiftRight', 'KeyK'],
   pause: ['Escape'],
+  confirm: ['Space', 'Enter', 'NumpadEnter'],
+  next: ['KeyN'],
 };
-const PRESS_ACTIONS = ['jump', 'tackle', 'pause'];
+const PRESS_ACTIONS = ['jump', 'tackle', 'pause', 'up', 'down', 'confirm', 'next'];
 const HANDLED = new Set(Object.values(KEYS).flat());
+const noPresses = () => Object.fromEntries(PRESS_ACTIONS.map((a) => [a, false]));
 
 // Radial dead zone: inside it reads zero; outside it is rescaled so the edge of the zone is 0 and full tilt is 1.
 export function applyDeadZone(x, y, deadZone) {
@@ -41,14 +50,14 @@ export function applyDeadZone(x, y, deadZone) {
   return [(x / mag) * scaled, (y / mag) * scaled];
 }
 
-const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, pause: false });
+const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, pause: false, up: false, down: false, confirm: false, next: false });
 
 export function createInput(target = globalThis.window) {
   const down = new Set();
   // Presses latched since the last take(): action -> true.
-  const latched = { jump: false, tackle: false, pause: false };
+  const latched = noPresses();
   // Held state from the last poll.
-  let held = { jump: false, tackle: false, pause: false };
+  let held = noPresses();
   let move = [0, 0];
   // Raw device view from the last poll, for the Dev screen.
   let raw = { padId: null, stick: [0, 0], buttons: [], keys: [] };
@@ -56,7 +65,7 @@ export function createInput(target = globalThis.window) {
   let script = null;
   let scriptReads = 0;
   // Counts of presses delivered to sim steps, for the Dev screen.
-  const delivered = { jump: 0, tackle: 0, pause: 0 };
+  const delivered = Object.fromEntries(PRESS_ACTIONS.map((a) => [a, 0]));
 
   const anyDown = (codes) => codes.some((c) => down.has(c));
   // Called once, on the first key, pointer or pad button press (sound may only start after one).
@@ -99,10 +108,16 @@ export function createInput(target = globalThis.window) {
   function poll() {
     let stick;
     let state;
+    const M = feel.menuStick;
     if (script) {
       const s = script;
       stick = s.stick ?? [0, 0];
-      state = { jump: !!s.jump, tackle: !!s.tackle, pause: !!s.pause };
+      // A fake pad: south is jump and confirm, Start is pause and next, as on a real one.
+      state = {
+        jump: !!s.jump, tackle: !!s.tackle, pause: !!s.pause,
+        up: !!s.up || stick[1] < -M, down: !!s.down || stick[1] > M,
+        confirm: !!(s.confirm || s.jump), next: !!(s.next || s.pause),
+      };
       raw = { padId: 'scripted', stick, buttons: [], keys: [] };
       scriptReads -= 1;
       if (scriptReads <= 0) {
@@ -118,6 +133,10 @@ export function createInput(target = globalThis.window) {
         jump: anyDown(KEYS.jump) || btn(PAD_SOUTH),
         tackle: anyDown(KEYS.tackle) || btn(PAD_WEST) || btn(PAD_EAST),
         pause: anyDown(KEYS.pause) || btn(PAD_START),
+        up: anyDown(KEYS.up) || btn(PAD_DPAD_UP) || stick[1] < -M,
+        down: anyDown(KEYS.down) || btn(PAD_DPAD_DOWN) || stick[1] > M,
+        confirm: anyDown(KEYS.confirm) || btn(PAD_SOUTH),
+        next: anyDown(KEYS.next) || btn(PAD_START),
       };
       if (pad?.buttons.some((b) => b.pressed)) noteFirstPress();
       raw = {
@@ -151,6 +170,10 @@ export function createInput(target = globalThis.window) {
       tacklePressed: latched.tackle,
       pause: held.pause,
       pausePressed: latched.pause,
+      upPressed: latched.up,
+      downPressed: latched.down,
+      confirmPressed: latched.confirm,
+      nextPressed: latched.next,
     };
     for (const a of PRESS_ACTIONS) {
       if (latched[a]) delivered[a] += 1;
@@ -167,7 +190,8 @@ export function createInput(target = globalThis.window) {
       poll();
       return take();
     },
-    // Fake a controller: { stick: [x, y], jump, tackle, pause }, raw like a real pad. Replaces real devices.
+    // Fake a controller: { stick: [x, y], jump, tackle, pause, up, down, confirm, next }, raw like a real pad.
+    // Replaces real devices.
     // reads: how many polls it lasts before the fake pad goes neutral (default: until cleared or fed again).
     feed(state, reads = Infinity) {
       script = { ...NEUTRAL, ...state };

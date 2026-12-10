@@ -14,6 +14,8 @@ export const sound = {
   base: 330,
   // Landings softer than this (units per second) make no sound.
   landMinSpeed: 3,
+  // The style sound climbs this many scale steps per point of style value (WO8).
+  styleStep: 2,
   recipes: {
     jump: [{ tone: 300, d: 0.16, wave: 'square', vol: 0.07, slide: 1.9 }],
     land: [
@@ -63,6 +65,27 @@ export const sound = {
     ],
     drop: [{ tone: 520, d: 0.1, wave: 'triangle', vol: 0.08, slide: 0.5 }],
     denied: [{ tone: 110, d: 0.09, wave: 'square', vol: 0.08, slide: 0.8 }],
+    // The loop (WO8).
+    tick: [{ tone: 1200, d: 0.05, wave: 'square', vol: 0.05 }],
+    buzzer: [
+      { tone: 150, d: 0.7, wave: 'sawtooth', vol: 0.16, slide: 0.9 },
+      { tone: 152, d: 0.7, wave: 'square', vol: 0.1, slide: 0.9 },
+      { noise: 0.3, vol: 0.2, freq: 600 },
+    ],
+    lost: [{ tone: 700, d: 0.09, wave: 'triangle', vol: 0.09, slide: 0.35 }],
+    // Pitched by the move's style value (n): higher value, higher notes.
+    style: [
+      { note: 4, d: 0.12, wave: 'triangle', vol: 0.12 },
+      { note: 6, d: 0.12, wave: 'triangle', vol: 0.12, delay: 0.07 },
+      { note: 8, d: 0.25, wave: 'sine', vol: 0.14, delay: 0.14 },
+    ],
+    buy: [
+      { note: 5, absolute: true, d: 0.08, wave: 'square', vol: 0.07 },
+      { note: 8, absolute: true, d: 0.18, wave: 'triangle', vol: 0.12, delay: 0.06 },
+      { noise: 0.05, vol: 0.08, freq: 3000 },
+    ],
+    doubleJump: [{ tone: 420, d: 0.14, wave: 'square', vol: 0.06, slide: 2.2 }, { noise: 0.08, vol: 0.12, freq: 2000 }],
+    trampoline: [{ tone: 140, d: 0.3, wave: 'sine', vol: 0.3, slide: 3.5 }, { tone: 280, d: 0.2, wave: 'triangle', vol: 0.08, slide: 2.5, delay: 0.03 }],
   },
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,

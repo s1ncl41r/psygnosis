@@ -7,6 +7,7 @@ import { updateBumper } from './bumper.js';
 import { updateGrabber } from './grabber.js';
 import { updateClinging, updateHugger } from './hugger.js';
 import { defenderSpeed, nearestExit, steer } from './common.js';
+import { trampolineUnder } from '../props.js';
 
 export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger'];
 
@@ -100,8 +101,9 @@ export function updateDefenders(W) {
   }
 }
 
-// After the physics step: read bodies back.
+// After the physics step: read bodies back. A defender coming down on a trampoline (WO8) is launched.
 export function settleDefenders(W) {
+  const T = W.rules.builds.trampoline;
   for (const d of W.defenders) {
     d.prevX = d.x;
     d.prevY = d.y;
@@ -110,18 +112,24 @@ export function settleDefenders(W) {
     d.x = s.x; d.y = s.y; d.z = s.z;
     d.vx = s.vx; d.vy = s.vy; d.vz = s.vz;
     d.q[0] = s.q[0]; d.q[1] = s.q[1]; d.q[2] = s.q[2]; d.q[3] = s.q[3];
-    if (!d.latched) putBack(W, d);
+    if (d.latched) continue;
+    putBack(W, d);
+    if (d.vz <= 0 && W.props.length && trampolineUnder(W, d.x, d.y, d.z - d.r)) {
+      d.vz = W.feel.jumpPower * T.defenderLaunch;
+      W.physics.setVel(d.body, d.vx, d.vy, d.vz);
+      W.emit({ type: 'trampoline', id: d.id, x: d.x, y: d.y });
+    }
   }
 }
 
-// Run rules heat: one extra defender per rules.blocksPerDefender carried, on top of the base, up to the cap.
-// Extras leave by an exit when the heat drops.
-export function updateHeat(W) {
+// Heat: one extra defender per rules.blocksPerDefender carried, on top of the base, up to the cap.
+// Extras leave by an exit when the heat drops. base: rules.baseDefenders (endless) or the round's start (run).
+export function updateHeat(W, base) {
   const r = W.rules;
   W.heatTimer -= W.dt;
   if (W.heatTimer > 0) return;
   W.heatTimer = r.heatCheckEvery;
-  const want = Math.min(r.maxHeatDefenders, r.baseDefenders + Math.floor(W.chain.length / r.blocksPerDefender));
+  const want = Math.min(r.maxHeatDefenders, base + Math.floor(W.chain.length / r.blocksPerDefender));
   const active = W.defenders.filter((d) => !d.leaving);
   if (active.length < want) {
     spawnDefender(W);

@@ -1,6 +1,7 @@
 // Boots the game: input, sim, renderer, sound, UI, and the fixed-timestep loop that ties them together.
 // Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
-// ?mode=run starts in run rules; ?check installs the check hook (?scene=empty for an empty court).
+// ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
+// ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
 import { looks } from './tuning/looks.js';
 import { rules } from './tuning/rules.js';
@@ -10,7 +11,7 @@ import { createInput } from './input.js';
 import { loadSave } from './save.js';
 import { t } from './i18n/index.js';
 import { initPhysics } from './sim/physics.js';
-import { createWorld, freeWorld, stepWorld, freezeStep, isFrozen, drainEvents, snapshot } from './sim/world.js';
+import { MODES, createWorld, freeWorld, stepWorld, freezeStep, isFrozen, drainEvents, snapshot } from './sim/world.js';
 import { createClock } from './sim/clock.js';
 import { createView } from './render/view.js';
 import { createArtboard } from './render/artboard.js';
@@ -19,6 +20,7 @@ import { createHud } from './ui/hud.js';
 import { createSandboxBar } from './ui/sandboxBar.js';
 import { createTuningPanel } from './ui/tuningPanel.js';
 import { createRunOver } from './ui/runOver.js';
+import { createHome } from './ui/home.js';
 import { statsText } from './ui/stats.js';
 import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
@@ -79,6 +81,7 @@ async function bootGame() {
   const modeBtn = $('modeBtn');
   const tuning = createTuningPanel(stage, $('tuneBtn'), tables, () => (W.mode === 'sandbox' ? statsText(W, tables) : null));
   const over = createRunOver(stage, () => start(W.mode));
+  const home = createHome(stage, (command) => W.commands.push(command));
   createSandboxBar($('sandbox'), (command) => W.commands.push(command));
   const dev = hash === 'dev' ? createDevScreen(document) : null;
   if (dev) tuning.show(true);
@@ -89,10 +92,12 @@ async function bootGame() {
     W = createWorld({ feel, rules, looks }, seed, { mode, scene });
     view.reset();
     over.hide();
+    home.hide();
     setPaused(false);
     tuning.setMode(mode);
     modeBtn.textContent = mode === 'sandbox' ? t('mode.toRun') : t('mode.toSandbox');
   }
+  // The button switches between the sandbox and the run; the shelved endless mode goes back to the sandbox.
   modeBtn.addEventListener('click', () => {
     modeBtn.blur();
     start(W.mode === 'sandbox' ? 'run' : 'sandbox');
@@ -110,7 +115,14 @@ async function bootGame() {
       return;
     }
     const actions = input.take();
-    if (actions.pausePressed && !W.over) setPaused(!W.paused);
+    // Run over: confirm (south button, Space, Enter) starts a new run.
+    if (W.over) {
+      if (actions.confirmPressed) start(W.mode);
+      return;
+    }
+    // The home between rounds takes the menu presses (Start is "next round" there, not pause).
+    if (W.run?.phase === 'home') home.onActions(actions);
+    else if (actions.pausePressed) setPaused(!W.paused);
     stepWorld(W, actions);
   }
 
@@ -120,9 +132,15 @@ async function bootGame() {
     if (!events.length) return;
     view.onEvents(events, W);
     audio.onEvents(events);
+    hud.onEvents(events);
+    home.onEvents(events);
     for (const e of events) {
       rumbleFor(input, e);
-      if (e.type === 'runOver') over.show(W, statsText(W, tables));
+      if (e.type === 'runOver') {
+        home.hide();
+        over.show(W, statsText(W, tables));
+      } else if (e.type === 'roundEnd') home.show(W);
+      else if (e.type === 'roundStart') home.hide();
     }
     if (checking) eventLog.push(...events);
   }
@@ -135,7 +153,7 @@ async function bootGame() {
     flushEvents();
   }
 
-  start(params.get('mode') === 'run' ? 'run' : 'sandbox');
+  start(MODES.includes(params.get('mode')) ? params.get('mode') : 'sandbox');
   // Checks start with real time held, so every check page begins at step 0 and runs only the steps it asks for.
   if (checking) clock.hold();
 
@@ -163,6 +181,7 @@ async function bootGame() {
       redraw: () => view.draw(W, 1, 0),
       animateOnly: (dt) => view.draw(W, 1, dt, false),
       restart: (mode) => start(mode),
+      home,
       audio,
       soundLog,
       seed,

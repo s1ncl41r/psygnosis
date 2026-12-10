@@ -1,17 +1,19 @@
 // A read-only debug hook for checks, installed as window.__psy only when the page URL has ?check.
 // Checks drive the game through the real input layer (feed) and step the sim by exact counts (advance),
 // or fake whole frames of any length (frame) to exercise the frame loop itself.
-// ?scene=empty starts with nothing on the court (no loot, defenders or props, no replacements), so a check
-// can add exactly what it needs with command().
+// ?scene=empty starts with nothing on the court (no loot, defenders or props, no replacements, no heat, and in
+// the run no fresh loot or defenders each round), so a check can add exactly what it needs with command().
 
 import { snapshot } from './sim/world.js';
 import { insideBy } from './sim/court.js';
 import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, audio, soundLog, seed, tables, art }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, audio, soundLog, seed, tables, art }) {
   const hook = {
     seed,
+    // The home between rounds (WO8): whether it is showing, and which row is chosen (an item id or 'next').
+    home: () => ({ open: home.open, selected: home.selected }),
     // Creature art (WO6), or null with looks.creatureArt off. What is drawn, after the last drawn frame:
     //   expressions(): { player: name, <defender id>: name }; glow(): the same, each creature's glow;
     //   crown(): the player creature's crown { x, y, z } (sim axes); gut(id): where a grabber holds a stolen
@@ -48,7 +50,7 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     state: () => snapshot(world()),
     // How far (x, y) is inside the court's edge (negative: outside), whatever the court's shape.
     insideBy: (x, y) => insideBy(world().court, x, y),
-    // Fake a controller through src/input.js: { stick: [x, y], jump, tackle, pause }.
+    // Fake a controller through src/input.js: { stick: [x, y], jump, tackle, pause, up, down, confirm, next }.
     // reads: how many input reads it lasts before the fake pad goes neutral (default: until fed again).
     feed: (state, reads) => input.feed(state, reads),
     clearFeed: () => input.clearFeed(),
@@ -56,6 +58,8 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     //   { type: 'addDefender', kind, at: [x, y] }, { type: 'addBlocks', n, at: [x, y, z?] },
     //   { type: 'addProp', kind, at }, { type: 'clearDefenders' }, { type: 'clearProps' },
     //   { type: 'teleport', x, y, z? }, { type: 'throwBlock', id, v: [x, y, z] } (checks only).
+    //   The loop (WO8): { type: 'buy', item }, { type: 'nextRound' }, and (checks only)
+    //   { type: 'set', hp?, maxHp?, loot?, style?, timeLeft? }.
     command: (c) => world().commands.push(JSON.parse(JSON.stringify(c))),
     // Stop real time from moving the sim; from then on only advance() and frame() step it.
     hold: () => clock.hold(),
@@ -83,7 +87,7 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     clearEvents: () => {
       eventLog.length = 0;
     },
-    // Start over in a mode ('sandbox' or 'run'), same seed and scene.
+    // Start over in a mode ('sandbox', 'run' or 'endless'), same seed and scene.
     restart: (mode) => restart(mode),
     // Sound: whether it has started (first real key or button press), every sound id played since the page
     // loaded (or clearSounds), and a way to hand the sound module made-up events, as the frame loop does.

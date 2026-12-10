@@ -147,6 +147,7 @@ export const looks = {
     slamLandKickPerSpeed: 0.3,
     tackleKick: -4,
     stompKick: 4,
+    trampolineKick: 7, // (WO8) launched off the trampoline
     // Limits on s.
     min: 0.55,
     max: 1.4,
@@ -164,6 +165,8 @@ export const looks = {
     bank: { from: 1, to: 9, width: 0.5, time: 0.4, opacity: 0.9 },
     dunk: { from: 1, to: 12, width: 0.7, time: 0.55, opacity: 1 },
     dunkInner: { from: 1, to: 6, width: 0.4, time: 0.3, opacity: 1 },
+    trampoline: { from: 0.6, to: 2, width: 0.16, time: 0.3, opacity: 0.7 }, // (WO8)
+    magnet: { from: 4.6, to: 0.8, width: 0.2, time: 0.35, opacity: 0.8 }, // (WO8) closes in: the pull
     segments: 48,
     // Lifts the ring off the court so it never flickers into it.
     lift: 0.08,
@@ -187,6 +190,8 @@ export const looks = {
   windupFlashRate: 4,
   // How long a copy button says "Copied" before its label comes back (milliseconds).
   copiedLabelMs: 1500,
+  // How long a home item flashes "Bought!" or "Not yet" (milliseconds, WO8).
+  homeFlashMs: 700,
   windupPulse: [0.55, 1.6],
   greyWindupFlashRate: 40,
   windupShake: 0.06, // random sideways shake while winding up
@@ -213,6 +218,8 @@ export const looks = {
 
   // Props.
   propSegments: 24,
+  // The trampoline (WO8): the bright mat on top, as a fraction of the pad's radius, and its thickness.
+  trampoline: { matScale: 0.82, matThickness: 0.04 },
 
   // Particles: small cubes that fly, fall and vanish.
   particles: {
@@ -240,6 +247,11 @@ export const looks = {
     tackleHit: { count: 8, mat: 'white', speed: 7, at: 0.8 },
     stomp: { count: 6, mat: 'white', speed: 5, at: 0 },
     expire: { count: 5, mat: 'rim', speed: 3, at: 0.3 },
+    // The loop (WO8).
+    lost: { count: 7, mat: 'loot', speed: 4, at: 0 }, // each carried block popping off at the buzzer
+    style: { count: 4, perBlock: 4, mat: 'white', speed: 9, at: 1.5 }, // perBlock: per point of style value
+    doubleJump: { count: 6, mat: 'white', speed: 3, at: 0 },
+    trampoline: { count: 8, mat: 'loot', speed: 5, at: 0.2 },
   },
 
   // Camera shake: amount per event, and how fast it fades (per second).
@@ -256,6 +268,8 @@ export const looks = {
     perBlock: 0.05,
     hardLand: 0.12,
     hardLandSpeed: 14,
+    buzzer: 0.5, // (WO8)
+    lost: 0.08,
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).
@@ -267,5 +281,7 @@ export const looks = {
     points: { color: '#f2b63c', size: 32, ttl: 1.2, at: 3 },
     streak: { color: '#e9eaec', size: 16, ttl: 1.2, at: 4.4 },
     dunk: { color: '#ffffff', size: 40, ttl: 1.4, at: 5.6 },
+    // (WO8) A style bank: grows perValue px per point of the move's style value.
+    style: { color: '#8fd3ff', size: 16, perValue: 4, ttl: 1.4, at: 6.8 },
   },
 };

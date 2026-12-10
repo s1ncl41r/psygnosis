@@ -16,6 +16,13 @@ const CSS = `
 #hudPips i.on { background: var(--ink); }
 #hudBL { bottom: 0; left: 0; }
 #hudBR { bottom: 0; right: 0; text-align: right; }
+#hudTop { top: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+#hudTimer { font-size: 44px; line-height: 1; color: var(--ink); display: inline-block; }
+#hudTimer.warn { color: var(--danger); }
+#hudTimer.tick { animation: hudTick .3s ease-out; }
+@keyframes hudTick { from { transform: scale(1.35); } to { transform: scale(1); } }
+#hudWallet { margin-top: 4px; }
+#hudWallet b { color: var(--loot); }
 `;
 
 export function createHud(stage) {
@@ -31,7 +38,8 @@ export function createHud(stage) {
     return d;
   };
   el('hudTL', `<div><div id="hudScore">0</div><span id="hudScoreLbl"></span></div><div><span id="hudStreak"></span><div id="hudBar"><div id="hudBarFill"></div></div></div>`);
-  el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span>`);
+  el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span><div id="hudWallet"></div>`);
+  el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span>`);
   el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
   const $ = (id) => document.getElementById(id);
@@ -45,13 +53,35 @@ export function createHud(stage) {
     node.style.opacity = left > 0 ? '0.45' : '1';
   };
 
+  const timer = $('hudTimer');
+  // The timer pops on each warning tick (sim event 'tick').
+  function onEvents(events) {
+    if (!events.some((e) => e.type === 'tick')) return;
+    timer.classList.remove('tick');
+    void timer.offsetWidth; // restart the animation
+    timer.classList.add('tick');
+  }
+
   return {
+    onEvents,
     update(W) {
       const p = W.player;
-      const key = [W.score, W.mult, W.chain.length, W.defenders.length, W.banked, W.hp, W.mode,
-        p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0].join('|');
+      const run = W.run;
+      const key = [W.score, W.mult, W.chain.length, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+        p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
+        run ? [run.round, Math.ceil(run.timeLeft), run.phase, run.wallet.loot, run.wallet.style].join(',') : ''].join('|');
       if (key === last) return;
       last = key;
+      // The loop (WO8): round and timer at the top, red in the warning seconds; both currencies under health.
+      $('hudTop').hidden = !run;
+      $('hudWallet').hidden = !run;
+      if (run) {
+        $('hudRound').textContent = t('hud.round', { n: run.round });
+        const left = Math.ceil(run.timeLeft);
+        timer.textContent = run.phase === 'play' ? t('hud.timer', { s: left }) : t('hud.between');
+        timer.classList.toggle('warn', run.phase !== 'play' || left <= W.rules.round.warnAt);
+        $('hudWallet').innerHTML = `${t('hud.loot')} <b>${run.wallet.loot}</b> &nbsp; ${t('hud.style')} <b>${run.wallet.style}</b>`;
+      }
       $('hudScore').textContent = String(W.score);
       const streak = $('hudStreak');
       streak.textContent = t('hud.streak', { n: W.mult });
@@ -60,15 +90,15 @@ export function createHud(stage) {
       $('hudCounts').innerHTML =
         `${t('hud.carry')} <b>${W.chain.length}</b> &nbsp; ${t('hud.defenders')} <b>${W.defenders.length}</b> &nbsp; ` +
         `${t('hud.banked')} <b>${W.banked}</b>`;
-      const run = W.mode === 'run';
+      const health = W.mode !== 'sandbox';
       const pipBox = $('hudPips');
-      pipBox.style.visibility = run ? 'visible' : 'hidden';
-      if (pips !== W.rules.health) {
-        pips = W.rules.health;
+      pipBox.style.visibility = health ? 'visible' : 'hidden';
+      if (pips !== W.maxHp) {
+        pips = W.maxHp;
         pipBox.innerHTML = '<i></i>'.repeat(pips);
       }
       [...pipBox.children].forEach((pip, i) => pip.classList.toggle('on', i < W.hp));
-      $('hudHealthLbl').textContent = run ? t('hud.health') : t('hud.sandbox');
+      $('hudHealthLbl').textContent = health ? t('hud.health') : t('hud.sandbox');
       cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown);
       cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown);
     },

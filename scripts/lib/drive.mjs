@@ -28,5 +28,15 @@ export const DRIVE = `(() => {
     psy.advance(30);
     return psy.state();
   }
-  return { walkTo, pickUpRow };
+  // The run (WO8): end the round now (one step left on the timer), then step through the buzzer until the
+  // home is open. Returns the state.
+  function toHome(maxSteps = 900) {
+    psy.command({ type: 'set', timeLeft: 0.5 / psy.stepsPerSecond });
+    let s = psy.state();
+    for (let i = 0; i < maxSteps && s.run.phase !== 'home'; i++) s = psy.advance(1);
+    return s;
+  }
+  // Events of a type since the last clearEvents.
+  const evs = (type) => psy.events().filter((e) => e.type === type);
+  return { walkTo, pickUpRow, toHome, evs };
 })()`;

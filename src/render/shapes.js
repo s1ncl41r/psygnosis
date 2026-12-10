@@ -174,14 +174,29 @@ export function buildStars(looks, mats) {
   return group;
 }
 
-// A sandbox prop: big ball, crate or ramp. prop: the sim's prop data (kind, r or half in sim axes).
+// A sandbox prop: big ball, crate or ramp; or a court build bought at home (WO8): a wall piece or the
+// trampoline. prop: the sim's prop data (kind, r or half in sim axes; the trampoline's r and height).
 export function buildProp(prop, looks, mats) {
   let m;
+  if (prop.kind === 'trampoline') {
+    // A springy pad: a frame with a bright mat on top.
+    const T = looks.trampoline;
+    m = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.CylinderGeometry(prop.r, prop.r, prop.height, looks.propSegments), mats.rim);
+    const mat = new THREE.Mesh(new THREE.CylinderGeometry(prop.r * T.matScale, prop.r * T.matScale, T.matThickness, looks.propSegments), mats.loot);
+    mat.position.y = prop.height / 2;
+    m.add(frame, mat);
+    for (const mesh of m.children) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
+    return m;
+  }
   if (prop.kind === 'ball') {
     m = new THREE.Mesh(new THREE.SphereGeometry(prop.r, looks.propSegments, looks.propSegments / 1.5), mats.grabber);
   } else {
     const [hx, hy, hz] = prop.half;
-    m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hz * 2, hy * 2), prop.kind === 'ramp' ? mats.rim : mats.base);
+    m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hz * 2, hy * 2), prop.kind === 'ramp' || prop.kind === 'wallPiece' ? mats.rim : mats.base);
   }
   m.castShadow = true;
   m.receiveShadow = true;

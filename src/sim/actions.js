@@ -110,7 +110,18 @@ export function wave(W, x, y) {
     const v = W.physics.read(thing.body);
     W.physics.setVel(thing.body, v.vx + (dx / m) * r.slamKick, v.vy + (dy / m) * r.slamKick, v.vz + r.slamKickUp * chaos);
   };
-  for (const b of W.blocks) if (b.body !== null) kick(b);
+  // Magnet slam (bought at home, WO8): loose blocks in the wave are pulled toward the player instead.
+  const magnet = W.run && (W.run.owned.magnetSlam ?? 0) > 0;
+  const pull = (b) => {
+    const dx = x - b.x;
+    const dy = y - b.y;
+    const m = Math.hypot(dx, dy);
+    if (m >= r.slamWave || m === 0) return;
+    const M = r.shop.magnetSlam;
+    W.physics.setVel(b.body, (dx / m) * M.pull, (dy / m) * M.pull, M.pullUp);
+  };
+  if (magnet) W.emit({ type: 'magnet', x, y });
+  for (const b of W.blocks) if (b.body !== null) (magnet ? pull : kick)(b);
   for (const p of W.props) if (!p.fixed) kick(p);
 }
 
@@ -119,7 +130,9 @@ export function hurt(W, d) {
   const r = W.rules;
   const p = W.player;
   const carried = W.chain.length;
-  if (W.mode === 'run') W.hp -= r.hitDamage;
+  // Health counts in the loop ('run') and in endless; never in the sandbox.
+  const counts = W.mode !== 'sandbox';
+  if (counts) W.hp -= r.hitDamage;
   W.stats.hits++;
   p.safe = r.hitSafe;
   hitStop(W, W.feel.hitStop.hit);
@@ -133,7 +146,7 @@ export function hurt(W, d) {
   p.grounded = false;
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
-  if (W.mode === 'run' && W.hp <= 0) W.endRun('charged', carried);
+  if (counts && W.hp <= 0) W.endRun('charged', carried);
 }
 
 export { peel };

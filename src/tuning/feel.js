@@ -6,6 +6,8 @@ export const feel = {
   groundGrip: 11,
   // Radial stick dead zone, 0..1. Input inside it reads as zero; outside is rescaled to 0..1.
   stickDeadZone: 0.2,
+  // In menus (the home, WO8), pushing the stick up or down past this (raw, 0..1) is one step.
+  menuStick: 0.55,
   // Simulation steps per second, regardless of frame rate.
   simHz: 60,
   // Most sim steps run in one frame before the clock gives up catching up (avoids a spiral after a stall).
@@ -89,5 +91,11 @@ export const feel = {
     tackleHit: { strong: 0.5, weak: 0.4, ms: 110 },
     bank: { strong: 0.3, weak: 0.5, ms: 140 },
     dunk: { strong: 1, weak: 1, ms: 320 },
+    // The loop (WO8).
+    buzzer: { strong: 0.7, weak: 0.7, ms: 400 },
+    lost: { strong: 0, weak: 0.3, ms: 50 },
+    trampoline: { strong: 0.2, weak: 0.5, ms: 120 },
+    doubleJump: { strong: 0, weak: 0.3, ms: 70 },
+    bought: { strong: 0.2, weak: 0.4, ms: 90 },
   },
 };

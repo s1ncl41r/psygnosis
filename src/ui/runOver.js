@@ -1,4 +1,6 @@
-// The run-over screen (run rules): run stats, "Start new run" and "Copy run stats".
+// The run-over screen (run and endless): run stats, "Start new run" and "Copy run stats".
+// The input layer starts a new run on confirm (south button, Space, Enter), so the button isn't focused: a
+// focused button would also take Space or Enter and start twice.
 import { t } from '../i18n/index.js';
 import { copyWithFeedback, statRows } from './stats.js';
 
@@ -12,6 +14,7 @@ const CSS = `
 #over td:first-child { color: var(--dim); padding-right: 16px; }
 #over td:last-child { text-align: right; }
 #over .row { display: flex; gap: 8px; }
+#over .keys { color: var(--dim); font-size: 12px; margin-top: 10px; }
 `;
 
 export function createRunOver(stage, onAgain) {
@@ -21,15 +24,20 @@ export function createRunOver(stage, onAgain) {
   const box = document.createElement('div');
   box.id = 'over';
   box.hidden = true;
-  box.innerHTML = `<div class="card"><h1></h1><table></table><div class="row"><button class="solid" type="button" data-a="again"></button><button type="button" data-a="copy"></button></div></div>`;
+  box.innerHTML = `<div class="card"><h1></h1><table></table><div class="row"><button class="solid" type="button" data-a="again"></button><button type="button" data-a="copy"></button></div><div class="keys"></div></div>`;
   stage.appendChild(box);
   box.querySelector('h1').textContent = t('over.title');
+  // A pad's south button (or Space or Enter) also starts a new run: main.js hands it over (WO8).
+  box.querySelector('.keys').textContent = t('over.keys');
   const again = box.querySelector('[data-a=again]');
   const copy = box.querySelector('[data-a=copy]');
   again.textContent = t('over.again');
   copy.textContent = t('over.copy');
   let text = '';
-  again.addEventListener('click', () => onAgain());
+  again.addEventListener('click', () => {
+    again.blur();
+    onAgain();
+  });
   copy.addEventListener('click', () => copyWithFeedback(copy, text, t('over.copy')));
 
   return {
@@ -47,7 +55,6 @@ export function createRunOver(stage, onAgain) {
         table.appendChild(tr);
       }
       box.hidden = false;
-      again.focus();
     },
     hide() {
       box.hidden = true;

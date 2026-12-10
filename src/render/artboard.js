@@ -136,9 +136,22 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   ramp.position.set(9, rules.ramp.height, 1.5);
   ramp.rotation.z = rules.ramp.tilt;
   scene.add(ball, crate, ramp);
+  // Court builds bought at home (WO8): the trampoline and a short run of the wall.
+  const T = rules.builds.trampoline;
+  const tramp = buildProp({ kind: 'trampoline', r: T.radius, height: T.height }, looks, mats);
+  tramp.position.set(-11.5, T.height / 2, 3.2);
+  scene.add(tramp);
+  const Wb = rules.builds.wall;
+  for (let k = 0; k < 3; k++) {
+    const half = [Wb.thickness / 2, 0.6, Wb.height / 2];
+    const piece = buildProp({ kind: 'wallPiece', half }, looks, mats);
+    piece.position.set(11.2 + k * 0.2, Wb.height / 2, 4.6 - k * 1.15);
+    piece.rotation.y = k * 0.15;
+    scene.add(piece);
+  }
 
   // Rings at half expansion, and a frozen burst of particles.
-  const ringSpecs = [looks.rings.land, looks.rings.slamLand, looks.rings.bank];
+  const ringSpecs = [looks.rings.land, looks.rings.trampoline, looks.rings.slamLand, looks.rings.bank];
   let rx = -10;
   for (const spec of ringSpecs) {
     const mat = mats.impactRing.clone();

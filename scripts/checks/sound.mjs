@@ -3,7 +3,11 @@
 // (Whether the sounds are any good is for a person to judge.)
 import { expect, openGame, runIfMain, settle } from '../lib/harness.mjs';
 
-const IDS = ['jump', 'land', 'pickup', 'bank', 'dunk', 'hit', 'bonk', 'whoosh', 'smack', 'slam', 'stomp', 'steal', 'wind', 'hug', 'drop', 'denied'];
+const IDS = [
+  'jump', 'land', 'pickup', 'bank', 'dunk', 'hit', 'bonk', 'whoosh', 'smack', 'slam', 'stomp', 'steal', 'wind', 'hug', 'drop', 'denied',
+  // WO8
+  'tick', 'buzzer', 'lost', 'style', 'buy', 'doubleJump', 'trampoline',
+];
 
 export default async function sound(game) {
   const { page, errors } = await openGame(game);

@@ -22,6 +22,15 @@ const EVENT_SOUNDS = {
   hug: () => ['hug'],
   drop: () => ['drop'],
   denied: () => ['denied'],
+  // The loop (WO8).
+  tick: () => ['tick'],
+  buzzer: () => ['buzzer'],
+  lost: () => ['lost'],
+  // A walk-in (value 0) earns no style and plays nothing extra.
+  style: (e, s) => ((e.value ?? 1) > 0 ? ['style', (e.value ?? 1) * s.styleStep] : null),
+  bought: () => ['buy'],
+  doubleJump: () => ['doubleJump'],
+  trampoline: () => ['trampoline'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

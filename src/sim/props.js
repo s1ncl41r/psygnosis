@@ -19,7 +19,7 @@ const BODIES = { ball: 1, crates: 9, ramp: 1 };
 // Returns false (and adds nothing) if it would pass the prop body cap.
 export function addProp(W, kind, at) {
   const r = W.rules;
-  if (W.props.length + BODIES[kind] > r.maxPropBodies) return false;
+  if (W.props.filter((q) => !q.build).length + BODIES[kind] > r.maxPropBodies) return false;
   const [x, y] = place(W, at);
   const push = (body, z, extra) => {
     W.props.push({ id: W.nextId++, kind, body, fixed: kind === 'ramp', x, y, z, prevX: x, prevY: y, prevZ: z, q: [0, 0, 0, 1], ...extra });
@@ -50,9 +50,63 @@ export function addProp(W, kind, at) {
   return true;
 }
 
-export function clearProps(W) {
-  for (const p of W.props) W.physics.remove(p.body);
+// Removes the sandbox props. Court builds bought at home (WO8) stay unless builds is true.
+export function clearProps(W, builds = false) {
+  const keep = [];
+  for (const p of W.props) {
+    if (p.build && !builds) keep.push(p);
+    else W.physics.remove(p.body);
+  }
   W.props.length = 0;
+  W.props.push(...keep);
+}
+
+// Court builds bought at home (WO8): grey-box fixed shapes, kept apart from the sandbox props' cap.
+// kind: 'wall' (a low curved wall between the hole and an exit) or 'trampoline' (a springy pad by the hole).
+export function addBuild(W, kind) {
+  const B = W.rules.builds;
+  if (kind === 'wall') {
+    const w = B.wall;
+    const ex = W.exits[w.exit % W.exits.length];
+    const mid = Math.atan2(ex[1], ex[0]);
+    const span = (w.span * Math.PI) / 180;
+    const halfLen = ((w.radius * span) / w.pieces / 2) * w.overlap;
+    const half = [w.thickness / 2, halfLen, w.height / 2];
+    for (let k = 0; k < w.pieces; k++) {
+      const a = mid - span / 2 + (span * (k + 0.5)) / w.pieces;
+      const x = Math.cos(a) * w.radius;
+      const y = Math.sin(a) * w.radius;
+      const z = w.height / 2;
+      const body = W.physics.addBox({ x, y, z, half, fixed: true, rotZ: a });
+      const s = Math.sin(a / 2);
+      W.props.push({
+        id: W.nextId++, kind: 'wallPiece', build: true, body, fixed: true,
+        x, y, z, prevX: x, prevY: y, prevZ: z, q: [0, 0, s, Math.cos(a / 2)], half,
+      });
+    }
+  } else if (kind === 'trampoline') {
+    const t = B.trampoline;
+    const a = (t.angle * Math.PI) / 180;
+    const x = Math.cos(a) * t.distance;
+    const y = Math.sin(a) * t.distance;
+    const z = t.height / 2;
+    const body = W.physics.addCylinder({ x, y, z, r: t.radius, halfHeight: t.height / 2, fixed: true });
+    W.props.push({
+      id: W.nextId++, kind: 'trampoline', build: true, body, fixed: true,
+      x, y, z, prevX: x, prevY: y, prevZ: z, q: [0, 0, 0, 1], r: t.radius, height: t.height,
+    });
+  }
+  W.emit({ type: 'build', kind });
+}
+
+// The trampoline under (x, y), if a thing whose lowest point is at height bottom is resting on it; else null.
+export function trampolineUnder(W, x, y, bottom) {
+  const t = W.rules.builds.trampoline;
+  for (const q of W.props) {
+    if (q.kind !== 'trampoline') continue;
+    if (Math.hypot(x - q.x, y - q.y) < q.r && bottom < q.height + t.reach) return q;
+  }
+  return null;
 }
 
 export function settleProps(W) {

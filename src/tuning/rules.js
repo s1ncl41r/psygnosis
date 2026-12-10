@@ -183,9 +183,56 @@ export const rules = {
   toolCost: 0, // (WO3) blocks dropped per tackle or slam
 
   // --- Modes ---
-  health: 5, // (WO3) run rules
+  // (WO8) 'run' is the loop: timed rounds and a home between them. The old run rules (one endless round,
+  // health, heat, death) are 'endless': shelved, never offered, reachable with ?mode=endless.
+  modes: { offered: ['sandbox', 'run'], shelved: ['endless'] },
+  health: 5, // (WO3) run and endless
   hitDamage: 1,
   playerStart: [0, 3.4],
+
+  // --- The loop (WO8): rounds, style, currencies, the shop ---
+  round: {
+    time: 60, // (WO8) seconds a round lasts (only counted during play: not in hit-stop or pause)
+    defenders: 3, // (WO8) defenders at the start of round 1...
+    defendersPerRound: 1, // (WO8) ...plus this many more each round after the first...
+    maxStartDefenders: 8, // (WO8) ...up to this. Heat adds to it, as in run rules.
+    warnAt: 10, // (WO8) the last seconds: the timer turns red and ticks each second
+    // At the buzzer the court stops and every carried block pops off, one at a time, from the top:
+    popFirst: 0.35, // seconds before the first pops
+    popEvery: 0.14, // seconds between pops
+    endPause: 1, // seconds after the last pop (or the buzzer, with nothing carried) before the home opens
+  },
+  // Every bank is classed as one style move, the most stylish (highest value) that applies.
+  // Style earned = value x blocks in that bank (only in mode 'run').
+  style: {
+    value: { walkIn: 0, dashIn: 1, dunk: 2, slamDunk: 3, stompDunk: 4 }, // (WO8)
+    stompWindow: 1, // (WO8) a dunk within this many seconds of a stomp is a stomp-dunk
+    // A dunk drives the player straight down, so a slam can't start once the dunk has happened. A tackle press
+    // this many seconds after a dunk (or slamming as it happens) makes it a slam-dunk.
+    slamWindow: 0.25,
+  },
+  // The home's shop. currency: 'loot' (blocks banked) or 'style'. limit: times it can be bought in a run
+  // (null: no limit). Names and descriptions live in src/i18n/en.json (shop.<id>.name, shop.<id>.desc).
+  shop: {
+    items: ['patchUp', 'biggerHeart', 'wall', 'doubleJump', 'trampoline', 'magnetSlam'],
+    patchUp: { currency: 'loot', price: 6, limit: null, heal: 1 }, // (WO8) +1 health, up to max
+    biggerHeart: { currency: 'loot', price: 15, limit: 3, maxHp: 1, heal: 1 }, // (WO8)
+    wall: { currency: 'loot', price: 10, limit: 1 }, // (WO8) on the court from the next round
+    doubleJump: { currency: 'style', price: 8, limit: 1, airJumps: 1, power: 0.9 }, // power: of jump power
+    trampoline: { currency: 'style', price: 6, limit: 1 }, // (WO8) on the court from the next round
+    magnetSlam: { currency: 'style', price: 10, limit: 1, pull: 8, pullUp: 3 }, // pull: speed toward the player
+  },
+  // Court builds (grey-box shapes, fixed bodies).
+  builds: {
+    // A low curved wall between the hole and exit `exit` (an index into the exits): pieces flat boxes along an
+    // arc `radius` from the centre, spanning `span` degrees. Defenders and blocks can't cross it; the player
+    // jumps it (a held jump clears about 2.5).
+    wall: { exit: 0, radius: 8, span: 50, pieces: 6, height: 0.8, thickness: 0.35, overlap: 1.08 },
+    // A springy pad beside the hole, `angle` degrees round from +x and `distance` from the centre.
+    // Landing on it launches the player at launch x jump power (a full jump is 1: a held jump peaks about 2.5
+    // high; 1.45 peaks about 5.3, so a dunk is easy). A defender landing on it is launched at defenderLaunch x.
+    trampoline: { angle: 180, distance: 3.7, radius: 0.95, height: 0.18, launch: 1.45, defenderLaunch: 1.2, reach: 0.12 },
+  },
 
   // --- Props (sandbox) ---
   maxPropBodies: 40, // (WO3)

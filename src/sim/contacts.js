@@ -70,6 +70,7 @@ export function updateContacts(W, actions) {
         wave(W, p.x, p.y);
       } else {
         W.stats.stomps++;
+        p.sinceStomp = 0;
         daze(W, a, r.stompDizzy, 'squish');
         a.vz = -r.stompPush;
         W.physics.setVel(a.body, a.vx, a.vy, a.vz);

@@ -6,8 +6,22 @@ export function statRows(W) {
   const s = W.stats;
   const secs = (v) => t('stats.seconds', { s: v.toFixed(1) });
   const ended = s.endedBy ? t('stats.endedCharged', { n: s.endedBy.carried }) : t('stats.notEnded');
-  const rows = [
-    [t('stats.mode'), s.mode === 'run' ? t('stats.modeRun') : t('stats.modeSandbox')],
+  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox' }[s.mode];
+  const rows = [[t('stats.mode'), t(modeName)]];
+  // The loop (WO8): rounds, both currencies, style banks by move, the buzzer's losses, what was bought.
+  if (s.mode === 'run') {
+    rows.push(
+      [t('stats.rounds'), s.rounds],
+      [t('stats.lootEarned'), s.lootEarned],
+      [t('stats.styleEarned'), s.styleEarned],
+    );
+    for (const [move, n] of Object.entries(s.styleBanks)) rows.push([t('stats.styleBanks', { move: t('style.' + move) }), n]);
+    rows.push(
+      [t('stats.lostAtBuzzer'), s.lostAtBuzzer],
+      [t('stats.bought'), s.bought.length ? s.bought.map((id) => t(`shop.${id}.name`)).join(', ') : t('stats.boughtNone')],
+    );
+  }
+  rows.push(
     [t('stats.score'), W.score],
     [t('stats.time'), secs(s.time)],
     [t('stats.banks'), s.banks],
@@ -23,7 +37,7 @@ export function statRows(W) {
     [t('stats.expired'), s.expired],
     [t('stats.hits'), s.hits],
     [t('stats.endedBy'), ended],
-  ];
+  );
   for (const [k, v] of Object.entries(s.stateTime)) {
     rows.push([t('stats.stateTime', { state: t('stats.state.' + k) }), secs(v)]);
   }

@@ -35,7 +35,7 @@ export default async function sandbox(game) {
     log.capBlocks = await click('sandbox.blocks', Math.ceil(caps.blocks / 10) + 2);
     log.capProps = await click('sandbox.crates', Math.ceil(caps.props / 9) + 2);
 
-    // Run rules: the buttons still work.
+    // The run (WO8; run rules before it): the buttons still work.
     await page.click('#modeBtn');
     const run0 = await page.evaluate(() => {
       globalThis.__psy.advance(60);
@@ -61,10 +61,10 @@ export default async function sandbox(game) {
     expect(log.capDefenders.defenders === caps.defenders, `defenders reached ${log.capDefenders.defenders}, cap ${caps.defenders}`);
     expect(log.capBlocks.blocks === caps.blocks, `blocks reached ${log.capBlocks.blocks}, cap ${caps.blocks}`);
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
-    expect(runBumper.mode === 'run', 'the mode button did not switch to run rules');
-    expect(runBumper.defenders === run0.defenders.length + 1 && runBumper.dKinds.bumper >= 1, 'Add bumper did nothing in run rules');
-    expect(runBlocks.blocks === run0.blocks.length + 10, 'Add 10 blocks did nothing in run rules');
-    expect(runBall.props === 1 && runClear.props === 0, 'prop buttons did nothing in run rules');
+    expect(runBumper.mode === 'run', 'the mode button did not switch to the run');
+    expect(runBumper.defenders === run0.defenders.length + 1 && runBumper.dKinds.bumper >= 1, 'Add bumper did nothing in the run');
+    expect(runBlocks.blocks === run0.blocks.length + 10, 'Add 10 blocks did nothing in the run');
+    expect(runBall.props === 1 && runClear.props === 0, 'prop buttons did nothing in the run');
     return `all 9 buttons do what they say in both modes; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies`;
   } finally {
     await page.close();
