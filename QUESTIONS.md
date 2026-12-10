@@ -7,6 +7,7 @@
 - Sandbox buttons (WO3): each adds or removes what it says, in both modes; caps hold (14 defenders, 60 blocks, 40 prop bodies).
 - Mode switch and run-over screen (WO3): run rules show health, a charge hit costs 1, the run ends at 0, stats show and copy.
 - Rumble on a real pad (WO2, WO3): land, tackle, slam landing, denied, hit, tackle hit, bank, dunk.
+- tackle.mjs range changed to 4.5 to 7 for WO4, not run.
 
 ## For Sinclair
 - Grabber grace (WO3): a grabber steals from within touching range, so in the greybox's rules it would drop the block on the very next step. I added rules.grabber.stealGrace (0.35 s) during which touching it doesn't count. Keep it, change it, or remove it?

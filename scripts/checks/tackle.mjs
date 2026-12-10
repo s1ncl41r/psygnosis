@@ -1,4 +1,4 @@
-// A tackle from rest moves the player 9 to 12 units in its direction, lunge plus slide plus stop; a second press inside the cooldown
+// A tackle from rest moves the player 4.5 to 7 units in its direction, lunge plus slide plus stop; a second press inside the cooldown
 // does not start a tackle; a press after the cooldown does.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 
@@ -55,8 +55,8 @@ export default async function tackle(game) {
     const f = (n) => n.toFixed(3);
     expect(errors.length === 0, `page error: ${errors[0]}`);
     expect(r.phaseAfterPress === 'tackle', `phase after press was ${r.phaseAfterPress}, want tackle`);
-    // 9 to 12 counts the whole move: lunge, slide, and the stop after it (Sinclair, WO2).
-    expect(r.atRest >= 9 && r.atRest <= 12, `tackle moved ${f(r.atRest)} units right (${f(r.atPhaseEnd)} by the end of the slide), want 9 to 12`);
+    // 4.5 to 7 counts the whole move: lunge, slide, and the stop after it (WO4's shorter tackle, ~5.7).
+    expect(r.atRest >= 4.5 && r.atRest <= 7, `tackle moved ${f(r.atRest)} units right (${f(r.atPhaseEnd)} by the end of the slide), want 4.5 to 7`);
     expect(Math.abs(r.drift) < 1e-6, `tackle drifted ${f(r.drift)} sideways`);
     expect(r.duringCooldown.tackles === 1, `a press inside the cooldown (${f(r.duringCooldown.cooldown)}s left) started a tackle`);
     expect(r.duringCooldown.phase === 'none', `a press inside the cooldown changed phase to ${r.duringCooldown.phase}`);

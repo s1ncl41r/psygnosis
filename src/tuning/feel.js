@@ -28,13 +28,13 @@ export const feel = {
   jumpBuffer: 0.1,
 
   // Tackle (tackle pressed on the ground): lunge, then belly slide, then cooldown.
-  tackleSpeed: 21,
-  tackleTime: 0.22,
+  tackleSpeed: 17,
+  tackleTime: 0.18,
   // Upward speed of the small hop at the start of a tackle.
   tackleHop: 3.2,
   slideTime: 0.28,
   // Steering grip during the slide.
-  slideGrip: 1.5,
+  slideGrip: 6,
   // Seconds after the slide ends before the next tackle.
   tackleCooldown: 0.75,
 
