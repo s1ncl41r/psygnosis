@@ -44,7 +44,9 @@ Draft until Sinclair approves them. Every change is checked against these.
 - Every player-facing string lives in src/i18n/en.json with `where` and `note`. Sound ids never change once they exist.
 
 ## File reads and writes
-- Read with the Read tool; search with Grep and Glob. Never read or search through Bash, and never cd. Bash is for npm, node, git -C and the checks only.
+- Read files with the Read tool. Never read a file through Bash.
+- Search with the Grep and Glob tools where the session has them. Where it doesn't (Claude Code on macOS and Linux leaves them out by default), search with read-only `grep` and `find` through Bash.
+- Otherwise Bash is for npm, node, git -C and the checks only. Never cd.
 - Write and edit with the Write and Edit tools only: no heredocs, sed, awk or shell edits.
 - Simple single commands: no chaining, pipes or subshells. Long commit messages go in a file, then `git commit -F`.
 
