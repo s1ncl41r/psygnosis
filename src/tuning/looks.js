@@ -1,40 +1,68 @@
-// Colours, sizes, light and camera numbers. Grey-box only: no art direction yet.
+// Colours, sizes, light, camera and effect numbers. Grey-box only: no art direction yet.
+// The palette is the greybox's (reference/greybox.html): neutral greys, amber for loot, red for danger.
 export const looks = {
-  // Court: width (x) by depth (z), in units.
+  // Court: width (x) by depth (y in the sim), in units.
   courtSize: [32, 20],
   courtThickness: 0.2,
-  rimHeight: 0.3,
-  rimWidth: 0.3,
+  rimHeight: 0.6,
+  rimWidth: 0.4,
+  // Court markings (greybox): a ring around the bank, a centre line, dark exits in the corners.
+  markRingRadius: 5,
+  markWidth: 0.1,
+  exitRadius: 1,
+  markLift: 0.01,
 
   playerRadius: 0.5,
   playerSegments: 32,
   // The facing dot: radius, and how far its centre sits inside the sphere's surface.
-  dotRadius: 0.09,
+  dotRadius: 0.11,
   dotInset: 0.02,
   dotSegments: 16,
+  // Forward lean (radians) during the tackle lunge and the slide (greybox).
+  tackleLean: 1.1,
+  slideLean: 0.6,
+  // After a hit the player blinks this many times a second while it can't be hit again.
+  safeBlinkRate: 40,
 
   colors: {
-    background: 0x1c1d20,
-    court: 0x8a8d91,
-    rim: 0x5b5e63,
-    player: 0xd9d9d9,
-    playerDot: 0x1a1a1a,
+    background: 0x1b1d20,
+    court: 0x2f3338,
+    rim: 0x4a4f57,
+    line: 0x4a4f57,
+    dark: 0x17191b,
+    player: 0xffffff,
+    playerDot: 0x17191b,
+    loot: 0xf2b63c,
+    lootDim: 0xc9962f,
+    bumper: 0x7c838d,
+    grabber: 0x8d949e,
+    hugger: 0x6b717a,
+    huggerClinging: 0xb9bfc8,
+    base: 0x555b64,
+    white: 0xe9eaec,
+    danger: 0xef5350,
+    dangerGlow: 0x5a1512,
+    bankRing: 0x6b717a,
+    bankRingLit: 0xf2b63c,
+    bankRingGlow: 0x6b4a08,
+    hoop: 0xe9eaec,
+    hoopFlash: 0xf2b63c,
     sunLight: 0xffffff,
     fillSky: 0xdde4ee,
-    fillGround: 0x3a3c40,
-    impactRing: 0xf2f2f2,
+    fillGround: 0x33363b,
+    impactRing: 0xe9eaec,
   },
+  // Default roughness for the library's solid materials, and the few that differ.
   roughness: {
-    court: 0.95,
-    rim: 0.85,
+    default: 0.85,
     player: 0.55,
-    playerDot: 0.6,
+    court: 0.95,
   },
 
-  // Key light: direction it comes from (normalized at use), strength, and soft shadow settings.
-  sunFrom: [-0.6, 1, 0.45],
+  // Key light: direction it comes from in three.js axes (x, up, toward camera), normalized at use (greybox).
+  sunFrom: [9, 24, 12],
   sunDistance: 30,
-  sunIntensity: 2.2,
+  sunIntensity: 2.4,
   shadowMapSize: 2048,
   shadowRadius: 4,
   shadowBias: -0.0005,
@@ -42,7 +70,7 @@ export const looks = {
   // Extra margin around the court that the shadow camera covers.
   shadowMargin: 2,
   shadowNear: 0.1,
-  fillIntensity: 0.9,
+  fillIntensity: 1.1,
 
   // Camera: distance from its target, tilt down from horizontal (degrees), vertical field of view (degrees).
   camDistance: 17,
@@ -71,6 +99,7 @@ export const looks = {
     landKickPerSpeed: 0.55,
     slamLandKickPerSpeed: 0.3,
     tackleKick: -4,
+    stompKick: 4,
     // Limits on s.
     min: 0.55,
     max: 1.4,
@@ -79,14 +108,110 @@ export const looks = {
     maxFrame: 0.1,
   },
 
-  // Expanding rings on the court for hard landings and slam landings.
+  // Expanding rings on the court. from/to: radius; width; time: seconds; opacity at the start.
   rings: {
     // Landings at or above this impact speed (units per second) show the small ring.
     hardLandSpeed: 9,
     land: { from: 0.4, to: 1.6, width: 0.12, time: 0.3, opacity: 0.55 },
-    slamLand: { from: 0.5, to: 4.2, width: 0.28, time: 0.45, opacity: 0.8 },
+    slamLand: { from: 0.5, to: 4.6, width: 0.28, time: 0.45, opacity: 0.8 },
+    bank: { from: 1, to: 9, width: 0.5, time: 0.4, opacity: 0.9 },
+    dunk: { from: 1, to: 12, width: 0.7, time: 0.55, opacity: 1 },
+    dunkInner: { from: 1, to: 6, width: 0.4, time: 0.3, opacity: 1 },
     segments: 48,
     // Lifts the ring off the court so it never flickers into it.
-    lift: 0.01,
+    lift: 0.08,
+  },
+
+  // Loot blocks.
+  lootSize: 0.44,
+  // Scattered blocks that will expire blink, faster in the last fastBelow seconds (greybox).
+  blink: { slow: 12, fast: 26, fastBelow: 2 },
+  // The swaying stack: each block chases the one below; higher blocks lag more (greybox).
+  stack: { chase: 26, chaseDropPerBlock: 1.6, chaseMinus: 16, rise: 18, lean: 0.9, twist: 0.25 },
+  // A stolen block spins above its grabber this fast.
+  stolenSpin: 3,
+
+  // Defenders.
+  bumperFace: [0.5, 0.25, 0.08], // the dark face plate, and how high it sits
+  bumperFaceUp: 0.1,
+  windupFlashRate: 40, // flashes per second while winding up
+  windupShake: 0.06, // random sideways shake while winding up
+  grabberLength: 2.6, // cone length as a multiple of radius
+  huggerEye: 0.09,
+  huggerEyeSpread: 0.2,
+  huggerEyeUp: 0.15,
+  huggerPulse: 0.1, // squash wobble while walking
+  stars: { count: 3, size: 0.09, radius: 0.6, above: 0.5, spin: 7 },
+
+  // Bank and hoop.
+  bankRingTube: 0.09,
+  bankRingLift: 0.1,
+  bankPulse: 0.03, // the lit ring breathes by this fraction...
+  bankPulseRate: 8, // ...this fast
+  hoopScale: 0.92, // of the bank radius
+  hoopTube: 0.08,
+  hoopFlashTime: 0.5,
+  hoopFlashGrow: 0.5,
+  postRadius: 0.05,
+  postAngles: [0.6, 2.54],
+  // The wall of banked blocks behind the bank (greybox): columns per layer, arc, distance.
+  wall: { max: 160, perLayer: 11, size: 0.42, layer: 0.43, radius: 3.1, arcStart: 1.08, arcSpan: 0.84, twist: 0.3 },
+
+  // Props.
+  propSegments: 24,
+
+  // Particles: small cubes that fly, fall and vanish.
+  particles: {
+    max: 90,
+    size: 0.14,
+    gravity: 26,
+    up: [3, 9],
+    life: [0.4, 0.9],
+    spin: [9, 7],
+    floor: 0.07,
+    trailLife: 0.25,
+    trailSpread: 1,
+    trailUp: [1, 3],
+    trailMax: 80,
+  },
+  // Bursts per event: count (plus perUnit x the event's n or speed), material, speed.
+  bursts: {
+    jump: { count: 5, mat: 'rim', speed: 3, at: 0.15 },
+    land: { count: 3, perSpeed: 0.5, maxCount: 12, mat: 'rim', speed: 2, speedPerSpeed: 0.25, at: 0.12, minSpeed: 3 },
+    slamLand: { count: 16, mat: 'rim', speed: 9, at: 0.3 },
+    bank: { count: 10, perBlock: 4, mat: 'loot', speed: 11, at: 0.5 },
+    dunk: { count: 26, perBlock: 4, mat: 'loot', speed: 15, at: 2 },
+    hit: { count: 14, mat: 'danger', speed: 7, at: 0.6 },
+    bonk: { count: 6, mat: 'rim', speed: 5, at: 0.6 },
+    tackleHit: { count: 8, mat: 'white', speed: 7, at: 0.8 },
+    stomp: { count: 6, mat: 'white', speed: 5, at: 0 },
+    expire: { count: 5, mat: 'rim', speed: 3, at: 0.3 },
+  },
+
+  // Camera shake: amount per event, and how fast it fades (per second).
+  shake: {
+    decay: 2.2,
+    max: 1.1,
+    hit: 0.6,
+    slamLand: 0.45,
+    tackleHit: 0.3,
+    bonk: 0.2,
+    oof: 0.2,
+    bank: 0.3,
+    dunk: 0.7,
+    perBlock: 0.05,
+    hardLand: 0.12,
+    hardLandSpeed: 14,
+  },
+
+  // Floating words over the action: colour, size (px), seconds, how high above the thing (units).
+  words: {
+    rise: 1.1,
+    plain: { color: '#9aa0a8', size: 13, ttl: 0.9, up: 1.2 },
+    danger: { color: '#ef5350', size: 16, ttl: 0.9, up: 1.5 },
+    alert: { color: '#ef5350', size: 22, ttl: 0.5, up: 1.4 },
+    points: { color: '#f2b63c', size: 32, ttl: 1.2, at: 3 },
+    streak: { color: '#e9eaec', size: 16, ttl: 1.2, at: 4.4 },
+    dunk: { color: '#ffffff', size: 40, ttl: 1.4, at: 5.6 },
   },
 };

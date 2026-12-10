@@ -12,6 +12,7 @@
     "cycles": "node scripts/cycles.mjs src"
   },
   "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
     "three": "0.187.0"
   },
   "devDependencies": {

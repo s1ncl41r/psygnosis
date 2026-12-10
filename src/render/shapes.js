@@ -1,7 +1,13 @@
 // Every shape in the game, built in code. Each builder returns a three.js object; none read sim state.
+// Objects are built in three.js axes (y up). Things the sim positions have their origin at their centre,
+// except the player, whose origin is its lowest point.
 import * as THREE from 'three';
 
-export function buildCourt(looks, mats) {
+const flatOn = (geo) => geo.rotateX(-Math.PI / 2);
+
+// The court: floor, rim, markings, exits, the bank circle, its ring, the hoop and its posts.
+// exits: [[x, y], ...] in sim axes. bank: { radius, hoopHeight }.
+export function buildCourt(looks, mats, exits, bank) {
   const [w, d] = looks.courtSize;
   const group = new THREE.Group();
   group.name = 'court';
@@ -11,39 +17,69 @@ export function buildCourt(looks, mats) {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Low rim just outside the playing area, so the edges read.
   const rw = looks.rimWidth;
   const rh = looks.rimHeight;
-  const sides = [
+  for (const [sx, sz, x, z] of [
     [w + rw * 2, rw, 0, -(d + rw) / 2],
     [w + rw * 2, rw, 0, (d + rw) / 2],
     [rw, d, -(w + rw) / 2, 0],
     [rw, d, (w + rw) / 2, 0],
-  ];
-  for (const [sx, sz, x, z] of sides) {
+  ]) {
     const rim = new THREE.Mesh(new THREE.BoxGeometry(sx, rh, sz), mats.rim);
     rim.position.set(x, rh / 2, z);
     rim.castShadow = true;
     rim.receiveShadow = true;
     group.add(rim);
   }
+
+  const mark = (geo, mat, x, z, lift) => {
+    const m = new THREE.Mesh(flatOn(geo), mat);
+    m.position.set(x, lift, z);
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+  const lw = looks.markWidth;
+  const lift = looks.markLift;
+  mark(new THREE.RingGeometry(looks.markRingRadius - lw / 2, looks.markRingRadius + lw / 2, 64), mats.rim, 0, 0, lift);
+  mark(new THREE.PlaneGeometry(lw, d), mats.rim, 0, 0, lift);
+  for (const [x, y] of exits) mark(new THREE.CircleGeometry(looks.exitRadius, 32), mats.dark, x, y, lift * 2);
+  mark(new THREE.CircleGeometry(bank.radius, 48), mats.dark, 0, 0, lift * 2);
+
+  const ring = new THREE.Mesh(flatOn(new THREE.TorusGeometry(bank.radius, looks.bankRingTube, 8, 48)), mats.bankRing);
+  ring.position.y = looks.bankRingLift;
+  ring.name = 'bankRing';
+  group.add(ring);
+
+  const hoopR = bank.radius * looks.hoopScale;
+  const hoop = new THREE.Mesh(flatOn(new THREE.TorusGeometry(hoopR, looks.hoopTube, 8, 48)), mats.hoop);
+  hoop.position.y = bank.hoopHeight;
+  hoop.castShadow = true;
+  hoop.name = 'hoop';
+  group.add(hoop);
+  for (const a of looks.postAngles) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(looks.postRadius, looks.postRadius, bank.hoopHeight, 8), mats.rim);
+    post.position.set(Math.cos(a) * -hoopR, bank.hoopHeight / 2, -Math.sin(a) * hoopR);
+    post.castShadow = true;
+    group.add(post);
+  }
   return group;
 }
 
-// A sphere with a small dark dot on its front (local +x), so facing is visible.
-// The group's child named 'squash' is pivoted at the ball's lowest point: scale it to squash and stretch.
+// The player: a sphere with a small dark dot on its front (local +x), so facing is visible.
+// Children: 'lean' (tilts forward, pivot at the lowest point) holds 'squash' (scale it to squash and stretch).
 export function buildPlayer(looks, mats) {
   const r = looks.playerRadius;
   const group = new THREE.Group();
   group.name = 'player';
+  const lean = new THREE.Group();
+  lean.name = 'lean';
+  group.add(lean);
   const squash = new THREE.Group();
   squash.name = 'squash';
-  group.add(squash);
+  lean.add(squash);
 
-  const body = new THREE.Mesh(
-    new THREE.SphereGeometry(r, looks.playerSegments, looks.playerSegments / 2),
-    mats.player,
-  );
+  const body = new THREE.Mesh(new THREE.SphereGeometry(r, looks.playerSegments, looks.playerSegments / 2), mats.player);
   body.position.y = r;
   body.castShadow = true;
   body.receiveShadow = true;
@@ -51,9 +87,7 @@ export function buildPlayer(looks, mats) {
 
   const dot = new THREE.Mesh(new THREE.SphereGeometry(looks.dotRadius, looks.dotSegments, looks.dotSegments / 2), mats.playerDot);
   dot.position.set(r - looks.dotInset, r, 0);
-  dot.castShadow = false;
   squash.add(dot);
-
   return group;
 }
 
@@ -63,11 +97,110 @@ export function setSquash(player, s) {
   player.getObjectByName('squash').scale.set(w, s, w);
 }
 
+// Lean a built player forward (radians), toward its facing.
+export function setLean(player, a) {
+  player.getObjectByName('lean').rotation.z = -a;
+}
+
+export function buildBlock(looks, mats) {
+  const s = looks.lootSize;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mats.lootDim);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+// A defender: cube (bumper), cone (grabber) or ball (hugger), facing local +x. The child named 'body' carries
+// a material of its own (cloned from the library) so it can flash or change colour.
+export function buildDefender(type, radius, looks, mats) {
+  const group = new THREE.Group();
+  group.name = type;
+  let body;
+  if (type === 'bumper') {
+    body = new THREE.Mesh(new THREE.BoxGeometry(radius * 2, radius * 2, radius * 2), mats.bumper.clone());
+    const [fw, fh, fd] = looks.bumperFace;
+    const face = new THREE.Mesh(new THREE.BoxGeometry(fd, fh, fw), mats.dark);
+    face.position.set(radius + fd / 4, looks.bumperFaceUp, 0);
+    group.add(face);
+  } else if (type === 'grabber') {
+    body = new THREE.Mesh(new THREE.ConeGeometry(radius, radius * looks.grabberLength, 16), mats.grabber);
+    body.rotation.z = -Math.PI / 2;
+  } else {
+    body = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), mats.hugger.clone());
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(looks.huggerEye, 8, 8), mats.dark);
+      eye.position.set(radius - looks.huggerEye * 0.66, looks.huggerEyeUp, s * looks.huggerEyeSpread);
+      group.add(eye);
+    }
+  }
+  body.name = 'body';
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+  return group;
+}
+
+// Circling stars over a dizzy defender.
+export function buildStars(looks, mats) {
+  const s = looks.stars;
+  const group = new THREE.Group();
+  group.name = 'stars';
+  for (let k = 0; k < s.count; k++) {
+    const star = new THREE.Mesh(new THREE.SphereGeometry(s.size, 6, 6), mats.white);
+    const a = (k / s.count) * Math.PI * 2;
+    star.position.set(Math.cos(a) * s.radius, 0, Math.sin(a) * s.radius);
+    group.add(star);
+  }
+  return group;
+}
+
+// A sandbox prop: big ball, crate or ramp. prop: the sim's prop data (kind, r or half in sim axes).
+export function buildProp(prop, looks, mats) {
+  let m;
+  if (prop.kind === 'ball') {
+    m = new THREE.Mesh(new THREE.SphereGeometry(prop.r, looks.propSegments, looks.propSegments / 1.5), mats.grabber);
+  } else {
+    const [hx, hy, hz] = prop.half;
+    m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hz * 2, hy * 2), prop.kind === 'ramp' ? mats.rim : mats.base);
+  }
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+// The wall of banked blocks that builds up behind the bank (drawn only). Call setWall to show n blocks.
+export function buildWall(looks, mats) {
+  const w = looks.wall;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(w.size, w.size, w.size), mats.base, w.max);
+  mesh.count = 0;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = 'wall';
+  return mesh;
+}
+
+export function setWall(mesh, looks, n) {
+  const w = looks.wall;
+  const count = Math.min(n, w.max);
+  if (mesh.count === count) return;
+  const o = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    const col = i % w.perLayer;
+    const layer = Math.floor(i / w.perLayer);
+    const a = Math.PI * (w.arcStart + (w.arcSpan * col) / (w.perLayer - 1));
+    o.position.set(Math.cos(a) * w.radius, w.size / 2 + layer * w.layer, Math.sin(a) * w.radius);
+    o.rotation.set(0, -a + (layer % 2) * w.twist, 0);
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+  }
+  mesh.count = count;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
 // A flat ring lying on the court, at its full size spec.to; scale it down to animate it outward.
 // mat: a material (effects pass their own clone of the library's impactRing to fade it).
 export function buildRing(looks, spec, mat) {
-  const geo = new THREE.RingGeometry(spec.to - spec.width, spec.to, looks.rings.segments);
-  geo.rotateX(-Math.PI / 2);
+  const geo = flatOn(new THREE.RingGeometry(spec.to - spec.width, spec.to, looks.rings.segments));
   const ring = new THREE.Mesh(geo, mat);
   ring.name = 'ring';
   ring.position.y = looks.rings.lift;

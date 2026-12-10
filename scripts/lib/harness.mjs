@@ -58,11 +58,14 @@ export async function startGame() {
 }
 
 // Open a fresh page of the built game with the check hook on, real time held, and the given seed.
-export async function openGame(game, seed = SEED) {
+// opts: { seed, scene: 'empty' | 'default', mode: 'sandbox' | 'run' }. An empty scene has nothing on the
+// court, so a check adds exactly what it needs.
+export async function openGame(game, opts = {}) {
+  const { seed = SEED, scene = 'empty', mode = 'sandbox' } = typeof opts === 'number' ? { seed: opts } : opts;
   const page = await game.browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${game.url}?check&seed=${seed}`);
+  await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}`);
   try {
     await page.waitForFunction(() => globalThis.__psy, null, { timeout: 10000 });
   } catch {

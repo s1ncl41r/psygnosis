@@ -1,4 +1,5 @@
-// A held jump peaks between 2.2 and 2.9 units; a one-step tap peaks lower; both come back to z = 0 and grounded.
+// A held jump peaks between 2.2 and 2.9 units; a one-step tap peaks lower; both come back to rest on the
+// court (z within 0.005 of 0, since WO3's physics) and grounded.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 
 export default async function jump(game) {
@@ -21,7 +22,9 @@ export default async function jump(game) {
         }
         psy.feed({});
         const jumps = psy.events().filter((e) => e.type === 'jump').length;
-        return { leftGround, peak, airSteps: steps + 1, end: s.player, jumps };
+        // Physics lands a hair inside the court and pushes back out; judge the resting height a moment later.
+        const end = psy.advance(10).player;
+        return { leftGround, peak, airSteps: steps + 1, end, jumps };
       }
       const held = hop(Infinity);
       psy.advance(10);
@@ -38,7 +41,8 @@ export default async function jump(game) {
     expect(tap.leftGround, 'tapped jump never left the ground');
     expect(tap.peak < held.peak, `tap peaked at ${f(tap.peak)}, not lower than held ${f(held.peak)}`);
     for (const [name, r] of [['held', held], ['tap', tap]]) {
-      expect(r.end.grounded && r.end.z === 0, `${name} jump ended at z=${f(r.end.z)} grounded=${r.end.grounded}`);
+      // With physics the resting height is within a contact's thickness of 0, not exactly 0 (WO3).
+      expect(r.end.grounded && Math.abs(r.end.z) < 0.005, `${name} jump ended at z=${r.end.z.toFixed(4)} grounded=${r.end.grounded}`);
     }
     return `held peak ${f(held.peak)} airtime ${f(held.airSteps / hz)}s; tap peak ${f(tap.peak)} airtime ${f(tap.airSteps / hz)}s`;
   } finally {

@@ -1,0 +1,128 @@
+// Defenders: spawning at the corner exits, the per-step update (dizzy, leaving, each type's state machine),
+// and reading bodies back after physics. Each type's rules live in their own file.
+
+import { dropLoot, tumble, unlatch } from '../actions.js';
+import { exits, putBack } from '../loot.js';
+import { updateBumper } from './bumper.js';
+import { updateGrabber } from './grabber.js';
+import { updateClinging, updateHugger } from './hugger.js';
+import { defenderSpeed, nearestExit, steer } from './common.js';
+
+export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger'];
+
+// kind: a type, or omitted for the next in rules.spawnOrder. at: optional [x, y]; otherwise a random exit.
+export function spawnDefender(W, kind, at) {
+  const r = W.rules;
+  if (W.defenders.length >= r.maxDefenders) return null;
+  const type = kind ?? r.spawnOrder[W.spawnSeq++ % r.spawnOrder.length];
+  const spec = r[type];
+  const rng = W.rngDefenders;
+  const [x, y] = at ?? exits(W)[rng.int(4)];
+  const z = spec.radius + r.spawnLift;
+  const shape = { x, y, z, mass: spec.mass, lockRotations: true, damping: r.defenderDamping, actor: true, ccd: true };
+  const body = type === 'bumper'
+    ? W.physics.addBox({ ...shape, half: [spec.radius, spec.radius, spec.radius] })
+    : W.physics.addBall({ ...shape, r: spec.radius });
+  const d = {
+    id: W.nextId++,
+    type,
+    body,
+    r: spec.radius,
+    mass: spec.mass,
+    x, y, z, prevX: x, prevY: y, prevZ: z,
+    vx: 0, vy: 0, vz: 0,
+    q: [0, 0, 0, 1],
+    yaw: 0,
+    st: 'stalk',
+    tm: 0,
+    cd: rng.range(r.firstCooldown[0], r.firstCooldown[1]),
+    dizzy: 0,
+    loot: null,
+    leaving: false,
+    latched: false,
+    popT: 0,
+    wob: rng.range(0, Math.PI * 2),
+    exit: null,
+    // Seconds spent in the current / last wind-up (the tell before a charge).
+    windup: 0,
+    lastWindup: 0,
+  };
+  W.defenders.push(d);
+  W.emit({ type: 'enter', id: d.id, kind: type, x, y });
+  return d;
+}
+
+export function removeDefender(W, d) {
+  if (d.latched) unlatch(W, d);
+  dropLoot(W, d);
+  W.physics.remove(d.body);
+  const i = W.defenders.indexOf(d);
+  if (i >= 0) W.defenders.splice(i, 1);
+}
+
+// Before the physics step.
+export function updateDefenders(W) {
+  const p = W.player;
+  const ctx = { px: p.x, py: p.y, pvx: p.vx, pvy: p.vy, speed: defenderSpeed(W) };
+  const dt = W.dt;
+  for (let i = W.defenders.length - 1; i >= 0; i--) {
+    const d = W.defenders[i];
+    d.wob += dt * W.rules.wobbleRate;
+    d.cd = Math.max(0, d.cd - dt);
+    if (d.latched) {
+      updateClinging(W, d);
+      continue;
+    }
+    if (d.dizzy > 0) {
+      d.dizzy -= dt;
+      if (d.dizzy <= 0) {
+        d.dizzy = 0;
+        tumble(W, d, false);
+        W.emit({ type: 'upright', id: d.id });
+      }
+      continue;
+    }
+    if (d.leaving) {
+      const e = nearestExit(W, d);
+      if (steer(W, d, e[0], e[1], ctx.speed, W.rules.leaveGrip) < W.rules.exitReach) {
+        W.emit({ type: 'leave', id: d.id, x: d.x, y: d.y });
+        removeDefender(W, d);
+      }
+      continue;
+    }
+    if (d.type === 'bumper') updateBumper(W, d, ctx);
+    else if (d.type === 'grabber') updateGrabber(W, d, ctx);
+    else updateHugger(W, d, ctx);
+  }
+}
+
+// After the physics step: read bodies back.
+export function settleDefenders(W) {
+  for (const d of W.defenders) {
+    d.prevX = d.x;
+    d.prevY = d.y;
+    d.prevZ = d.z;
+    const s = W.physics.read(d.body);
+    d.x = s.x; d.y = s.y; d.z = s.z;
+    d.vx = s.vx; d.vy = s.vy; d.vz = s.vz;
+    d.q[0] = s.q[0]; d.q[1] = s.q[1]; d.q[2] = s.q[2]; d.q[3] = s.q[3];
+    if (!d.latched) putBack(W, d);
+  }
+}
+
+// Run rules heat: one extra defender per rules.blocksPerDefender carried, on top of the base, up to the cap.
+// Extras leave by an exit when the heat drops.
+export function updateHeat(W) {
+  const r = W.rules;
+  W.heatTimer -= W.dt;
+  if (W.heatTimer > 0) return;
+  W.heatTimer = r.heatCheckEvery;
+  const want = Math.min(r.maxHeatDefenders, r.baseDefenders + Math.floor(W.chain.length / r.blocksPerDefender));
+  const active = W.defenders.filter((d) => !d.leaving);
+  if (active.length < want) {
+    spawnDefender(W);
+  } else if (active.length > want) {
+    const d = active.reverse().find((q) => q.loot === null && !q.latched && q.st === 'stalk' && q.dizzy <= 0);
+    if (d) d.leaving = true;
+  }
+}

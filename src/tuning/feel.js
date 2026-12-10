@@ -48,6 +48,34 @@ export const feel = {
   // Seconds after a slam lands before the next slam.
   slamCooldown: 0.75,
 
+  // Physics.
+  // Default restitution (bounciness) of everything except the player and defenders against the court.
+  bounce: 0.45,
+  // Multiplies upward launch speeds and tumble spin.
+  chaos: 1,
+  // Default friction between loose things (greybox).
+  friction: 0.45,
+  // Player and defenders slide on the court (they steer by velocity) and barely bounce (greybox).
+  actorFriction: 0,
+  actorBounce: 0.15,
+  playerMass: 1,
+  // A contact counts as ground if its normal points up at least this much (0..1).
+  groundNormal: 0.5,
+  // Anything this far below the court is put back.
+  floorThickness: 1,
+  // Walls at the court edge: tall enough that nothing leaves.
+  wallHeight: 24,
+  wallThickness: 2,
+
+  // Hit-stop: the sim freezes this many seconds (whole steps) on each event (greybox values).
+  hitStop: {
+    hit: 0.08,
+    tackleHit: 0.06,
+    slamLand: 0.05,
+    bank: 0.09,
+    dunk: 0.16,
+  },
+
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
   rumbleScale: 1,
   rumble: {
@@ -57,5 +85,9 @@ export const feel = {
     tackle: { strong: 0.35, weak: 0.5, ms: 120 },
     slamLand: { strong: 1, weak: 0.8, ms: 220 },
     denied: { strong: 0, weak: 0.15, ms: 35 },
+    hit: { strong: 0.9, weak: 0.6, ms: 260 },
+    tackleHit: { strong: 0.5, weak: 0.4, ms: 110 },
+    bank: { strong: 0.3, weak: 0.5, ms: 140 },
+    dunk: { strong: 1, weak: 1, ms: 320 },
   },
 };

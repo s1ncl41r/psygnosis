@@ -1,42 +1,164 @@
-// Visible responses to sim events: squash and stretch on the player, and expanding rings on the court.
-// Reads events and sim state; never changes the sim.
+// Visible responses to sim events (pillar 5): squash and stretch, expanding rings, particles, camera shake,
+// floating words, and the hoop flash. Reads events and sim state; never changes the sim.
+// Random looks use their own seeded stream, never the sim's.
+import * as THREE from 'three';
+import { makeRng } from '../rng.js';
+import { t } from '../i18n/index.js';
 import { buildRing, setSquash } from './shapes.js';
 
-export function createEffects(scene, player, mats, looks) {
+// Which events say a word, and in which style. word: an i18n id, or a function of the event.
+const WORDS = {
+  dizzy: (e) => (e.word ? ['word.' + e.word, 'plain'] : null),
+  steal: () => ['word.stolen', 'danger'],
+  gone: () => ['word.gone', 'plain'],
+  hug: () => ['word.hug', 'plain'],
+  tag: () => ['word.hey', 'plain'],
+  windup: () => ['word.alert', 'alert'],
+  hit: (e) => (e.lost ? ['word.lost', 'danger', { n: e.lost }] : ['word.ouch', 'danger']),
+  streakLost: () => ['word.streakLost', 'plain'],
+  drop: (e) => (e.reason === 'hug' ? ['word.dropOne', 'plain'] : null),
+};
+
+export function createEffects(scene, mats, looks, wordsLayer) {
   const sq = looks.squash;
+  const rng = makeRng('looks');
   let s = sq.rest;
   let sv = 0;
+  let shake = 0;
+  let hoopFlash = 0;
   const rings = [];
+  const parts = [];
+  const words = [];
+  const partGeo = new THREE.BoxGeometry(looks.particles.size, looks.particles.size, looks.particles.size);
+  const v3 = new THREE.Vector3();
 
-  function spawnRing(spec, x, z) {
+  function ring(spec, x, y) {
     const mat = mats.impactRing.clone();
-    const ring = buildRing(looks, spec, mat);
-    ring.position.x = x;
-    ring.position.z = z;
-    scene.add(ring);
-    rings.push({ ring, mat, spec, age: 0 });
+    const m = buildRing(looks, spec, mat);
+    m.position.x = x;
+    m.position.z = y;
+    scene.add(m);
+    rings.push({ m, mat, spec, age: 0 });
+  }
+
+  // x, y, z in sim axes.
+  function burst(spec, x, y, z, n = 0, speed = 0) {
+    const P = looks.particles;
+    if (speed < (spec.minSpeed ?? 0)) return;
+    let count = spec.count + (spec.perBlock ?? 0) * n + (spec.perSpeed ?? 0) * speed;
+    count = Math.floor(Math.min(spec.maxCount ?? Infinity, count));
+    const sp = spec.speed + (spec.speedPerSpeed ?? 0) * speed;
+    for (let i = 0; i < count && parts.length < P.max; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const v = rng.range(sp * 0.3, sp);
+      spawnPart(mats[spec.mat], x, z + spec.at, y, Math.cos(a) * v, rng.range(P.up[0], P.up[1]), Math.sin(a) * v, rng.range(P.life[0], P.life[1]));
+    }
+  }
+
+  // Three.js axes here.
+  function spawnPart(mat, x, y, z, vx, vy, vz, ttl) {
+    const m = new THREE.Mesh(partGeo, mat);
+    m.position.set(x, y, z);
+    scene.add(m);
+    parts.push({ m, vx, vy, vz, ttl });
+  }
+
+  // x, y, z in sim axes; style: a key of looks.words.
+  function say(id, style, x, y, z, vars) {
+    if (!wordsLayer) return;
+    const w = looks.words[style];
+    const el = document.createElement('span');
+    el.textContent = t(id, vars);
+    el.style.color = w.color;
+    el.style.fontSize = w.size + 'px';
+    wordsLayer.appendChild(el);
+    words.push({ el, x, y, z: w.at ?? z + (w.up ?? 0), ttl: w.ttl, life: w.ttl });
+  }
+
+  function addShake(a) {
+    shake = Math.min(looks.shake.max, Math.max(shake, a));
   }
 
   return {
-    // events: drained sim events. p: the sim player (for where to put rings).
-    onEvents(events, p) {
+    // events: drained sim events. W: the sim world (read only).
+    onEvents(events, W) {
+      const B = looks.bursts;
+      const R = looks.rings;
+      const S = looks.shake;
       for (const e of events) {
-        if (e.type === 'jump') sv += sq.jumpKick;
-        else if (e.type === 'tackle') sv += sq.tackleKick;
-        else if (e.type === 'land') {
-          sv -= sq.landKickPerSpeed * e.speed;
-          if (e.speed >= looks.rings.hardLandSpeed) spawnRing(looks.rings.land, p.x, p.y);
-        } else if (e.type === 'slamLand') {
-          sv -= sq.slamLandKickPerSpeed * e.speed;
-          spawnRing(looks.rings.slamLand, p.x, p.y);
+        const word = WORDS[e.type]?.(e);
+        if (word) say(word[0], word[1], e.x ?? 0, e.y ?? 0, e.z ?? 0, word[2]);
+        switch (e.type) {
+          case 'jump':
+            sv += sq.jumpKick;
+            burst(B.jump, e.x, e.y, 0);
+            break;
+          case 'tackle':
+            sv += sq.tackleKick;
+            break;
+          case 'land':
+            sv -= sq.landKickPerSpeed * e.speed;
+            burst(B.land, e.x, e.y, 0, 0, e.speed);
+            if (e.speed >= R.hardLandSpeed) ring(R.land, e.x, e.y);
+            if (e.speed > S.hardLandSpeed) addShake(S.hardLand);
+            break;
+          case 'slamLand':
+            sv -= sq.slamLandKickPerSpeed * e.speed;
+            ring(R.slamLand, e.x, e.y);
+            burst(B.slamLand, e.x, e.y, 0);
+            addShake(S.slamLand);
+            break;
+          case 'stomp':
+            sv += sq.stompKick;
+            burst(B.stomp, e.x, e.y, e.z);
+            break;
+          case 'bank':
+          case 'dunk': {
+            const dunk = e.type === 'dunk';
+            ring(dunk ? R.dunk : R.bank, 0, 0);
+            if (dunk) ring(R.dunkInner, 0, 0);
+            burst(dunk ? B.dunk : B.bank, 0, 0, 0, e.n);
+            addShake((dunk ? S.dunk : S.bank) + e.n * S.perBlock);
+            say('word.points', 'points', 0, 0, 0, { n: e.points });
+            if (e.streak > 1) say('word.streak', 'streak', 0, 0, 0, { n: e.streak });
+            if (dunk) {
+              say('word.dunk', 'dunk', 0, 0, 0);
+              hoopFlash = looks.hoopFlashTime;
+            }
+            break;
+          }
+          case 'hit':
+            burst(B.hit, e.x, e.y, 0);
+            addShake(S.hit);
+            break;
+          case 'bonk':
+            burst(B.bonk, e.x, e.y, 0);
+            addShake(S.bonk);
+            break;
+          case 'oof':
+            addShake(S.oof);
+            break;
+          case 'tackleHit':
+            burst(B.tackleHit, e.x, e.y, e.z);
+            addShake(S.tackleHit);
+            break;
+          case 'expire':
+            burst(B.expire, e.x, e.y, 0);
+            break;
+          default:
+            break;
         }
       }
+      void W;
     },
-    // dt: frame seconds. p: the sim player. playerObj: the drawn player.
-    update(dt, p, playerObj) {
+
+    // dt: frame seconds (0 while frozen in hit-stop: effects keep moving in real time via realDt).
+    update(realDt, W, playerObj, camera, view) {
+      const p = W.player;
+      const P = looks.particles;
       const rest = p.phase === 'none' ? sq.rest : sq.tackleRest;
       // Semi-implicit spring, in small steps so a long frame can't blow it up.
-      let left = Math.min(dt, sq.maxFrame);
+      let left = Math.min(realDt, sq.maxFrame);
       while (left > 0) {
         const h = Math.min(left, sq.subStep);
         sv += (-sq.stiffness * (s - rest) - sq.damping * sv) * h;
@@ -47,24 +169,84 @@ export function createEffects(scene, player, mats, looks) {
       }
       setSquash(playerObj, s);
 
+      // Tackle trail.
+      if (p.phase === 'tackle' && parts.length < P.trailMax) {
+        spawnPart(mats.white, p.x, p.z + p.radius, p.y, rng.range(-P.trailSpread, P.trailSpread), rng.range(P.trailUp[0], P.trailUp[1]), rng.range(-P.trailSpread, P.trailSpread), P.trailLife);
+      }
+
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];
-        r.age += dt;
-        const t = Math.min(1, r.age / r.spec.time);
-        const ease = 1 - (1 - t) * (1 - t);
+        r.age += realDt;
+        const k = Math.min(1, r.age / r.spec.time);
+        const ease = 1 - (1 - k) * (1 - k);
         const radius = r.spec.from + (r.spec.to - r.spec.from) * ease;
-        r.ring.scale.setScalar(radius / r.spec.to);
-        r.mat.opacity = r.spec.opacity * (1 - t);
-        if (t >= 1) {
-          scene.remove(r.ring);
-          r.ring.geometry.dispose();
+        r.m.scale.setScalar(radius / r.spec.to);
+        r.mat.opacity = r.spec.opacity * (1 - k);
+        if (k >= 1) {
+          scene.remove(r.m);
+          r.m.geometry.dispose();
           r.mat.dispose();
           rings.splice(i, 1);
         }
       }
+
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const q = parts[i];
+        q.ttl -= realDt;
+        q.vy -= P.gravity * realDt;
+        q.m.position.x += q.vx * realDt;
+        q.m.position.y = Math.max(P.floor, q.m.position.y + q.vy * realDt);
+        q.m.position.z += q.vz * realDt;
+        q.m.rotation.x += realDt * P.spin[0];
+        q.m.rotation.y += realDt * P.spin[1];
+        if (q.ttl <= 0) {
+          scene.remove(q.m);
+          parts.splice(i, 1);
+        }
+      }
+
+      if (wordsLayer) {
+        const w = view.width;
+        const h = view.height;
+        for (let i = words.length - 1; i >= 0; i--) {
+          const q = words[i];
+          q.ttl -= realDt;
+          q.z += looks.words.rise * realDt;
+          if (q.ttl <= 0) {
+            q.el.remove();
+            words.splice(i, 1);
+            continue;
+          }
+          v3.set(q.x, q.z, q.y).project(camera);
+          q.el.style.left = (v3.x * 0.5 + 0.5) * w + 'px';
+          q.el.style.top = (-v3.y * 0.5 + 0.5) * h + 'px';
+          q.el.style.opacity = String(Math.min(1, (q.ttl / q.life) * 2));
+        }
+      }
+
+      shake = Math.max(0, shake - looks.shake.decay * realDt);
+      hoopFlash = Math.max(0, hoopFlash - realDt);
+    },
+
+    // A random camera offset for this frame (three.js axes).
+    shakeOffset(out) {
+      out.set(rng.range(-1, 1) * shake, rng.range(-1, 1) * shake * 0.5, rng.range(-1, 1) * shake);
+      return out;
+    },
+    get hoopFlash() {
+      return hoopFlash;
     },
     get squash() {
       return s;
+    },
+    // For the art board: a frozen burst and rings.
+    burst,
+    ring,
+    clear() {
+      for (const q of parts) scene.remove(q.m);
+      for (const r of rings) scene.remove(r.m);
+      for (const q of words) q.el.remove();
+      parts.length = rings.length = words.length = 0;
     },
   };
 }

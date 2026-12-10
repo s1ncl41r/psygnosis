@@ -1,45 +1,50 @@
-// The player as plain data, and the rules that move it one fixed step.
-// Court coordinates: x across (right is +), y along the court (toward the camera is +), z up.
-// Origin at court centre; z is the height of the ball's lowest point, 0 on the ground.
+// The player: plain data plus the WO2 rules (steering, jump, tackle, slide, slam, cooldowns, buffers).
+// The rules decide a velocity each step; a physics body (src/sim/physics.js) carries it out, so height,
+// ramps and crates come from physics. Court axes: x across, y along (toward the camera is +), z up.
+// The player's z is the height of the ball's lowest point (0 standing on the court).
+
+import { scatter, wave } from './actions.js';
 
 export const PHASE = Object.freeze({ none: 'none', tackle: 'tackle', slide: 'slide' });
 
-export function createPlayer(radius) {
+export function createPlayer(W, radius, x, y) {
+  const body = W.physics.addBall({
+    x, y, z: radius, r: radius, mass: W.feel.playerMass, lockRotations: true, ccd: true, player: true,
+  });
   return {
-    x: 0,
-    y: 0,
-    z: 0,
-    vx: 0,
-    vy: 0,
-    vz: 0,
+    id: 0,
+    body,
+    x, y, z: 0,
+    vx: 0, vy: 0, vz: 0,
     // Radians; 0 faces +x. Starts facing away from the camera (-y).
     facing: -Math.PI / 2,
     radius,
     grounded: true,
     // Seconds since last on the ground (0 while grounded); a jump spends it so coyote time can't double-jump.
     sinceGrounded: 0,
-    // Seconds a buffered jump press has left.
     jumpBuffered: 0,
     // True from a jump until landing: only a jump's rise is cut by releasing the button.
     jumping: false,
     phase: PHASE.none,
-    // Seconds left in the current tackle or slide phase.
     phaseLeft: 0,
     tackleDir: [0, 0],
     slamming: false,
-    // Seconds until the next tackle / slam is allowed.
     tackleCooldown: 0,
     slamCooldown: 0,
-    // Position before the last step, so the renderer can blend between steps.
-    prevX: 0,
-    prevY: 0,
-    prevZ: 0,
+    // Seconds the player can't be hit (after a hit, and through a tackle lunge).
+    safe: 0,
+    // Defender ids already hit by this tackle.
+    hitThisTackle: [],
+    // Vertical speed just before the last physics step, for landing impact speed.
+    fallSpeed: 0,
+    prevX: x, prevY: y, prevZ: 0,
   };
 }
 
 const approach = (v, target, grip, dt) => v + (target - v) * (1 - Math.exp(-grip * dt));
 
-function startTackle(p, move, feel, emit) {
+function startTackle(W, p, move) {
+  const { feel, rules } = W;
   const mag = Math.hypot(move[0], move[1]);
   const dir = mag > 0 ? [move[0] / mag, move[1] / mag] : [Math.cos(p.facing), Math.sin(p.facing)];
   p.tackleDir = dir;
@@ -50,36 +55,55 @@ function startTackle(p, move, feel, emit) {
   p.vz = feel.tackleHop;
   p.grounded = false;
   p.facing = Math.atan2(dir[1], dir[0]);
-  emit({ type: 'tackle', dir: [dir[0], dir[1]] });
+  p.hitThisTackle = [];
+  p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
+  W.emit({ type: 'tackle', dir: [dir[0], dir[1]], x: p.x, y: p.y });
+  // A tackle throws off anything clinging on.
+  W.onTackleStart(p);
+  toolCost(W);
 }
 
-function startSlam(p, feel, emit) {
+function startSlam(W, p) {
+  const { feel } = W;
   p.slamming = true;
   p.jumping = false;
   p.vz = -feel.slamSpeed;
   p.vx *= feel.slamCarry;
   p.vy *= feel.slamCarry;
-  emit({ type: 'slam', height: p.z });
+  W.emit({ type: 'slam', height: p.z, x: p.x, y: p.y });
+  toolCost(W);
+}
+
+function toolCost(W) {
+  const n = Math.round(W.rules.toolCost);
+  if (n > 0 && scatter(W, n) > 0) W.emit({ type: 'drop', x: W.player.x, y: W.player.y, reason: 'toolCost' });
 }
 
 // The tackle button: tackle on the ground, slam in the air, otherwise a denied press.
-function pressTackle(p, move, feel, emit) {
+function pressTackle(W, p, move) {
+  const { feel } = W;
   if (p.phase !== PHASE.none) {
-    emit({ type: 'denied', action: 'tackle' });
+    W.emit({ type: 'denied', action: 'tackle' });
   } else if (p.grounded) {
-    if (p.tackleCooldown > 0) emit({ type: 'denied', action: 'tackle' });
-    else startTackle(p, move, feel, emit);
+    if (p.tackleCooldown > 0) W.emit({ type: 'denied', action: 'tackle' });
+    else startTackle(W, p, move);
   } else if (p.slamming || p.slamCooldown > 0 || p.z <= feel.slamMinHeight) {
-    emit({ type: 'denied', action: 'slam' });
+    W.emit({ type: 'denied', action: 'slam' });
   } else {
-    startSlam(p, feel, emit);
+    startSlam(W, p);
   }
 }
 
-function steer(p, move, feel, dt) {
-  const tx = move[0] * feel.playerSpeed;
-  const ty = move[1] * feel.playerSpeed;
-  if (p.phase === PHASE.tackle || p.slamming) return; // no steering
+function steer(W, p, move, speedFactor, dt) {
+  const { feel } = W;
+  if (p.phase === PHASE.tackle) {
+    p.vx = p.tackleDir[0] * feel.tackleSpeed;
+    p.vy = p.tackleDir[1] * feel.tackleSpeed;
+    return;
+  }
+  if (p.slamming) return; // no steering until landing
+  const tx = move[0] * feel.playerSpeed * speedFactor;
+  const ty = move[1] * feel.playerSpeed * speedFactor;
   let grip;
   if (p.phase === PHASE.slide) grip = feel.slideGrip;
   else if (p.grounded) grip = feel.groundGrip;
@@ -88,86 +112,100 @@ function steer(p, move, feel, dt) {
   p.vy = approach(p.vy, ty, grip, dt);
 }
 
-function advancePhase(p, feel, dt, emit) {
+function advancePhase(W, p, dt) {
   if (p.phase === PHASE.none) return;
   p.phaseLeft -= dt;
   if (p.phaseLeft > 0) return;
   if (p.phase === PHASE.tackle) {
     p.phase = PHASE.slide;
-    p.phaseLeft = feel.slideTime;
-    emit({ type: 'slide' });
+    p.phaseLeft = W.feel.slideTime;
+    W.emit({ type: 'slide' });
   } else {
     p.phase = PHASE.none;
     p.phaseLeft = 0;
-    p.tackleCooldown = feel.tackleCooldown;
-    emit({ type: 'slideEnd' });
+    p.tackleCooldown = W.feel.tackleCooldown;
+    W.emit({ type: 'slideEnd' });
   }
 }
 
-function fall(p, actions, feel, dt, emit) {
-  if (p.grounded) return;
-  if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
-  p.vz -= feel.gravity * dt;
-  p.z += p.vz * dt;
-  p.sinceGrounded += dt;
-  if (p.z > 0) return;
-  const speed = -p.vz;
-  p.z = 0;
-  p.vz = 0;
-  p.grounded = true;
-  p.sinceGrounded = 0;
-  p.jumping = false;
-  if (p.slamming) {
-    p.slamming = false;
-    p.slamCooldown = feel.slamCooldown;
-    emit({ type: 'slamLand', speed });
-  } else {
-    emit({ type: 'land', speed });
-  }
-}
-
-function tryJump(p, feel, emit) {
+function tryJump(W, p, jumpFactor) {
+  const { feel } = W;
   if (p.jumpBuffered <= 0) return;
   if (p.phase !== PHASE.none || p.slamming) return;
   const canCoyote = !p.jumping && p.sinceGrounded <= feel.coyoteTime;
   if (!p.grounded && !canCoyote) return;
   p.jumpBuffered = 0;
-  p.vz = feel.jumpPower;
+  p.vz = feel.jumpPower * jumpFactor;
   p.grounded = false;
   p.jumping = true;
-  emit({ type: 'jump' });
+  W.emit({ type: 'jump', x: p.x, y: p.y });
+  W.onJump(p);
 }
 
-// actions: from src/input.js. court: { halfW, halfD }. feel: the feel tuning table. emit: adds a sim event.
-export function stepPlayer(p, actions, court, feel, dt, emit) {
+// Before the physics step: decide what the player wants and hand the velocity to its body.
+// speedFactor and jumpFactor come from the world (carried weight, clinging huggers).
+export function playerIntent(W, actions, speedFactor, jumpFactor) {
+  const p = W.player;
+  const { feel } = W;
+  const dt = W.dt;
   p.prevX = p.x;
   p.prevY = p.y;
   p.prevZ = p.z;
 
   p.tackleCooldown = Math.max(0, p.tackleCooldown - dt);
   p.slamCooldown = Math.max(0, p.slamCooldown - dt);
+  p.safe = Math.max(0, p.safe - dt);
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
+  if (!p.grounded) p.sinceGrounded += dt;
 
-  if (actions.tacklePressed) pressTackle(p, actions.move, feel, emit);
-  steer(p, actions.move, feel, dt);
-  advancePhase(p, feel, dt, emit);
+  if (actions.tacklePressed) pressTackle(W, p, actions.move);
+  steer(W, p, actions.move, speedFactor, dt);
+  advancePhase(W, p, dt);
+  if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
+  tryJump(W, p, jumpFactor);
 
-  fall(p, actions, feel, dt, emit);
-  // After landing, so a buffered press fires on the landing step.
-  tryJump(p, feel, emit);
-
-  p.x += p.vx * dt;
-  p.y += p.vy * dt;
-
-  // Stay on the court: the whole ball stays inside the rim.
-  const maxX = court.halfW - p.radius;
-  const maxY = court.halfD - p.radius;
-  if (p.x > maxX) { p.x = maxX; if (p.vx > 0) p.vx = 0; }
-  if (p.x < -maxX) { p.x = -maxX; if (p.vx < 0) p.vx = 0; }
-  if (p.y > maxY) { p.y = maxY; if (p.vy > 0) p.vy = 0; }
-  if (p.y < -maxY) { p.y = -maxY; if (p.vy < 0) p.vy = 0; }
-
-  if (p.phase === PHASE.none && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
+  if (p.phase === PHASE.none && !p.slamming && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
+  p.fallSpeed = -(p.vz - feel.gravity * dt);
+  W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+}
+
+// After the physics step: read the body back, and work out grounded and landings.
+export function playerSettle(W) {
+  const p = W.player;
+  const s = W.physics.read(p.body);
+  p.x = s.x;
+  p.y = s.y;
+  p.z = s.z - p.radius;
+  p.vx = s.vx;
+  p.vy = s.vy;
+  p.vz = s.vz;
+  const wasGrounded = p.grounded;
+  // Rising off the ground (jump or hop) isn't grounded even while the contact lingers for a step.
+  p.grounded = W.physics.grounded(p.body) && !(p.vz > 0.5 && !wasGrounded);
+  if (p.grounded && !wasGrounded) land(W, p, Math.max(0, p.fallSpeed));
+  if (p.grounded) p.sinceGrounded = 0;
+}
+
+function land(W, p, speed) {
+  p.sinceGrounded = 0;
+  p.jumping = false;
+  if (p.slamming) {
+    p.slamming = false;
+    p.slamCooldown = W.feel.slamCooldown;
+    W.emit({ type: 'slamLand', speed, x: p.x, y: p.y });
+    wave(W, p.x, p.y);
+  } else {
+    W.emit({ type: 'land', speed, x: p.x, y: p.y });
+  }
+}
+
+// The player's state name, for run stats.
+export function playerState(p, clinging) {
+  if (p.slamming) return 'slam';
+  if (p.phase !== PHASE.none) return p.phase;
+  if (clinging > 0) return 'hugged';
+  if (!p.grounded) return 'air';
+  return Math.hypot(p.vx, p.vy) > 0.5 ? 'run' : 'still';
 }

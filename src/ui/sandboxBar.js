@@ -1,0 +1,31 @@
+// Sandbox spawn controls, usable with a mouse and shown in both modes. Each button sends a command to the sim.
+import { t } from '../i18n/index.js';
+
+const BUTTONS = [
+  ['sandbox.bumper', { type: 'addDefender', kind: 'bumper' }],
+  ['sandbox.grabber', { type: 'addDefender', kind: 'grabber' }],
+  ['sandbox.hugger', { type: 'addDefender', kind: 'hugger' }],
+  ['sandbox.clearDefenders', { type: 'clearDefenders' }],
+  ['sandbox.blocks', { type: 'addBlocks', n: 10 }],
+  ['sandbox.ball', { type: 'addProp', kind: 'ball' }],
+  ['sandbox.crates', { type: 'addProp', kind: 'crates' }],
+  ['sandbox.ramp', { type: 'addProp', kind: 'ramp' }],
+  ['sandbox.clearProps', { type: 'clearProps' }],
+];
+
+// bar: the footer element. send(command): queue a command for the sim.
+export function createSandboxBar(bar, send) {
+  const label = document.createElement('span');
+  label.textContent = t('sandbox.label');
+  bar.appendChild(label);
+  for (const [id, command] of BUTTONS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = t(id);
+    b.addEventListener('click', () => {
+      b.blur();
+      send({ ...command });
+    });
+    bar.appendChild(b);
+  }
+}

@@ -1,0 +1,108 @@
+// Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
+// grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
+
+import { daze, fling, hitStop, hurt, peel, wave } from './actions.js';
+
+const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// Tackle hit: thrown and dizzy, once per tackle.
+function tackleHit(W, d, cx, cy) {
+  const r = W.rules;
+  const p = W.player;
+  p.hitThisTackle.push(d.id);
+  W.stats.tacklesLanded++;
+  W.emit({ type: 'tackleHit', id: d.id, x: d.x, y: d.y, z: d.z });
+  daze(W, d, r.tackleDizzy, 'tackled');
+  fling(W, d, cx, cy, r.tackleThrow / Math.sqrt(d.mass) + r.tackleThrowMin, r.tackleUp);
+  hitStop(W, W.feel.hitStop.tackleHit);
+}
+
+// A tackle starting throws off anything clinging on (counted as a tackle hit).
+export function throwOffClinging(W) {
+  const p = W.player;
+  for (const d of W.defenders) {
+    if (!d.latched) continue;
+    peel(W, d, p.x, p.y);
+    tackleHit(W, d, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
+  }
+}
+
+export function updateContacts(W, actions) {
+  const r = W.rules;
+  const p = W.player;
+  const pc = { x: p.x, y: p.y, z: p.z + p.radius };
+  const defs = W.defenders;
+  for (let i = 0; i < defs.length; i++) {
+    const a = defs[i];
+    if (a.latched) continue;
+
+    // A charge hitting another defender sends it flying ("oof").
+    for (let j = i + 1; j < defs.length; j++) {
+      const c = defs[j];
+      if (c.latched) continue;
+      if (a.st !== 'charge' && c.st !== 'charge') continue;
+      if (dist3(a, c) >= a.r + c.r + r.bumper.oofReach) continue;
+      const hit = a.st === 'charge' ? c : a;
+      const src = hit === a ? c : a;
+      if (hit.dizzy > 0) continue;
+      daze(W, hit, r.bumper.oofDizzy, 'oof');
+      fling(W, hit, src.x, src.y, r.bumper.oofThrow, r.bumper.oofUp);
+      W.emit({ type: 'oof', id: hit.id, by: src.id, x: hit.x, y: hit.y, z: hit.z });
+    }
+
+    const pd = dist3(a, pc);
+    const flat = Math.hypot(a.x - p.x, a.y - p.y);
+
+    if (p.phase === 'tackle' && pd < a.r + p.radius + r.tackleHitReach && !p.hitThisTackle.includes(a.id)) {
+      tackleHit(W, a, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
+      continue;
+    }
+
+    // Falling onto a defender's head.
+    if (
+      !p.grounded && p.vz < -r.stompMinFall && flat < a.r + p.radius + r.stompReach &&
+      pc.z > a.z + a.r * 0.5 && pc.z < a.z + a.r + p.radius + r.stompTopReach
+    ) {
+      if (p.slamming) {
+        p.slamming = false;
+        p.slamCooldown = W.feel.slamCooldown;
+        W.emit({ type: 'slamLand', speed: -p.vz, x: p.x, y: p.y, on: a.id });
+        wave(W, p.x, p.y);
+      } else {
+        W.stats.stomps++;
+        daze(W, a, r.stompDizzy, 'squish');
+        a.vz = -r.stompPush;
+        W.physics.setVel(a.body, a.vx, a.vy, a.vz);
+        const power = W.feel.jumpPower * (actions.jump ? r.stompBounceHeld : r.stompBounceTap);
+        p.vz = power;
+        p.jumping = false;
+        p.grounded = false;
+        W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+        W.emit({ type: 'stomp', id: a.id, x: a.x, y: a.y, z: a.z + a.r });
+      }
+      continue;
+    }
+
+    if (pd < a.r + p.radius + r.touchReach) {
+      if (a.type === 'hugger' && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
+        a.latched = true;
+        W.physics.setGhost(a.body, true);
+        a.tm = r.hugger.clingTime;
+        a.popT = r.hugger.firstShake;
+        W.emit({ type: 'hug', id: a.id, x: p.x, y: p.y });
+        continue;
+      }
+      if (a.loot !== null) {
+        W.emit({ type: 'tag', id: a.id, x: a.x, y: a.y, z: a.z });
+        daze(W, a, r.grabber.dropDizzy, null);
+        fling(W, a, p.x, p.y, r.grabber.dropThrow, r.grabber.dropUp);
+      }
+      if (a.st === 'charge' && p.safe <= 0) {
+        a.st = 'stalk';
+        a.cd = r.bumper.hitCooldown;
+        hurt(W, a);
+        if (W.over) return;
+      }
+    }
+  }
+}

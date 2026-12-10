@@ -14,6 +14,6 @@ const titleFromStrings = {
 export default defineConfig({
   base: './',
   plugins: [titleFromStrings],
-  // three.js alone is ~540 kB minified; warn only well past that.
-  build: { chunkSizeWarningLimit: 800 },
+  // three.js is ~540 kB minified and Rapier's compat build inlines its ~4.4 MB engine; warn only well past that.
+  build: { chunkSizeWarningLimit: 6000 },
 });

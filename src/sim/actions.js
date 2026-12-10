@@ -1,0 +1,139 @@
+// Shared rule effects used by the player, defenders and the bank: scatter, dizzy, throws, the slam wave,
+// being hit, and hit-stop. Plain sim code: it changes sim data and physics bodies and emits events.
+
+import { findBlock, loosen, stackSpot } from './loot.js';
+
+// Freeze the sim for this many seconds (counted in whole steps), keeping the longest freeze asked for.
+export function hitStop(W, seconds) {
+  W.hitStopSteps = Math.max(W.hitStopSteps, Math.round(seconds * W.feel.simHz));
+}
+
+// The top n blocks leave the stack, thrown outward and upward. Every second one expires.
+export function scatter(W, n) {
+  let k = 0;
+  while (k < n && W.chain.length) {
+    const i = W.chain.length - 1;
+    const b = findBlock(W, W.chain[i]);
+    const from = stackSpot(W, i);
+    W.chain.pop();
+    loosen(W, b, W.rules.scatterSpeed, k % 2 === 1, from);
+    k++;
+  }
+  if (k) W.emit({ type: 'scatter', n: k, x: W.player.x, y: W.player.y });
+  return k;
+}
+
+export function findDefender(W, id) {
+  return W.defenders.find((d) => d.id === id) ?? null;
+}
+
+// Dizzy: stop steering, tumble freely under physics. tumble(false) hops it upright again.
+export function tumble(W, d, on) {
+  const { physics, rules, feel } = W;
+  physics.lockRotations(d.body, !on);
+  physics.setDamping(d.body, on ? rules.dizzy.damping : rules.defenderDamping);
+  if (on) {
+    const s = rules.dizzy.spin * feel.chaos;
+    const rng = W.rngDefenders;
+    physics.setSpin(d.body, rng.range(-s, s), rng.range(-s, s), rng.range(-s, s));
+  } else if (d.z < d.r + rules.groundSteerHeight) {
+    physics.setVel(d.body, d.vx, d.vy, rules.dizzy.hopUp);
+  }
+}
+
+export function unlatch(W, d) {
+  d.latched = false;
+  W.physics.setGhost(d.body, false);
+  d.cd = W.rules.hugger.afterCling;
+}
+
+// A grabber lets go of its block.
+export function dropLoot(W, d) {
+  if (d.loot === null) return;
+  const b = findBlock(W, d.loot);
+  d.loot = null;
+  d.exit = null;
+  if (!b) return;
+  loosen(W, b, W.rules.dropSpeed, false, [d.x, d.y, d.z + d.r + W.rules.grabber.carryLift]);
+  W.emit({ type: 'drop', x: d.x, y: d.y, reason: 'grabber' });
+}
+
+// Make a defender dizzy for at least t seconds. word: what the floating word says (an i18n id suffix).
+export function daze(W, d, t, word) {
+  if (d.latched) unlatch(W, d);
+  if (d.dizzy <= 0) tumble(W, d, true);
+  d.dizzy = Math.max(d.dizzy, t);
+  d.st = 'stalk';
+  d.cd = W.rules.dizzy.afterCooldown;
+  dropLoot(W, d);
+  W.emit({ type: 'dizzy', id: d.id, word: word ?? null, x: d.x, y: d.y, z: d.z });
+}
+
+// Throw a defender away from a point (fx, fy) at horiz speed, and up (scaled by chaos).
+export function fling(W, d, fx, fy, horiz, up) {
+  const dx = d.x - fx;
+  const dy = d.y - fy;
+  const m = Math.hypot(dx, dy) || 1;
+  const vz = up * (0.3 + 0.7 * W.feel.chaos);
+  d.vx = (dx / m) * horiz;
+  d.vy = (dy / m) * horiz;
+  d.vz = vz;
+  W.physics.setVel(d.body, d.vx, d.vy, vz);
+}
+
+// A clinging hugger is moved off the player before being thrown.
+function peel(W, d, x, y) {
+  const rng = W.rngDefenders;
+  const { peelJitter, peelHeight } = W.rules.hugger;
+  const nx = x + rng.range(-peelJitter, peelJitter);
+  const ny = y + rng.range(-peelJitter, peelJitter);
+  W.physics.setPos(d.body, nx, ny, peelHeight);
+  d.x = nx; d.y = ny; d.z = peelHeight;
+}
+
+// Slam landing: everything within rules.slamWave is thrown outward and upward.
+export function wave(W, x, y) {
+  const r = W.rules;
+  const chaos = W.feel.chaos;
+  hitStop(W, W.feel.hitStop.slamLand);
+  for (const d of W.defenders) {
+    if (!d.latched && Math.hypot(d.x - x, d.y - y) >= r.slamWave) continue;
+    if (d.latched) peel(W, d, x, y);
+    daze(W, d, r.slamDizzy, 'oof');
+    fling(W, d, x, y, r.slamThrow / Math.sqrt(d.mass), r.slamUp);
+  }
+  const kick = (thing) => {
+    const dx = thing.x - x;
+    const dy = thing.y - y;
+    const m = Math.hypot(dx, dy) || 1;
+    if (m >= r.slamWave) return;
+    const v = W.physics.read(thing.body);
+    W.physics.setVel(thing.body, v.vx + (dx / m) * r.slamKick, v.vy + (dy / m) * r.slamKick, v.vz + r.slamKickUp * chaos);
+  };
+  for (const b of W.blocks) if (b.body !== null) kick(b);
+  for (const p of W.props) if (!p.fixed) kick(p);
+}
+
+// A bumper's charge hits the player.
+export function hurt(W, d) {
+  const r = W.rules;
+  const p = W.player;
+  const carried = W.chain.length;
+  if (W.mode === 'run') W.hp -= r.hitDamage;
+  W.stats.hits++;
+  p.safe = r.hitSafe;
+  hitStop(W, W.feel.hitStop.hit);
+  const lost = scatter(W, r.hitScatter);
+  const dx = p.x - d.x;
+  const dy = p.y - d.y;
+  const m = Math.hypot(dx, dy) || 1;
+  p.vx = (dx / m) * r.hitKnock;
+  p.vy = (dy / m) * r.hitKnock;
+  p.vz = r.hitUp * (0.3 + 0.7 * W.feel.chaos);
+  p.grounded = false;
+  W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+  W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
+  if (W.mode === 'run' && W.hp <= 0) W.endRun('charged', carried);
+}
+
+export { peel };

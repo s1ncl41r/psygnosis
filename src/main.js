@@ -1,29 +1,43 @@
-// Boots the game: input, sim, renderer, and the fixed-timestep loop that ties them together.
-// Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen; ?check installs the check hook.
+// Boots the game: input, sim, renderer, sound, UI, and the fixed-timestep loop that ties them together.
+// Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
+// ?mode=run starts in run rules; ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
 import { looks } from './tuning/looks.js';
+import { rules } from './tuning/rules.js';
+import { sound } from './tuning/sound.js';
 import { createInput } from './input.js';
-import { makeRng } from './rng.js';
 import { loadSave } from './save.js';
 import { t } from './i18n/index.js';
-import { createWorld, stepWorld, drainEvents, snapshot } from './sim/world.js';
+import { initPhysics } from './sim/physics.js';
+import { createWorld, freeWorld, stepWorld, freezeStep, isFrozen, drainEvents, snapshot } from './sim/world.js';
 import { createClock } from './sim/clock.js';
 import { createView } from './render/view.js';
 import { createArtboard } from './render/artboard.js';
+import { createAudio } from './audio/index.js';
+import { createHud } from './ui/hud.js';
+import { createSandboxBar } from './ui/sandboxBar.js';
+import { createTuningPanel } from './ui/tuningPanel.js';
+import { createRunOver } from './ui/runOver.js';
+import { statsText } from './ui/stats.js';
 import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
 
 const params = new URLSearchParams(globalThis.location.search);
 const hash = globalThis.location.hash.slice(1);
-const canvas = document.getElementById('game');
-const hint = document.getElementById('hint');
-const pausedLabel = document.getElementById('paused');
+const $ = (id) => document.getElementById(id);
+const canvas = $('game');
+const stage = $('stage');
+const tables = { feel, rules, looks, sound };
 
 // A hash change switches mode, which means a fresh boot.
 globalThis.addEventListener('hashchange', () => globalThis.location.reload());
 
+$('name').textContent = t('title');
+$('hint').textContent = t('hint.controls');
+$('paused').textContent = t('pause.title');
+
 function bootArtboard() {
-  const board = createArtboard(canvas, looks);
+  const board = createArtboard(canvas, looks, rules, $('words'));
   const loop = () => {
     board.draw();
     requestAnimationFrame(loop);
@@ -34,52 +48,78 @@ function bootArtboard() {
 // Pad rumble for sim events. Strengths and lengths from feel.rumble, all scaled by feel.rumbleScale.
 function rumbleFor(input, e) {
   const r = feel.rumble;
-  const k = feel.rumbleScale;
-  let spec = null;
-  let amount = 1;
-  if (e.type === 'land') {
-    spec = r.land;
-    amount = Math.min(1, e.speed / r.landFullSpeed);
-  } else if (e.type === 'tackle') spec = r.tackle;
-  else if (e.type === 'slamLand') spec = r.slamLand;
-  else if (e.type === 'denied') spec = r.denied;
-  if (spec) input.rumble(spec.strong * k * amount, spec.weak * k * amount, spec.ms);
+  const spec = r[e.type];
+  if (!spec || typeof spec !== 'object') return;
+  const amount = e.type === 'land' ? Math.min(1, e.speed / r.landFullSpeed) : 1;
+  const k = feel.rumbleScale * amount;
+  input.rumble(spec.strong * k, spec.weak * k, spec.ms);
 }
 
-function bootGame() {
+async function bootGame() {
+  await initPhysics();
   const seed = Number(params.get('seed') ?? 1) >>> 0;
-  const rng = makeRng(seed);
+  const checking = params.has('check');
+  const scene = checking ? (params.get('scene') ?? 'default') : 'default';
   // Loaded so the save path runs from day one; nothing reads it yet.
   loadSave();
 
   const input = createInput(globalThis.window);
-  const world = createWorld({ feel, looks }, rng.fork('world'));
   const clock = createClock(feel);
-  const view = createView(canvas, looks);
-  const dev = hash === 'dev' ? createDevScreen(document) : null;
-  const checking = params.has('check');
+  const view = createView(canvas, looks, rules, $('words'));
+  const audio = createAudio(sound);
+  input.onFirstPress(() => audio.start());
+  const hud = createHud(stage);
   const eventLog = [];
+  let W = null;
 
-  hint.textContent = t('hint.controls');
-  pausedLabel.textContent = t('pause.title');
+  const modeBtn = $('modeBtn');
+  const tuning = createTuningPanel(stage, $('tuneBtn'), tables, () => (W.mode === 'sandbox' ? statsText(W, tables) : null));
+  const over = createRunOver(stage, () => start(W.mode));
+  createSandboxBar($('sandbox'), (command) => W.commands.push(command));
+  const dev = hash === 'dev' ? createDevScreen(document) : null;
+  if (dev) tuning.show(true);
+
+  // (Re)start a run in a mode: a fresh world, a fresh scene.
+  function start(mode) {
+    if (W) freeWorld(W);
+    W = createWorld({ feel, rules, looks }, seed, { mode, scene });
+    view.reset();
+    over.hide();
+    setPaused(false);
+    tuning.setMode(mode);
+    modeBtn.textContent = mode === 'sandbox' ? t('mode.toRun') : t('mode.toSandbox');
+  }
+  modeBtn.addEventListener('click', () => {
+    modeBtn.blur();
+    start(W.mode === 'sandbox' ? 'run' : 'sandbox');
+  });
 
   function setPaused(on) {
-    world.paused = on;
-    pausedLabel.style.display = on ? 'block' : 'none';
+    if (W) W.paused = on;
+    $('paused').style.display = on ? 'block' : 'none';
   }
 
-  // One sim step from one take of input.
-  function step(actions) {
-    if (actions.pausePressed) setPaused(!world.paused);
-    stepWorld(world, actions, feel);
+  // One sim step. During hit-stop the step is frozen and no input is taken, so presses wait for it to end.
+  function simStep() {
+    if (isFrozen(W)) {
+      freezeStep(W);
+      return;
+    }
+    const actions = input.take();
+    if (actions.pausePressed && !W.over) setPaused(!W.paused);
+    stepWorld(W, actions);
   }
 
-  // Hand this frame's sim events to the renderer and rumble (and the check log).
+  // Hand this frame's sim events to the renderer, sound and rumble (and the check log).
   function flushEvents() {
-    const events = drainEvents(world);
+    const events = drainEvents(W);
     if (!events.length) return;
-    view.onEvents(events, world);
-    for (const e of events) rumbleFor(input, e);
+    view.onEvents(events, W);
+    audio.onEvents(events);
+    for (const e of events) {
+      rumbleFor(input, e);
+      if (e.type === 'runOver') over.show(W, statsText(W, tables));
+    }
     if (checking) eventLog.push(...events);
   }
 
@@ -87,31 +127,37 @@ function bootGame() {
   function runFrame(dt) {
     input.poll();
     const steps = clock.frame(dt);
-    for (let i = 0; i < steps; i++) step(input.take());
+    for (let i = 0; i < steps; i++) simStep();
     flushEvents();
   }
+
+  start(params.get('mode') === 'run' ? 'run' : 'sandbox');
+  // Checks start with real time held, so every check page begins at step 0 and runs only the steps it asks for.
+  if (checking) clock.hold();
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min((now - last) / 1000, feel.maxStepsPerFrame / feel.simHz);
     last = now;
     if (!clock.held) runFrame(dt);
-    view.draw(world, world.paused || clock.held ? 1 : clock.alpha(), dt);
-    dev?.update(input.debug(), snapshot(world), dt);
+    view.draw(W, W.paused || W.over || clock.held || isFrozen(W) ? 1 : clock.alpha(), dt);
+    hud.update(W);
+    dev?.update(input.debug(), snapshot(W), dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   if (checking) {
     installCheckHook({
-      world,
+      world: () => W,
       input,
       clock,
-      step,
+      simStep,
       runFrame,
       flushEvents,
       eventLog,
-      redraw: () => view.draw(world, 1, 0),
+      redraw: () => view.draw(W, 1, 0),
+      restart: (mode) => start(mode),
       seed,
     });
   }

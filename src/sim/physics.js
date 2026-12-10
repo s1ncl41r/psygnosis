@@ -1,0 +1,155 @@
+// All physics lives here: a Rapier world in sim axes (x across, y along the court, z up).
+// The rest of the sim names bodies by plain numeric ids and never sees a Rapier object.
+// Nothing in src/render/ imports this file. It steps once per sim step at feel.simHz.
+
+import RAPIER from '@dimforge/rapier3d-deterministic-compat';
+
+let ready = null;
+// Rapier's engine is WebAssembly; call once before createPhysics.
+export function initPhysics() {
+  ready ??= RAPIER.init();
+  return ready;
+}
+
+const MIN = () => RAPIER.CoefficientCombineRule.Min;
+
+export function createPhysics(feel, court) {
+  const world = new RAPIER.World({ x: 0, y: 0, z: -feel.gravity });
+  world.timestep = 1 / feel.simHz;
+  const entries = new Map(); // id -> { body, collider, bouncy }
+  let nextId = 1;
+  let bounce = feel.bounce;
+
+  // Static court: floor slab under z = 0, and tall walls just outside the edge.
+  const { halfW, halfD } = court;
+  const courtColliders = [];
+  const fixedBox = (x, y, z, hx, hy, hz) => {
+    const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+    courtColliders.push(
+      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(feel.friction).setRestitution(bounce), b),
+    );
+  };
+  const t = feel.wallThickness;
+  const h = feel.wallHeight / 2;
+  fixedBox(0, 0, -feel.floorThickness / 2, halfW + t * 2, halfD + t * 2, feel.floorThickness / 2);
+  fixedBox(-halfW - t / 2, 0, h, t / 2, halfD + t * 2, h);
+  fixedBox(halfW + t / 2, 0, h, t / 2, halfD + t * 2, h);
+  fixedBox(0, -halfD - t / 2, h, halfW + t * 2, t / 2, h);
+  fixedBox(0, halfD + t / 2, h, halfW + t * 2, t / 2, h);
+
+  // spec: { x, y, z, mass, fixed, lockRotations, damping, angDamping, ccd, actor, rotY, spin: [x,y,z] }
+  function add(colliderDesc, spec) {
+    let bodyDesc = spec.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic();
+    bodyDesc = bodyDesc.setTranslation(spec.x, spec.y, spec.z);
+    if (spec.rotY) {
+      const s = Math.sin(spec.rotY / 2);
+      bodyDesc = bodyDesc.setRotation({ x: 0, y: s, z: 0, w: Math.cos(spec.rotY / 2) });
+    }
+    if (!spec.fixed) {
+      bodyDesc = bodyDesc.setLinearDamping(spec.damping ?? 0).setAngularDamping(spec.angDamping ?? 0);
+      if (spec.lockRotations) bodyDesc = bodyDesc.lockRotations();
+      if (spec.ccd) bodyDesc = bodyDesc.setCcdEnabled(true);
+      if (spec.spin) bodyDesc = bodyDesc.setAngvel({ x: spec.spin[0], y: spec.spin[1], z: spec.spin[2] });
+    }
+    const body = world.createRigidBody(bodyDesc);
+    let desc = colliderDesc;
+    if (spec.player) {
+      desc = desc.setFriction(0).setRestitution(0).setFrictionCombineRule(MIN()).setRestitutionCombineRule(MIN());
+    } else if (spec.actor) {
+      desc = desc.setFriction(feel.actorFriction).setRestitution(feel.actorBounce)
+        .setFrictionCombineRule(MIN()).setRestitutionCombineRule(MIN());
+    } else {
+      desc = desc.setFriction(feel.friction).setRestitution(bounce);
+    }
+    if (!spec.fixed) desc = desc.setMass(spec.mass);
+    const collider = world.createCollider(desc, body);
+    const id = nextId++;
+    entries.set(id, { body, collider, bouncy: !spec.player && !spec.actor });
+    return id;
+  }
+
+  const get = (id) => entries.get(id);
+  const scratch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, q: [0, 0, 0, 1] };
+
+  return {
+    addBall(spec) {
+      return add(RAPIER.ColliderDesc.ball(spec.r), spec);
+    },
+    addBox(spec) {
+      return add(RAPIER.ColliderDesc.cuboid(spec.half[0], spec.half[1], spec.half[2]), spec);
+    },
+    remove(id) {
+      const e = get(id);
+      if (!e) return;
+      world.removeRigidBody(e.body);
+      entries.delete(id);
+    },
+    has: (id) => entries.has(id),
+    // Fills and returns a shared scratch object: copy what you need before the next read.
+    read(id) {
+      const b = get(id).body;
+      const p = b.translation();
+      const v = b.linvel();
+      const r = b.rotation();
+      scratch.x = p.x; scratch.y = p.y; scratch.z = p.z;
+      scratch.vx = v.x; scratch.vy = v.y; scratch.vz = v.z;
+      scratch.q[0] = r.x; scratch.q[1] = r.y; scratch.q[2] = r.z; scratch.q[3] = r.w;
+      return scratch;
+    },
+    setVel(id, x, y, z) {
+      get(id).body.setLinvel({ x, y, z }, true);
+    },
+    setPos(id, x, y, z) {
+      get(id).body.setTranslation({ x, y, z }, true);
+    },
+    setSpin(id, x, y, z) {
+      get(id).body.setAngvel({ x, y, z }, true);
+    },
+    // Rotations locked (upright, steered) or free (tumbling). Locking also stands it upright.
+    lockRotations(id, locked) {
+      const b = get(id).body;
+      b.lockRotations(locked, true);
+      if (locked) {
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      }
+    },
+    setDamping(id, linear) {
+      get(id).body.setLinearDamping(linear);
+    },
+    // A ghost moves through everything (a hugger clinging on).
+    setGhost(id, ghost) {
+      get(id).collider.setSensor(ghost);
+    },
+    // True if something is under the body: a contact whose normal points up into it.
+    grounded(id) {
+      const c = get(id).collider;
+      let found = false;
+      world.contactPairsWith(c, (other) => {
+        if (found) return;
+        world.contactPair(c, other, (m, flipped) => {
+          if (found || m.numContacts() === 0) return;
+          const nz = flipped ? -m.normal().z : m.normal().z;
+          if (nz < -feel.groundNormal) found = true;
+        });
+      });
+      return found;
+    },
+    step() {
+      world.gravity = { x: 0, y: 0, z: -feel.gravity };
+      if (feel.bounce !== bounce) {
+        bounce = feel.bounce;
+        for (const e of entries.values()) if (e.bouncy) e.collider.setRestitution(bounce);
+        for (const c of courtColliders) c.setRestitution(bounce);
+      }
+      world.step();
+    },
+    get bodyCount() {
+      return entries.size;
+    },
+    free() {
+      world.free();
+      entries.clear();
+    },
+  };
+}

@@ -1,0 +1,59 @@
+// The run-over screen (run rules): run stats, "Start new run" and "Copy run stats".
+import { t } from '../i18n/index.js';
+import { copyWithFeedback, statRows } from './stats.js';
+
+const CSS = `
+#over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 4; }
+#over .card { background: rgba(27,29,32,.94); border: 1px solid var(--line); border-radius: 6px; padding: 20px 24px;
+  max-width: 540px; max-height: 100%; overflow: auto; box-sizing: border-box; }
+#over h1 { font-size: 20px; margin: 0 0 8px; }
+#over table { border-collapse: collapse; margin: 0 0 16px; width: 100%; }
+#over td { padding: 2px 0; font-variant-numeric: tabular-nums; }
+#over td:first-child { color: var(--dim); padding-right: 16px; }
+#over td:last-child { text-align: right; }
+#over .row { display: flex; gap: 8px; }
+`;
+
+export function createRunOver(stage, onAgain) {
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const box = document.createElement('div');
+  box.id = 'over';
+  box.hidden = true;
+  box.innerHTML = `<div class="card"><h1></h1><table></table><div class="row"><button class="solid" type="button" data-a="again"></button><button type="button" data-a="copy"></button></div></div>`;
+  stage.appendChild(box);
+  box.querySelector('h1').textContent = t('over.title');
+  const again = box.querySelector('[data-a=again]');
+  const copy = box.querySelector('[data-a=copy]');
+  again.textContent = t('over.again');
+  copy.textContent = t('over.copy');
+  let text = '';
+  again.addEventListener('click', () => onAgain());
+  copy.addEventListener('click', () => copyWithFeedback(copy, text, t('over.copy')));
+
+  return {
+    show(W, statsText) {
+      text = statsText;
+      const table = box.querySelector('table');
+      table.innerHTML = '';
+      for (const [k, v] of statRows(W)) {
+        const tr = document.createElement('tr');
+        const a = document.createElement('td');
+        const b = document.createElement('td');
+        a.textContent = k;
+        b.textContent = String(v);
+        tr.append(a, b);
+        table.appendChild(tr);
+      }
+      box.hidden = false;
+      again.focus();
+    },
+    hide() {
+      box.hidden = true;
+    },
+    get open() {
+      return !box.hidden;
+    },
+  };
+}

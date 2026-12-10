@@ -1,0 +1,72 @@
+// Sound recipes, all made in code (no audio files), from the greybox's sfx table.
+// Sound ids are permanent: never rename one once it exists.
+//
+// A recipe is a list of layers, played together:
+//   { tone: freq, d, wave, vol, slide, delay }  an oscillator from freq, sliding to freq * slide over d seconds
+//   { noise: d, vol, freq, delay }              low-passed noise, the filter falling from freq
+//   { note: step, d, wave, vol, mult, delay }   a tone at note(n + step) * mult, n from the event (scale below)
+//   { arp: max, gap, d, wave, vol }             notes 0..min(n, max)-1, gap seconds apart, then a held tail note
+// vol, noise vol may be scaled by the event's speed: volPerSpeed, volMax.
+export const sound = {
+  volume: 0.6,
+  // pickup climbs this scale with the stack height; bank plays it back. Semitones above base.
+  scale: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31],
+  base: 330,
+  // Landings softer than this (units per second) make no sound.
+  landMinSpeed: 3,
+  recipes: {
+    jump: [{ tone: 300, d: 0.16, wave: 'square', vol: 0.07, slide: 1.9 }],
+    land: [
+      { noise: 0.12, vol: 0.1, volPerSpeed: 0.012, volMax: 0.4, freq: 500 },
+      { tone: 95, d: 0.1, wave: 'sine', vol: 0.25, slide: 0.5 },
+    ],
+    pickup: [
+      { note: 0, d: 0.1, wave: 'triangle', vol: 0.16 },
+      { note: 0, mult: 2, d: 0.06, wave: 'sine', vol: 0.05, delay: 0.03 },
+    ],
+    bank: [{ arp: 8, gap: 0.045, d: 0.16, wave: 'triangle', vol: 0.14, tailD: 0.4, tailWave: 'sine', tailVol: 0.18 }],
+    dunk: [
+      { tone: 70, d: 0.55, wave: 'sine', vol: 0.7, slide: 0.4 },
+      { noise: 0.45, vol: 0.5, freq: 1400 },
+      { note: 3, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.05 },
+      { note: 4, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.08 },
+      { note: 5, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.11 },
+      { note: 6, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.14 },
+      { note: 7, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.17 },
+    ],
+    hit: [
+      { noise: 0.25, vol: 0.5, freq: 700 },
+      { tone: 170, d: 0.3, wave: 'sawtooth', vol: 0.18, slide: 0.3 },
+    ],
+    bonk: [
+      { tone: 210, d: 0.16, wave: 'square', vol: 0.12, slide: 0.5 },
+      { noise: 0.08, vol: 0.2, freq: 900 },
+    ],
+    whoosh: [{ noise: 0.2, vol: 0.22, freq: 2400 }],
+    smack: [
+      { tone: 130, d: 0.2, wave: 'square', vol: 0.22, slide: 0.45 },
+      { noise: 0.12, vol: 0.35, freq: 1100 },
+    ],
+    slam: [
+      { tone: 60, d: 0.4, wave: 'sine', vol: 0.6, slide: 0.5 },
+      { noise: 0.3, vol: 0.45, freq: 900 },
+    ],
+    stomp: [
+      { tone: 420, d: 0.12, wave: 'square', vol: 0.1, slide: 2.1 },
+      { noise: 0.06, vol: 0.2, freq: 1200 },
+    ],
+    steal: [{ tone: 760, d: 0.14, wave: 'sawtooth', vol: 0.06, slide: 0.5 }],
+    wind: [{ tone: 180, d: 0.5, wave: 'sawtooth', vol: 0.05, slide: 3.2 }],
+    hug: [
+      { tone: 240, d: 0.18, wave: 'sine', vol: 0.14, slide: 0.7 },
+      { tone: 300, d: 0.18, wave: 'sine', vol: 0.1, slide: 0.7, delay: 0.08 },
+    ],
+    drop: [{ tone: 520, d: 0.1, wave: 'triangle', vol: 0.08, slide: 0.5 }],
+    denied: [{ tone: 110, d: 0.09, wave: 'square', vol: 0.08, slide: 0.8 }],
+  },
+  // Lowest frequencies the slides and filters fall to.
+  minFreq: 20,
+  minFilter: 60,
+  filterFall: 0.2,
+  release: 0.03,
+};

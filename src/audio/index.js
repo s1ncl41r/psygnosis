@@ -1,0 +1,112 @@
+// Sound: listens to sim events, the same way rumble does; the sim never calls it.
+// Every sound is synthesised from the recipes in src/tuning/sound.js. Starts on the first key or button
+// press (browsers require a gesture); until then events are ignored.
+import { makeRng } from '../rng.js';
+
+// Which sound each sim event plays, and the n / speed it passes to the recipe.
+const EVENT_SOUNDS = {
+  jump: () => ['jump'],
+  land: (e, s) => (e.speed >= s.landMinSpeed ? ['land', 0, e.speed] : null),
+  pickup: (e) => ['pickup', e.n],
+  bank: (e) => ['bank', e.n],
+  dunk: (e) => ['dunk', e.n],
+  hit: () => ['hit'],
+  bonk: () => ['bonk'],
+  tackle: () => ['whoosh'],
+  slam: () => ['whoosh'],
+  tackleHit: () => ['smack'],
+  slamLand: () => ['slam'],
+  stomp: () => ['stomp'],
+  steal: () => ['steal'],
+  windup: () => ['wind'],
+  hug: () => ['hug'],
+  drop: () => ['drop'],
+  denied: () => ['denied'],
+};
+
+export function createAudio(sound) {
+  let ctx = null;
+  let noiseBuf = null;
+  const rng = makeRng('sound');
+
+  const note = (n) => sound.base * 2 ** (sound.scale[Math.min(n, sound.scale.length - 1)] / 12);
+
+  function tone(f, d, wave, vol, slide, delay = 0) {
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = wave;
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(sound.minFreq, f * slide), t + d);
+    g.gain.setValueAtTime(vol * sound.volume, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + d + sound.release);
+  }
+
+  function noise(d, vol, freq, delay = 0) {
+    if (!noiseBuf) {
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const a = noiseBuf.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = rng.range(-1, 1);
+    }
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = noiseBuf;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(freq, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(sound.minFilter, freq * sound.filterFall), t + d);
+    g.gain.setValueAtTime(vol * sound.volume, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    src.connect(f);
+    f.connect(g);
+    g.connect(ctx.destination);
+    src.start(t, rng.range(0, 0.5), d + sound.release * 2);
+  }
+
+  // Play a recipe by sound id. n: stack height or blocks banked. speed: impact speed.
+  function play(id, n = 0, speed = 0) {
+    if (!ctx || sound.volume <= 0) return;
+    for (const L of sound.recipes[id] ?? []) {
+      const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed);
+      if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, L.delay);
+      else if (L.noise !== undefined) noise(L.noise, vol, L.freq, L.delay);
+      else if (L.note !== undefined) tone(note((L.absolute ? 0 : n) + L.note) * (L.mult ?? 1), L.d, L.wave, vol, L.slide, L.delay);
+      else if (L.arp !== undefined) {
+        const k = Math.min(n, L.arp);
+        for (let i = 0; i < k; i++) tone(note(i), L.d, L.wave, vol, 0, i * L.gap);
+        tone(note(k), L.tailD, L.tailWave, L.tailVol, 0, k * L.gap);
+      }
+    }
+  }
+
+  return {
+    // Call from a key or button press.
+    start() {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!ctx && AC) {
+        try {
+          ctx = new AC();
+        } catch {
+          ctx = null;
+        }
+      }
+      if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+    },
+    get started() {
+      return !!ctx;
+    },
+    onEvents(events) {
+      if (!ctx) return;
+      for (const e of events) {
+        const pick = EVENT_SOUNDS[e.type]?.(e, sound);
+        if (pick) play(...pick);
+      }
+    },
+    play,
+  };
+}

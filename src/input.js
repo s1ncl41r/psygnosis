@@ -59,9 +59,21 @@ export function createInput(target = globalThis.window) {
   const delivered = { jump: 0, tackle: 0, pause: 0 };
 
   const anyDown = (codes) => codes.some((c) => down.has(c));
+  // Called once, on the first key, pointer or pad button press (sound may only start after one).
+  const firstPress = [];
+  let pressedOnce = false;
+  const noteFirstPress = () => {
+    if (pressedOnce) return;
+    pressedOnce = true;
+    for (const cb of firstPress) cb();
+  };
 
   if (target) {
+    target.addEventListener('pointerdown', noteFirstPress);
     target.addEventListener('keydown', (e) => {
+      noteFirstPress();
+      // Sliders and text fields keep their keys.
+      if (e.target?.tagName === 'INPUT') return;
       if (!HANDLED.has(e.code)) return;
       e.preventDefault();
       if (!e.repeat) {
@@ -107,6 +119,7 @@ export function createInput(target = globalThis.window) {
         tackle: anyDown(KEYS.tackle) || btn(PAD_WEST) || btn(PAD_EAST),
         pause: anyDown(KEYS.pause) || btn(PAD_START),
       };
+      if (pad?.buttons.some((b) => b.pressed)) noteFirstPress();
       raw = {
         padId: pad ? pad.id : null,
         stick,
@@ -162,6 +175,10 @@ export function createInput(target = globalThis.window) {
     },
     clearFeed() {
       script = null;
+    },
+    onFirstPress(cb) {
+      if (pressedOnce) cb();
+      else firstPress.push(cb);
     },
     // Ask the pad to rumble. strong, weak: 0..1. Skipped silently where the browser or pad can't.
     rumble(strong, weak, ms) {

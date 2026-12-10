@@ -1,60 +1,225 @@
 // The whole game state as plain data, stepped on a fixed timestep. Never imports from src/render/.
+//
+// One step: commands -> player intent -> defender intent -> physics step -> read bodies back ->
+// landings and contact rules -> loot, bank, streak, heat -> stats.
+// Hit-stop freezes whole steps: while W.hitStopSteps > 0 the frame loop calls freezeStep instead, and no
+// input is taken, so a press made during a freeze reaches the first step after it.
 
-import { createPlayer, stepPlayer } from './player.js';
+import { makeRng } from '../rng.js';
+import { createPhysics } from './physics.js';
+import { createPlayer, playerIntent, playerSettle, playerState } from './player.js';
+import { settleBlocks, spawnBlock, updateLoot } from './loot.js';
+import { updateBank, updateStreak } from './bank.js';
+import { updateContacts, throwOffClinging } from './contacts.js';
+import { DEFENDER_TYPES, removeDefender, settleDefenders, spawnDefender, updateDefenders, updateHeat } from './defenders/index.js';
+import { addProp, clearProps, settleProps } from './props.js';
 
-// tuning: { feel, looks }. rng: a stream from makeRng, kept for gameplay randomness to come.
-export function createWorld({ feel, looks }, rng) {
-  const [w, d] = looks.courtSize;
+export const MODES = ['sandbox', 'run'];
+
+export function newStats(mode) {
   return {
-    tick: 0,
-    dt: 1 / feel.simHz,
-    paused: false,
-    court: { halfW: w / 2, halfD: d / 2 },
-    player: createPlayer(looks.playerRadius),
-    // Plain event objects added during steps, e.g. { type: 'land', speed }. The frame loop drains them.
-    events: [],
-    rng,
+    mode,
+    time: 0,
+    banks: 0,
+    blocksBanked: 0,
+    dunks: 0,
+    jumps: 0,
+    tacklesLanded: 0,
+    stomps: 0,
+    bestStreak: 1,
+    tallestStack: 0,
+    stolen: 0,
+    expired: 0,
+    hits: 0,
+    endedBy: null,
+    stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0 },
   };
 }
 
+// tuning: { feel, rules, looks }. options: { mode: 'sandbox' | 'run', scene: 'default' | 'empty' }.
+// Call after initPhysics() has resolved.
+export function createWorld({ feel, rules, looks }, seed, options = {}) {
+  const mode = options.mode ?? 'sandbox';
+  const scene = options.scene ?? 'default';
+  const [w, d] = looks.courtSize;
+  const court = { halfW: w / 2, halfD: d / 2 };
+  const rng = makeRng(seed);
+  const W = {
+    feel,
+    rules,
+    seed,
+    dt: 1 / feel.simHz,
+    tick: 0,
+    paused: false,
+    over: false,
+    mode,
+    options: { scene, respawn: scene !== 'empty' },
+    court,
+    physics: createPhysics(feel, court),
+    rngLoot: rng.fork('loot'),
+    rngScatter: rng.fork('scatter'),
+    rngDefenders: rng.fork('defenders'),
+    rngProps: rng.fork('props'),
+    nextId: 1,
+    player: null,
+    blocks: [],
+    chain: [],
+    defenders: [],
+    props: [],
+    respawn: [],
+    score: 0,
+    mult: 1,
+    streakLeft: 0,
+    banked: 0,
+    hp: rules.health,
+    heatTimer: 0,
+    spawnSeq: 0,
+    hitStopSteps: 0,
+    events: [],
+    commands: [],
+    stats: newStats(mode),
+  };
+  W.emit = (e) => W.events.push({ ...e, tick: W.tick });
+  W.endRun = (why, carried) => {
+    W.over = true;
+    W.stats.endedBy = { why, carried };
+    W.emit({ type: 'runOver', why, carried });
+  };
+  W.onJump = () => {
+    W.stats.jumps++;
+    for (const q of W.defenders) if (q.latched) q.tm -= rules.hugger.jumpShortens;
+  };
+  W.onTackleStart = () => throwOffClinging(W);
+
+  W.player = createPlayer(W, looks.playerRadius, rules.playerStart[0], rules.playerStart[1]);
+  if (scene !== 'empty') {
+    for (let i = 0; i < rules.lootCount; i++) spawnBlock(W);
+    if (mode === 'sandbox') {
+      for (const t of DEFENDER_TYPES) spawnDefender(W, t);
+      for (const [kind, x, y] of rules.sandboxProps) addProp(W, kind, [x, y]);
+    } else {
+      for (let i = 0; i < rules.baseDefenders; i++) spawnDefender(W);
+    }
+  }
+  return W;
+}
+
+export function freeWorld(W) {
+  W.physics.free();
+}
+
+// Commands from the sandbox controls (and checks), applied at the start of the next step, in order.
+function runCommands(W) {
+  for (const c of W.commands) {
+    if (c.type === 'addDefender') spawnDefender(W, c.kind, c.at);
+    else if (c.type === 'clearDefenders') for (const d of W.defenders.slice()) removeDefender(W, d);
+    else if (c.type === 'addBlocks') for (let i = 0; i < (c.n ?? 1); i++) spawnBlock(W, c.at);
+    else if (c.type === 'addProp') {
+      if (!addProp(W, c.kind, c.at)) W.emit({ type: 'denied', action: 'prop' });
+    } else if (c.type === 'clearProps') clearProps(W);
+    else if (c.type === 'teleport') {
+      const p = W.player;
+      W.physics.setPos(p.body, c.x, c.y, (c.z ?? 0) + p.radius);
+      W.physics.setVel(p.body, 0, 0, 0);
+      p.x = p.prevX = c.x;
+      p.y = p.prevY = c.y;
+      p.vx = p.vy = p.vz = 0;
+    }
+  }
+  W.commands.length = 0;
+}
+
+export function isFrozen(W) {
+  return W.hitStopSteps > 0 && !W.paused && !W.over;
+}
+
+// One frozen step of hit-stop: time stands still, nothing moves, no input is used.
+export function freezeStep(W) {
+  W.hitStopSteps--;
+  const p = W.player;
+  p.prevX = p.x; p.prevY = p.y; p.prevZ = p.z;
+  for (const list of [W.blocks, W.defenders, W.props]) {
+    for (const t of list) { t.prevX = t.x; t.prevY = t.y; t.prevZ = t.z; }
+  }
+  W.tick++;
+}
+
 // actions: what src/input.js handed this step.
-export function stepWorld(world, actions, feel) {
-  if (world.paused) return;
-  const tick = world.tick;
-  const emit = (e) => world.events.push({ ...e, tick });
-  stepPlayer(world.player, actions, world.court, feel, world.dt, emit);
-  world.tick += 1;
+export function stepWorld(W, actions) {
+  if (W.paused || W.over) return;
+  runCommands(W);
+  const { rules } = W;
+  const carry = W.chain.length;
+  const clinging = W.defenders.reduce((n, d) => n + (d.latched ? 1 : 0), 0);
+  const speedFactor = Math.max(rules.minSpeedFactor, 1 - carry * rules.weightPerBlock) * rules.hugger.slowEach ** clinging;
+  const jumpFactor = Math.max(rules.minJumpFactor, 1 - carry * rules.jumpLossPerBlock);
+
+  playerIntent(W, actions, speedFactor, jumpFactor);
+  updateDefenders(W);
+  W.physics.step();
+  settleBlocks(W);
+  settleDefenders(W);
+  settleProps(W);
+  playerSettle(W);
+  putBackPlayer(W);
+  updateContacts(W, actions);
+  if (W.over) return;
+  updateLoot(W);
+  updateBank(W);
+  updateStreak(W);
+  if (W.mode === 'run') updateHeat(W);
+
+  const s = W.stats;
+  s.time += W.dt;
+  s.stateTime[playerState(W.player, clinging)] += W.dt;
+  W.tick++;
+}
+
+function putBackPlayer(W) {
+  const p = W.player;
+  if (p.z > W.rules.outOfBoundsDepth) return;
+  const [x, y] = W.rules.playerStart;
+  W.physics.setPos(p.body, x, y, W.rules.resetHeight);
+  W.physics.setVel(p.body, 0, 0, 0);
+  p.x = x; p.y = y; p.z = W.rules.resetHeight - p.radius;
 }
 
 // Take every event added since the last drain.
-export function drainEvents(world) {
-  const out = world.events;
-  world.events = [];
+export function drainEvents(W) {
+  const out = W.events;
+  W.events = [];
   return out;
 }
 
 // A plain copy of the state for checks and debug tools; changing it changes nothing.
-export function snapshot(world) {
-  const p = world.player;
+export function snapshot(W) {
+  const p = W.player;
+  const pos = (t) => ({ id: t.id, x: t.x, y: t.y, z: t.z });
   return {
-    tick: world.tick,
-    paused: world.paused,
-    court: { ...world.court },
+    tick: W.tick,
+    paused: W.paused,
+    over: W.over,
+    mode: W.mode,
+    frozen: W.hitStopSteps,
+    court: { ...W.court },
+    score: W.score,
+    mult: W.mult,
+    streakLeft: W.streakLeft,
+    banked: W.banked,
+    hp: W.hp,
+    chain: W.chain.slice(),
     player: {
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      vx: p.vx,
-      vy: p.vy,
-      vz: p.vz,
-      prevZ: p.prevZ,
-      facing: p.facing,
-      radius: p.radius,
-      grounded: p.grounded,
-      phase: p.phase,
-      slamming: p.slamming,
-      tackleCooldown: p.tackleCooldown,
-      slamCooldown: p.slamCooldown,
+      x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,
+      prevZ: p.prevZ, facing: p.facing, radius: p.radius, grounded: p.grounded,
+      phase: p.phase, slamming: p.slamming, tackleCooldown: p.tackleCooldown, slamCooldown: p.slamCooldown,
+      safe: p.safe,
     },
+    defenders: W.defenders.map((d) => ({
+      ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, leaving: d.leaving,
+      q: d.q.slice(), windup: d.windup,
+    })),
+    blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, q: b.q.slice() })),
+    props: W.props.map((q) => ({ ...pos(q), kind: q.kind, q: q.q.slice() })),
+    stats: JSON.parse(JSON.stringify(W.stats)),
   };
 }
