@@ -135,11 +135,17 @@ function steerMomentum(W, p, move, speedFactor, dt) {
       const blend = target > 0 ? Math.min(1, speed / target) : 1;
       const rate = (m.turnSlow + (m.turnFast - m.turnSlow) * blend) * DEG * k;
       const turn = angleTo(dir, stickDir);
-      dir += Math.sign(turn) * Math.min(Math.abs(turn), rate * dt);
+      const turned = Math.min(Math.abs(turn), rate * dt);
+      dir += Math.sign(turn) * turned;
+      // WO11: cutting costs speed, for every radian actually turned (not scaled by weightSlows).
+      speed *= Math.exp(-m.turnSpeedLoss * turned);
     }
+    // Speed up only once lined up with the stick; slowing down always applies.
     // Stick released: keep the direction and brake (target is 0).
-    if (speed < target) speed = Math.min(target, speed + m.accel * k * dt);
-    else speed = Math.max(target, speed - m.brake * k * dt);
+    const linedUp = mag === 0 || Math.abs(angleTo(dir, stickDir)) <= m.lineUpAngle * DEG;
+    if (speed < target) {
+      if (linedUp) speed = Math.min(target, speed + m.accel * k * dt);
+    } else speed = Math.max(target, speed - m.brake * k * dt);
   }
   p.vx = Math.cos(dir) * speed;
   p.vy = Math.sin(dir) * speed;

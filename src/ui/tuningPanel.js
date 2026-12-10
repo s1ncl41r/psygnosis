@@ -22,6 +22,8 @@ const GROUPS = [
     ['tune.momBrake', 'feel', 'momentum.brake', 6, 60, 1],
     ['tune.momTurnSlow', 'feel', 'momentum.turnSlow', 180, 1440, 20],
     ['tune.momTurnFast', 'feel', 'momentum.turnFast', 60, 720, 10],
+    ['tune.momTurnLoss', 'feel', 'momentum.turnSpeedLoss', 0, 1, 0.05],
+    ['tune.momLineUp', 'feel', 'momentum.lineUpAngle', 5, 90, 5],
     ['tune.momPlantAngle', 'feel', 'momentum.plantAngle', 90, 180, 5],
     ['tune.momPlantMinSpeed', 'feel', 'momentum.plantMinSpeed', 0, 9, 0.5],
     ['tune.momPlantBrake', 'feel', 'momentum.plantBrake', 10, 80, 1],

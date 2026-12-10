@@ -28,6 +28,12 @@ export const feel = {
     turnSlow: 900,
     // Degrees/s it can swing at full speed; in between, blended by speed / target speed.
     turnFast: 240,
+    // Share of speed lost per radian the direction of travel actually turns: speed *= exp(-this * radians).
+    // A 90° cut alone leaves about 62%. Not scaled by weightSlows.
+    turnSpeedLoss: 0.3,
+    // Degrees: the player only speeds up while the direction of travel is within this of the stick
+    // (braking still applies). Not scaled by weightSlows.
+    lineUpAngle: 20,
     // Degrees: a stick this far or more from the direction of travel...
     plantAngle: 120,
     // Units/s: ...while moving faster than this, plants the feet (a skid stop before reversing).

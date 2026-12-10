@@ -97,9 +97,9 @@ export default async function tuning(game) {
     expect(open, 'the tuning button did not open the panel');
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
-    // WO10's Momentum (test) group: 8 sliders, and its checkbox.
-    expect(sliders.length === 22 + 8 + loop, `${sliders.length} sliders, want the 22 WO3 named, 8 in Momentum and ${loop} in Loop`);
-    for (const key of ['accel', 'brake', 'turnSlow', 'turnFast', 'plantAngle', 'plantMinSpeed', 'plantBrake', 'plantExit']) {
+    // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
+    expect(sliders.length === 22 + 10 + loop, `${sliders.length} sliders, want the 22 WO3 named, 10 in Momentum and ${loop} in Loop`);
+    for (const key of ['accel', 'brake', 'turnSlow', 'turnFast', 'turnSpeedLoss', 'lineUpAngle', 'plantAngle', 'plantMinSpeed', 'plantBrake', 'plantExit']) {
       expect(sliders.some((s) => s.name === 'feel.momentum.' + key), `no Momentum slider for feel.momentum.${key}`);
     }
     expect(modelStart === 'grip' && modelOn === 'momentum' && modelOff === 'grip', `momentum checkbox: ${modelStart} -> ${modelOn} -> ${modelOff}, want grip -> momentum -> grip`);
