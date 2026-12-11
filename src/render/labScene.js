@@ -75,6 +75,10 @@ export function applyLabScene(renderer, scene, looks, mats, court) {
   return {
     // The fog now, the court's farthest point from the camera, and the camera (three.js axes).
     fog: () => JSON.parse(JSON.stringify(fogNow)),
+    // (WO19) Fit the fog to another court (the pitch, or back to the round court).
+    setCourt(c) {
+      court = c;
+    },
     update(dt, camera) {
       fitFog(camera);
       for (let i = 0; i < S.count; i++) {

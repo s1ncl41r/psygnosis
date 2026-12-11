@@ -4,6 +4,11 @@
 import { hasTwist, owns } from './owned.js';
 
 export function makeHoles(W) {
+  // (WO19) The pitch has one hole: the goal at its right end. No second hole, no moving hole.
+  if (W.mode === 'pitch') {
+    const G = W.rules.pitch.goal;
+    return [{ x: G.x, y: G.y, r: G.r, main: true }];
+  }
   const holes = [{ x: 0, y: 0, r: W.rules.bankRadius, main: true }];
   if (owns(W, 'secondHole')) {
     const S = W.rules.builds.secondHole;

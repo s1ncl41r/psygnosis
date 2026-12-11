@@ -52,24 +52,16 @@ export function buildLights(looks, court) {
   const from = new THREE.Vector3(...looks.sunFrom).normalize().multiplyScalar(looks.sunDistance);
   sun.position.copy(from);
   sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(looks.shadowMapSize, looks.shadowMapSize);
-  sun.shadow.radius = looks.shadowRadius;
-  sun.shadow.bias = looks.shadowBias;
-  sun.shadow.normalBias = looks.shadowNormalBias;
-
   // Fit the shadow camera to the court plus a margin.
-  const half = courtReach(court) + looks.shadowMargin;
-  const cam = sun.shadow.camera;
-  cam.left = -half;
-  cam.right = half;
-  cam.top = half;
-  cam.bottom = -half;
-  cam.near = looks.shadowNear;
-  cam.far = looks.sunDistance * 2;
-  cam.updateProjectionMatrix();
+  fitShadow(sun, looks, court, looks.sunDistance);
 
   group.add(sun);
   group.add(sun.target);
+  group.userData.key = sun;
   return group;
+}
+
+// (WO19) Refit either rig's shadow-casting light to another court (the pitch, or back to the round court).
+export function fitLights(group, looks, court) {
+  fitShadow(group.userData.key, looks, court, looks.sunDistance);
 }

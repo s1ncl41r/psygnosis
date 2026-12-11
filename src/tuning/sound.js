@@ -181,10 +181,24 @@ export const sound = {
     disarmed: [{ tone: 240, d: 0.1, wave: 'triangle', vol: 0.06, slide: 0.8 }],
     armed: [{ tone: 300, d: 0.1, wave: 'triangle', vol: 0.06, slide: 1.4 }],
     bounce: [{ tone: 520, d: 0.08, wave: 'sine', vol: 0.08, slide: 1.6 }],
+    // (WO19) The pitch: the match's long whistle, a trip's end (an arpeggio of its spheres) and start, the match
+    // won or lost, and one chime per medal earned (bronze to gold, medalGap apart).
+    matchStart: [{ tone: 1800, d: 0.35, wave: 'sine', vol: 0.1, slide: 0.95 }],
+    tripEnd: [{ arp: 6, gap: 0.04, d: 0.14, wave: 'triangle', vol: 0.12 }],
+    tripStart: [{ tone: 1800, d: 0.12, wave: 'sine', vol: 0.08, slide: 0.95 }],
+    matchWon: [{ arp: 12, gap: 0.05, d: 0.2, wave: 'triangle', vol: 0.16, tailD: 0.8, tailWave: 'sine', tailVol: 0.2 }],
+    matchLost: [{ tone: 220, d: 0.6, wave: 'triangle', vol: 0.12, slide: 0.6 }],
+    medal: [
+      { note: 12, d: 0.3, wave: 'sine', vol: 0.14 },
+      { note: 16, d: 0.4, wave: 'sine', vol: 0.14, delay: 0.12 },
+    ],
   },
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,
   pickupArp: 4,
+  // (WO19) The match won's fanfare notes, and the seconds between medal chimes (each starts after the last).
+  matchWonArp: 12,
+  medalGap: 0.45,
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,
   minFilter: 60,

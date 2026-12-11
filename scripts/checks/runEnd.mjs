@@ -23,7 +23,14 @@ export default async function runEnd(game) {
       const p = psy.state().player;
       psy.command({ type: 'addDefender', kind: 'bumper', at: [p.x + 4, p.y] });
       psy.clearEvents();
-      let s = psy.state();
+      // (WO18) Under Rift rules a bumper on a post winds up only when the player comes within rift.laneGuard of
+      // its post: stand 2 from it, on its inner side.
+      let s = psy.advance(60);
+      const post = s.defenders[0].post;
+      if (post) {
+        const m = Math.hypot(post.x, post.y) || 1;
+        psy.command({ type: 'teleport', x: post.x - (post.x / m) * 2, y: post.y - (post.y / m) * 2 });
+      }
       for (let i = 0; i < 40 * psy.stepsPerSecond && !s.over; i++) s = psy.advance(1);
       return {
         over: s.over, hp: s.hp, timeLeft: s.run.timeLeft, phase: s.run.phase, roundTime: rules.round.time,

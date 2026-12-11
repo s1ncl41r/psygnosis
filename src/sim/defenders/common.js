@@ -34,7 +34,8 @@ export function nearestExit(W, d) {
   return best;
 }
 
-// The defender's speed right now: base defender speed plus heat from what's carried; (WO16) slowed by freeze.
+// The defender's speed right now: base defender speed plus heat from what's carried; (WO16) slowed by freeze;
+// (WO19) scaled by the pitch team's speed.
 export function defenderSpeed(W) {
-  return W.rules.defenderSpeed * (1 + W.chain.length * W.rules.heatPerBlock) * freezeScale(W);
+  return W.rules.defenderSpeed * (1 + W.chain.length * W.rules.heatPerBlock) * freezeScale(W) * (W.team?.speed ?? 1);
 }

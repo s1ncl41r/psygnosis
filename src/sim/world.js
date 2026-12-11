@@ -21,9 +21,22 @@ import { palContacts, settlePals, updatePals } from './pal.js';
 import { forceAct, newGiant, updateGiant } from './giant.js';
 import { PICKUP_KINDS, dropPickup, resetPickupClock, spawnPickup, updatePickups } from './pickups.js';
 import { disarmed, riftOn } from './owned.js';
+import { endMatch, newMatch, placeTeam, scatterLoot, startMatch, updateMatch } from './match.js';
+import { scatter } from './actions.js';
 
-// 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
-export const MODES = ['sandbox', 'run', 'endless'];
+// 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on
+// the pitch against a team of the ladder.
+export const MODES = ['sandbox', 'run', 'pitch', 'endless'];
+
+// (WO19) The player's start: the pitch's start (facing +x, toward the goal), else rules.playerStart (facing away
+// from the camera).
+function startOf(W) {
+  if (W.mode === 'pitch') return { x: W.rules.pitch.start[0], y: W.rules.pitch.start[1], facing: 0 };
+  return { x: W.rules.playerStart[0], y: W.rules.playerStart[1], facing: -Math.PI / 2 };
+}
+
+// (WO19) Nothing pressed: what the player gets between trips on the pitch.
+const STILL = Object.freeze({ move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false });
 // Modes with health, where a run can end.
 export const hasHealth = (W) => W.mode !== 'sandbox';
 
@@ -75,6 +88,15 @@ export function newStats(mode) {
     dunkValue: 0,
     walkValue: 0,
     bounces: 0,
+    // (WO19) The pitch: the team, trips made, the best trip's value, the match's score and target, the medal won
+    // (or null), and how the match ended ('clock' or 'health').
+    team: null,
+    trips: 0,
+    bestTrip: 0,
+    matchScore: 0,
+    matchTarget: 0,
+    medal: null,
+    matchEnd: null,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
@@ -82,12 +104,14 @@ export function newStats(mode) {
   };
 }
 
-// tuning: { feel, rules, looks }. options: { mode: 'sandbox' | 'run' | 'endless', scene: 'default' | 'empty' }.
+// tuning: { feel, rules, looks }. options: { mode: 'sandbox' | 'run' | 'pitch' | 'endless', scene: 'default' |
+// 'empty', team: (WO19, the pitch) a team from src/tuning/teams.js }.
 // Call after initPhysics() has resolved.
 export function createWorld({ feel, rules, looks }, seed, options = {}) {
   const mode = options.mode ?? 'sandbox';
   const scene = options.scene ?? 'default';
-  const court = makeCourt(rules, looks);
+  const court = makeCourt(rules, looks, mode);
+  const team = mode === 'pitch' ? options.team : null;
   const rng = makeRng(seed);
   const W = {
     feel,
@@ -141,6 +165,9 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     maxHp: rules.health,
     // The loop's state (mode 'run' only; see src/sim/round.js), else null.
     run: mode === 'run' ? newRun(rules) : null,
+    // (WO19) The pitch: the team (its tuning, live) and the match (src/sim/match.js), else null.
+    team,
+    match: team ? newMatch(rules, team) : null,
     heatTimer: 0,
     spawnSeq: 0,
     // The bumper-herd twist's own count of new defenders (WO9).
@@ -156,8 +183,13 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
   };
   W.emit = (e) => W.events.push({ ...e, tick: W.tick });
   W.endRun = (why, carried) => {
-    W.over = true;
     W.stats.endedBy = { why, carried };
+    // (WO19) On the pitch, health running out ends the match.
+    if (W.match) {
+      endMatch(W, 'health');
+      return;
+    }
+    W.over = true;
     W.emit({ type: 'runOver', why, carried });
   };
   W.onJump = () => {
@@ -174,8 +206,15 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
   resetPickupClock(W);
   if (W.run?.target) W.stats.target = W.run.target;
 
-  W.player = createPlayer(W, looks.playerRadius, rules.playerStart[0], rules.playerStart[1]);
-  if (scene !== 'empty') {
+  const start = startOf(W);
+  W.player = createPlayer(W, looks.playerRadius, start.x, start.y);
+  W.player.facing = start.facing;
+  if (team) W.stats.team = team.id;
+  if (scene !== 'empty' && team) {
+    // (WO19) The pitch: the team takes its formation, and the first trip's spheres.
+    placeTeam(W);
+    scatterLoot(W);
+  } else if (scene !== 'empty' && mode !== 'pitch') {
     for (let i = 0; i < rules.lootCount; i++) spawnBlock(W);
     if (mode === 'sandbox') {
       for (const t of DEFENDER_TYPES) spawnDefender(W, t);
@@ -188,14 +227,14 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
   return W;
 }
 
-// Back to the start, standing still, every move ready (a new round).
+// Back to the start, standing still, every move ready (a new round; WO19: a new trip on the pitch).
 function resetPlayer(W) {
   const p = W.player;
-  const [x, y] = W.rules.playerStart;
+  const { x, y, facing } = startOf(W);
   W.physics.setPos(p.body, x, y, p.radius);
   W.physics.setVel(p.body, 0, 0, 0);
   Object.assign(p, {
-    x, y, z: 0, prevX: x, prevY: y, prevZ: 0, vx: 0, vy: 0, vz: 0, facing: -Math.PI / 2,
+    x, y, z: 0, prevX: x, prevY: y, prevZ: 0, vx: 0, vy: 0, vz: 0, facing,
     phase: 'none', phaseLeft: 0, slamming: false, jumping: false, jumpBuffered: 0, sinceGrounded: 0,
     tackleCooldown: 0, slamCooldown: 0, safe: 0, hitThisTackle: [], airJumps: 0, sinceStomp: Infinity,
     planting: false,
@@ -238,7 +277,16 @@ function runCommands(W) {
     else if (c.type === 'buy') buy(W, c.item);
     else if (c.type === 'reroll') reroll(W);
     else if (c.type === 'nextRound') nextRound(W, resetPlayer);
+    // (WO19) The team card's confirm: the match starts.
+    else if (c.type === 'matchStart') startMatch(W);
+    // (WO19) Checks only: everything carried scatters, as a hit would, without the hit.
+    else if (c.type === 'scatterAll') scatter(W, W.chain.length);
     else if (c.type === 'set') {
+      // (WO19) Checks only: the match's clock and score.
+      if (W.match) {
+        if (c.timeLeft !== undefined) W.match.timeLeft = c.timeLeft;
+        if (c.matchScore !== undefined) W.match.score = c.matchScore;
+      }
       // Checks only: set health, max health, the run's wallet or its time left; (WO9) this visit's offer, the
       // round number, the twists in force or the one coming next.
       if (c.hp !== undefined) W.hp = c.hp;
@@ -316,6 +364,16 @@ export function stepWorld(W, actions) {
     W.tick++;
     return;
   }
+  // (WO19) The pitch: the team card is up; the world is set but stands still.
+  if (W.match?.phase === 'intro') {
+    holdStill(W);
+    W.tick++;
+    return;
+  }
+  // (WO19) Between trips the court settles (bodies still fly) but nobody acts: no input, no defender moves, no
+  // contacts, pickups or banks; the reset then puts everything back.
+  const between = W.match?.phase === 'reset';
+  if (between) actions = STILL;
   const { rules } = W;
   const carry = W.chain.length;
   const clinging = W.defenders.reduce((n, d) => n + (d.latched ? 1 : 0), 0);
@@ -324,7 +382,7 @@ export function stepWorld(W, actions) {
 
   if (W.run) updateHoles(W);
   playerIntent(W, actions, speedFactor, jumpFactor);
-  updateDefenders(W);
+  if (!between) updateDefenders(W);
   updatePals(W);
   W.physics.step();
   settleBlocks(W);
@@ -333,21 +391,25 @@ export function stepWorld(W, actions) {
   settleProps(W);
   playerSettle(W);
   putBackPlayer(W);
-  updateContacts(W, actions);
+  if (!between) updateContacts(W, actions);
   if (W.over) {
     updateGiant(W, W.events.slice(mark), false);
     return;
   }
   palContacts(W);
-  updateLoot(W);
-  updateBank(W);
+  if (!between) {
+    updateLoot(W);
+    updateBank(W);
+  }
   updateStreak(W);
-  // Only while a round is being played: not in the target loop's clear or pick (WO16).
-  const playing = !W.run || W.run.phase === 'play';
+  // Only while a round is being played: not in the target loop's clear or pick (WO16); (WO19) not between trips.
+  const playing = (!W.run || W.run.phase === 'play') && !between;
   // (WO16) Pickups: new ones appear in the run's play and the sandbox (not endless, not the empty court).
+  // (WO19) And in the pitch's play.
   updatePickups(W, playing && W.mode !== 'endless' && W.options.pickups);
-  // Heat brings defenders in, except on a check's empty court (which gets only what it asks for).
-  if (hasHealth(W) && W.options.respawn && playing) updateHeat(W, heatBase(W));
+  // Heat brings defenders in, except on a check's empty court (which gets only what it asks for). (WO19) Not on
+  // the pitch: the team's roster is fixed.
+  if (hasHealth(W) && W.options.respawn && playing && !W.match) updateHeat(W, heatBase(W));
 
   const s = W.stats;
   s.time += W.dt;
@@ -355,6 +417,15 @@ export function stepWorld(W, actions) {
   if (W.run) {
     updateStyle(W);
     updateRound(W);
+  }
+  // (WO19) The match: its clock, and the reset between trips.
+  if (W.match) {
+    updateMatch(W);
+    if (W.over) {
+      updateGiant(W, W.events.slice(mark), false);
+      W.tick++;
+      return;
+    }
   }
   // (WO17) Rift rules: the first sphere picked up disarms the player; a bank, or losing the last one, arms them.
   const carrying = W.chain.length > 0;
@@ -368,7 +439,7 @@ export function stepWorld(W, actions) {
 function putBackPlayer(W) {
   const p = W.player;
   if (p.z > W.rules.outOfBoundsDepth) return;
-  const [x, y] = W.rules.playerStart;
+  const { x, y } = startOf(W);
   W.physics.setPos(p.body, x, y, W.rules.resetHeight);
   W.physics.setVel(p.body, 0, 0, 0);
   p.x = x; p.y = y; p.z = W.rules.resetHeight - p.radius;
@@ -399,6 +470,8 @@ export function snapshot(W) {
     hp: W.hp,
     maxHp: W.maxHp,
     run: W.run ? JSON.parse(JSON.stringify(W.run)) : null,
+    // (WO19) The pitch's match, with the team's target, speed and medal scores now.
+    match: W.match ? { ...JSON.parse(JSON.stringify(W.match)), target: W.team.target, speed: W.team.speed } : null,
     chain: W.chain.slice(),
     player: {
       x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,
@@ -411,6 +484,10 @@ export function snapshot(W) {
     defenders: W.defenders.map((d) => ({
       ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, loot2: d.loot2, leaving: d.leaving,
       q: d.q.slice(), windup: d.windup,
+      // (WO19) The pitch: its home (a line defender), whether it defends the goal or its line is beaten, and its
+      // post now (or null).
+      home: d.home ? { ...d.home } : null, line: d.line ?? -1, goal: !!d.goal, beaten: !!d.beaten,
+      post: W.defence.posts.has(d.id) ? { ...W.defence.posts.get(d.id) } : null,
     })),
     pals: W.pals.map((q) => ({ ...pos(q), st: q.st, target: q.target, dizzy: q.dizzy, cd: q.cd })),
     holes: W.holes.map((h) => ({ ...h })),

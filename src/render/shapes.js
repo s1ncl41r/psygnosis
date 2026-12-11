@@ -60,12 +60,30 @@ export function buildCourt(looks, mats, layout) {
   };
   const lw = looks.markWidth;
   const lift = looks.markLift;
-  mark(new THREE.RingGeometry(looks.markRingRadius - lw / 2, looks.markRingRadius + lw / 2, 64), mats.rim, 0, 0, lift);
-  // A centre line says "two ends": only the shelved rectangle has one.
-  if (!round) mark(new THREE.PlaneGeometry(lw, court.halfD * 2), mats.rim, 0, 0, lift);
+  if (layout.pitch) {
+    // (WO19) The pitch: a start line, and a faint line at each of the team's formation lines. No centre ring or
+    // centre line: it has one end to get to.
+    group.add(buildPitchLine(looks, mats, court.halfD * 2, false, layout.pitch.startX));
+    for (const x of layout.pitch.lines) group.add(buildPitchLine(looks, mats, court.halfD * 2, true, x));
+  } else {
+    mark(new THREE.RingGeometry(looks.markRingRadius - lw / 2, looks.markRingRadius + lw / 2, 64), mats.rim, 0, 0, lift);
+    // A centre line says "two ends": only the shelved rectangle has one.
+    if (!round) mark(new THREE.PlaneGeometry(lw, court.halfD * 2), mats.rim, 0, 0, lift);
+  }
   for (const [x, y] of exits) mark(new THREE.CircleGeometry(looks.exitRadius, 32), mats.dark, x, y, lift * 2);
+  // The view places the hole where the sim says (the court centre, or the pitch's goal).
   group.add(buildHole(looks, mats, bank.radius, bank.hoopHeight, 'hole'));
   return group;
+}
+
+// (WO19) A line across the pitch at x (sim axes), `length` long, markWidth wide: the start line (the rim's
+// material) or a faint formation line (the moving hole's faint material).
+export function buildPitchLine(looks, mats, length, faint, x = 0) {
+  const m = new THREE.Mesh(flatOn(new THREE.PlaneGeometry(looks.markWidth, length)), faint ? mats.holeTrack : mats.rim);
+  m.position.set(x, looks.markLift * (faint ? 3 : 1), 0);
+  m.receiveShadow = !faint;
+  m.name = faint ? 'formationLine' : 'startLine';
+  return m;
 }
 
 // A hole the player banks in: a dark disc, its ring, the hoop above and the hoop's posts, in one group with its

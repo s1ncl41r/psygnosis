@@ -98,6 +98,7 @@ const GROUPS = [
   ['tune.view', [
     ['tune.camDistance', 'looks', 'camDistance', 8, 36, 1],
     ['tune.camTilt', 'looks', 'camTiltDeg', 20, 70, 1], // (WO14)
+    ['tune.pitchCamLead', 'looks', 'pitchCam.lead', 0, 15, 0.5], // (WO19) the pitch only
   ]],
   // (WO14) The giant: his mood and his acts.
   ['tune.giant', [
@@ -138,6 +139,19 @@ const loopGroup = (rules) => {
     ['tune.twistEvery', 'rules', 'twists.every', 1, 6, 1],
   ]];
 };
+
+// (WO19) The pitch: the match clock, spheres per trip, when a line counts as beaten, a grabber's press range, the
+// pause between trips; and the current team's target and speed (tables.teams, by index). The camera's lead
+// toward the goal is in the View group.
+const pitchGroup = (i) => [
+  ['tune.pitchTime', 'rules', 'pitch.time', 30, 300, 5],
+  ['tune.pitchLoot', 'rules', 'pitch.loot.count', 5, 60, 1],
+  ['tune.pitchPassBy', 'rules', 'pitch.passBy', 0, 8, 0.5],
+  ['tune.pitchPress', 'rules', 'pitch.pressRange', 2, 12, 0.5],
+  ['tune.pitchTripPause', 'rules', 'pitch.tripPause', 0, 3, 0.1],
+  ['tune.teamTarget', 'teams', `${i}.target`, 5, 120, 1],
+  ['tune.teamSpeed', 'teams', `${i}.speed`, 0.6, 1.5, 0.05],
+];
 
 // A tuning value by path ('round.time'), and setting it.
 const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);
@@ -185,7 +199,7 @@ function checkRow(tables, name, table, key, values) {
   return l;
 }
 
-// tables: { feel, rules, looks, sound }. getStatsText(): the run stats as text, or null outside sandbox.
+// tables: { feel, rules, looks, sound, teams }. getStatsText(): the run stats as text, or null outside sandbox.
 export function createTuningPanel(stage, toggle, tables, getStatsText) {
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -195,15 +209,14 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
   panel.hidden = true;
   stage.appendChild(panel);
 
-  // (WO15) The Giant group isn't shown while he is shelved.
-  const groups = GROUPS.filter(([group]) => !(group === 'tune.giant' && tables.rules.giant.shelved));
-  for (const [group, sliders] of [...groups, loopGroup(tables.rules)]) {
+  // One group: a heading, then its rows (sliders, or checkboxes where min is { off, on }).
+  function addGroup(parent, group, sliders) {
     const h = document.createElement('h2');
     h.textContent = t(group);
-    panel.appendChild(h);
+    parent.appendChild(h);
     for (const [name, table, key, min, max, step] of sliders) {
       if (typeof min === 'object') {
-        panel.appendChild(checkRow(tables, name, table, key, min));
+        parent.appendChild(checkRow(tables, name, table, key, min));
         continue;
       }
       const l = document.createElement('label');
@@ -219,8 +232,21 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
         out.textContent = input.value;
       });
       l.append(label(name) + ' ', out, input);
-      panel.appendChild(l);
+      parent.appendChild(l);
     }
+  }
+
+  // (WO15) The Giant group isn't shown while he is shelved.
+  const groups = GROUPS.filter(([group]) => !(group === 'tune.giant' && tables.rules.giant.shelved));
+  for (const [group, sliders] of [...groups, loopGroup(tables.rules)]) addGroup(panel, group, sliders);
+  // (WO19) The Pitch group: shown in the pitch only, rebuilt for the team being played (its target and speed).
+  const pitchBox = document.createElement('div');
+  pitchBox.style.display = 'contents';
+  panel.appendChild(pitchBox);
+  function buildPitch(teamIndex) {
+    pitchBox.innerHTML = '';
+    if (teamIndex < 0) return;
+    addGroup(pitchBox, 'tune.pitch', pitchGroup(teamIndex));
   }
 
   const copy = document.createElement('button');
@@ -252,8 +278,10 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
   return {
     show,
     // The stats copy button only shows in sandbox mode (the run and endless show stats on the run-over screen).
-    setMode(mode) {
+    // (WO19) teamIndex: the team being played on the pitch (its index in tables.teams), or -1.
+    setMode(mode, teamIndex = -1) {
       copyStats.hidden = mode !== 'sandbox';
+      buildPitch(mode === 'pitch' ? teamIndex : -1);
     },
   };
 }

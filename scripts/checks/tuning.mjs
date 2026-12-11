@@ -102,6 +102,22 @@ export default async function tuning(game) {
     await page.click('#modeBtn');
     await settle(page);
     const statsHiddenInRun = await page.$eval(`#tune button:nth-last-of-type(1)`, (b) => b.hidden);
+    // (WO19) The Pitch group: none in the run; on the pitch 5 pitch sliders and the team's target and speed.
+    const pitchRows = () => page.$$eval('#tune input[data-key^="pitch."], #tune input[data-table="teams"]', (els) => els.map((e) => `${e.dataset.table}.${e.dataset.key}`));
+    const pitchInRun = await pitchRows();
+    await page.click('#modeBtn');
+    await settle(page);
+    const pitchOnPitch = await pitchRows();
+    const teamBefore = await page.evaluate(() => globalThis.__psy.tuning().teams[globalThis.__psy.ladder.nextIndex()].target);
+    await page.$eval('#tune input[data-table="teams"][data-key$=".target"]', (el) => {
+      el.value = '30';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const teamLive = await page.evaluate(() => globalThis.__psy.state().match.target);
+    await page.$eval('#tune input[data-table="teams"][data-key$=".target"]', (el, v) => {
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, teamBefore);
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     expect(open, 'the tuning button did not open the panel');
@@ -110,8 +126,15 @@ export default async function tuning(game) {
     // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
     // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
     // WO14: Camera tilt in View. (WO14's Giant group, 8 sliders and a checkbox, is hidden while he is shelved, WO15.)
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + loop + wo16.length + wo17.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    // WO19: the pitch camera's lead in View (the Pitch group shows on the pitch only).
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + loop + wo16.length + wo17.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    expect(sliders.some((s) => s.name === 'looks.pitchCam.lead'), 'no View slider for looks.pitchCam.lead');
+    expect(pitchInRun.length === 0, `the run shows Pitch sliders: ${pitchInRun.join(', ')}`);
+    const wantPitch = ['rules.pitch.time', 'rules.pitch.loot.count', 'rules.pitch.passBy', 'rules.pitch.pressRange', 'rules.pitch.tripPause'];
+    expect(pitchOnPitch.length === 7 && wantPitch.every((k) => pitchOnPitch.includes(k)) && pitchOnPitch.filter((k) => k.startsWith('teams.')).length === 2,
+      `the pitch shows ${pitchOnPitch.join(', ')}; want the 5 pitch sliders and the team's target and speed`);
+    expect(teamLive === 30, `the team target slider set the match's target to ${teamLive}, want 30 at once`);
     for (const key of [...wo16, ...wo17]) expect(sliders.some((s) => s.name === 'rules.' + key), `no slider for rules.${key}`);
     expect(riftBox === 1, `${riftBox} Rift on/off checkboxes, want 1`);
     for (const key of ['round.time', 'shop.pal.price', 'shop.draft.offer']) {

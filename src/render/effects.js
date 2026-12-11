@@ -34,6 +34,9 @@ const WORDS = {
   // (WO16) The target loop and pickups.
   targetReached: () => ['word.target', 'target'],
   pickupTaken: (e) => ['word.pickup.' + e.kind, 'pickup'],
+  // (WO19) The pitch: a carrying player gets past a line. (A trip's value shows over the goal as its bank's
+  // value word.)
+  lineBeaten: () => ['word.lineBeaten', 'plain'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -256,6 +259,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             addShake(S.targetReached);
             break;
           case 'vanish':
+          // (WO19) A defender popping back in at its home for the pitch's next trip.
+          case 'popIn':
             burst(B.vanish, e.x, e.y, e.z);
             break;
           // (WO16) The pick: the taken orb bursts in its core's colour and the player squashes; the others shatter.

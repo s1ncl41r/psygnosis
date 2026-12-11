@@ -96,8 +96,19 @@ export default async function legs(game) {
       });
       await run(page, 'bumper stalking', `(psy, run, circle) => run({ who: ${id}, want: 120, max: 1500, drive: circle,
         count: (s) => s.defenders.find((d) => d.id === ${id}).st === 'stalk' })`);
+      // (WO18) A bumper on a post winds up only when the player is within rift.laneGuard of its post: the player
+      // goes back to stand 2 inside the bumper's post whenever it ends up farther.
       await run(page, 'bumper charge', `(psy, run) => run({ who: ${id}, want: 120, max: 6000,
-        drive: (i, s) => { psy.feed({}); if (s.player.safe <= 0 && Math.hypot(s.player.x, s.player.y) > 6) psy.command({ type: 'teleport', x: 0, y: -3 }); },
+        drive: (i, s) => {
+          psy.feed({});
+          const d = s.defenders.find((q) => q.id === ${id});
+          const q = d.post;
+          if (s.player.safe > 0 || !s.player.grounded) return;
+          if (q && Math.hypot(q.x - s.player.x, q.y - s.player.y) > psy.tuning().rules.rift.laneGuard - 0.5) {
+            const m = Math.hypot(q.x, q.y) || 1;
+            psy.command({ type: 'teleport', x: q.x - (q.x / m) * 2, y: q.y - (q.y / m) * 2 });
+          } else if (!q && Math.hypot(s.player.x, s.player.y) > 6) psy.command({ type: 'teleport', x: 0, y: -3 });
+        },
         count: (s) => s.defenders.find((d) => d.id === ${id}).st === 'charge' })`);
       expect(errors.length === 0, `page error: ${errors[0]}`);
     } finally {

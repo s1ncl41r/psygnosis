@@ -1,16 +1,21 @@
 // The court's shape, and the only place that knows it. Everything else asks these helpers.
 // Shapes: 'circle' (rules.courtRadius) and 'rect' (looks.courtSize; shelved, kept working).
+// (WO19) The pitch is a 'rect' too, rules.pitch.length by rules.pitch.width, with pitch: true; everything that asks
+// these helpers (walls, put-back, spots, exits at the four corners, the floor, the shadows, the fog) just works.
 // Plain math, no imports: the renderer uses it too, so drawing and sim agree.
 
 const DEG = Math.PI / 180;
 
-export function makeCourt(rules, looks) {
+// mode: the world's mode ('pitch' makes the pitch).
+export function makeCourt(rules, looks, mode) {
   const [w, d] = looks.courtSize;
+  const pitch = mode === 'pitch';
   return {
-    shape: rules.courtShape,
+    shape: pitch ? 'rect' : rules.courtShape,
+    pitch,
     radius: rules.courtRadius,
-    halfW: w / 2,
-    halfD: d / 2,
+    halfW: pitch ? rules.pitch.length / 2 : w / 2,
+    halfD: pitch ? rules.pitch.width / 2 : d / 2,
     segments: rules.wallSegments,
     wallOverlap: rules.wallOverlap,
   };

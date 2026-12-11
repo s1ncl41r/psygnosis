@@ -6,6 +6,7 @@ import { findBlock, removeBlock, spawnBlock } from './loot.js';
 import { lootOnBank } from './round.js';
 import { styleOnBank } from './style.js';
 import { bankValue, riftOn } from './owned.js';
+import { matchOnBank } from './match.js';
 
 export function updateStreak(W) {
   if (W.streakLeft <= 0) return;
@@ -66,8 +67,9 @@ function bank(W, dunk, hole) {
   }
   for (const id of W.chain.slice()) removeBlock(W, findBlock(W, id));
   W.chain.length = 0;
-  // A banked block is replaced at once.
-  if (W.options.respawn) for (let i = 0; i < n; i++) spawnBlock(W);
+  // A banked block is replaced at once. (WO19) Not on the pitch: the bank ends the trip, and the next trip
+  // scatters fresh spheres.
+  if (W.options.respawn && !W.match) for (let i = 0; i < n; i++) spawnBlock(W);
   hitStop(W, dunk ? W.feel.hitStop.dunk : W.feel.hitStop.bank);
   // hx, hy: the hole's centre (where the rings and words go); main: the main hole or the second one.
   // (WO17) Under Rift rules a dunk's wave grows with the load: reach, daze and (through the reach) the throw.
@@ -92,4 +94,6 @@ function bank(W, dunk, hole) {
     const horiz = (clinging ? r.bankThrowLatched : r.bankThrow * (1 - m / reach) + r.bankThrowMin) * (dunk ? r.dunkThrowScale : 1);
     fling(W, d, hole.x, hole.y, horiz, dunk ? r.dunkUp : r.bankUp);
   }
+  // (WO19) On the pitch the bank ends the trip (after the wave, so it still knocks everyone flat).
+  matchOnBank(W, n, value, dunk);
 }

@@ -13,6 +13,10 @@ export default async function spheres(game) {
       psy.command({ type: 'set', hp: 99, maxHp: 99 });
       const carried = pickUpRow(5).chain.length;
       // A bumper beside the player charges it: on the step of the hit, where are the spheres that came out?
+      // (WO18) A posted bumper winds up only when the player is within rift.laneGuard of its lane post, which
+      // sits rift.laneAt of the way from the hole to the carrier: stand 4 from the hole so the post is in reach.
+      psy.command({ type: 'teleport', x: 0, y: 4 });
+      psy.advance(10);
       let s = psy.state();
       psy.command({ type: 'addDefender', kind: 'bumper', at: [s.player.x - 5, s.player.y] });
       psy.clearEvents();

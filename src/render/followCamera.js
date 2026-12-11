@@ -11,6 +11,8 @@ export function createFollowCamera(looks, aspect) {
 
   return {
     camera,
+    // Where the camera looks (three.js axes), for checks (WO19).
+    focus,
     // x, y: where the player is drawn (sim axes). vx, vy: its velocity. dt: frame seconds.
     // shake: a three.js offset added to the camera position this frame.
     update(x, y, vx, vy, dt, shake) {

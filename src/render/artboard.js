@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createGiantMaterials, createMaterials } from './materials/index.js';
 import {
-  buildBlock, buildCourt, buildDefender, buildFlatRing, buildGlassSphere, buildHole, buildHoleTrack, buildPickup, buildPlayer, buildProp, buildRing, buildStars, buildWall,
+  buildBlock, buildCourt, buildDefender, buildFlatRing, buildGlassSphere, buildHole, buildHoleTrack, buildPickup, buildPitchLine, buildPlayer, buildProp, buildRing, buildStars, buildWall,
   setLean, setSquash, setWall,
 } from './shapes.js';
 import { buildLabLights, buildLights } from './lights.js';
@@ -178,6 +178,14 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
   hole2.position.set(7.2, 0, 4.6);
   scene.add(hole2);
   scene.add(buildHoleTrack(looks, mats, rules.twists.movingHole.radius));
+  // (WO19) The pitch's markings: the start line and a faint formation line.
+  const PLines = AB.pitchLines;
+  [false, true].forEach((faint, k) => {
+    const line = buildPitchLine(looks, mats, PLines.length, faint);
+    line.position.x = PLines.x + k * PLines.gap;
+    line.position.z = PLines.z;
+    scene.add(line);
+  });
 
   // Rings at half expansion, and a frozen burst of particles.
   const ringSpecs = [looks.rings.land, looks.rings.trampoline, looks.rings.slamLand, looks.rings.bank];

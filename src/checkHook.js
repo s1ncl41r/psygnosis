@@ -10,9 +10,27 @@ import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 import { GIANT_PATCHES_PER_COMPILE, giantPatchReport } from './render/materials/giant.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, audio, soundLog, seed, tables, art, giant }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, ladder, screens, camera, onScreen, audio, soundLog, seed, tables, art, giant }) {
   const hook = {
     seed,
+    // (WO19) The pitch's ladder: its saved state, each team's status ('beaten', 'next', 'locked') and the next
+    // team's index; reset() starts it over (pages share storage, so a check starts from a known ladder).
+    ladder: {
+      state: () => ladder.state(),
+      status: (i) => ladder.status(i),
+      nextIndex: () => ladder.nextIndex(),
+      reset: () => ladder.reset(),
+    },
+    // (WO19) The pitch's screens: which view is up ('card', 'ladder', 'over' or null), the chosen row, every row.
+    pitchScreens: () => ({ view: screens.view, selected: screens.selected, rows: screens.rows }),
+    // (WO19) The camera after the last drawn frame: its focus and position (sim axes), and where a court point
+    // (sim axes) lands on screen ({ x, y } -1..1, inView: inside the view and the far plane).
+    camera: () => camera(),
+    onScreen: (x, y, z) => onScreen(x, y, z),
+    // Draw one frame of dt seconds without stepping the sim (the camera eases on).
+    animate(seconds, fps = 60) {
+      for (let i = 0; i < Math.round(seconds * fps); i++) animateOnly(1 / fps);
+    },
     // The home between rounds (WO8): whether it is showing, which row is chosen (an item id, 'reroll' or
     // 'next'), and (WO9) every row in order; and whether the sandbox bar is showing.
     home: () => ({ open: home.open, selected: home.selected, rows: home.rows }),
@@ -110,8 +128,9 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     clearEvents: () => {
       eventLog.length = 0;
     },
-    // Start over in a mode ('sandbox', 'run' or 'endless'), same seed and scene.
-    restart: (mode) => restart(mode),
+    // Start over in a mode ('sandbox', 'run', 'pitch' or 'endless'), same seed and scene. team: (WO19) on the
+    // pitch, the team's id (default: the ladder's next unbeaten team).
+    restart: (mode, team) => restart(mode, team),
     // Sound: whether it has started (first real key or button press), every sound id played since the page
     // loaded (or clearSounds), and a way to hand the sound module made-up events, as the frame loop does.
     audioStarted: () => audio.started,

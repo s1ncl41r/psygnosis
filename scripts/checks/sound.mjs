@@ -21,6 +21,8 @@ const IDS = [
   'targetReached', 'orbsAppear', 'picked', 'pickGone', 'pickupHealth', 'pickupStamina', 'pickupFun', 'effectEnd', 'pickupGone',
   // WO17 (Rift rules: the defence's whistle, disarmed and armed, a bounce off a head while carrying)
   'defenceSet', 'disarmed', 'armed', 'bounce',
+  // WO19 (the pitch: the match's whistle, a trip's end and start, the match won or lost, a chime per medal)
+  'matchStart', 'tripEnd', 'tripStart', 'matchWon', 'matchLost', 'medal',
 ];
 
 export default async function sound(game) {
@@ -47,6 +49,8 @@ export default async function sound(game) {
         { type: 'giantReact', react: 'nod' }, { type: 'giantReact', react: 'laugh' }, { type: 'giantAct', kind: 'gift' },
         // (WO16) a health and a stamina pickup (other kinds play pickupFun)
         { type: 'pickupTaken', kind: 'health' }, { type: 'pickupTaken', kind: 'stamina' },
+        // (WO19) a match won (a lost one is the made-up matchOver above)
+        { type: 'matchOver', beaten: true, medal: 'bronze' },
       ]));
       const fromEvents = psy.sounds();
       const missing = ids.filter((id) => !fromEvents.includes(id));

@@ -6,7 +6,7 @@ import { createGiantMaterials, createMaterials } from './materials/index.js';
 import { buildBlock, buildCourt, buildDefender, buildGlassSphere, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
 import { createPickLayer } from './pickLayer.js';
 import { createSkins } from './materials/skins.js';
-import { buildLabLights, buildLights } from './lights.js';
+import { buildLabLights, buildLights, fitLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
 import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
@@ -28,9 +28,12 @@ export function createRenderer(canvas, looks) {
 
 // The court as drawn: its shape and exits come from the sim's court helper, so drawing and sim agree.
 // (A plain-math module: the renderer reads it, the sim never reads the renderer.)
-export function courtLayout(looks, rules) {
-  const court = makeCourt(rules, looks);
-  return { court, exits: exitSpots(court, rules), bank: { radius: rules.bankRadius, hoopHeight: rules.hoopHeight } };
+// mode: the world's mode; lines: (WO19, the pitch) the x of each of the team's formation lines.
+export function courtLayout(looks, rules, mode = 'sandbox', lines = []) {
+  const court = makeCourt(rules, looks, mode);
+  const pitch = court.pitch ? { startX: rules.pitch.start[0] + looks.pitch.startLine, lines } : null;
+  const radius = court.pitch ? rules.pitch.goal.r : rules.bankRadius;
+  return { court, pitch, exits: exitSpots(court, rules), bank: { radius, hoopHeight: rules.hoopHeight } };
 }
 
 // Keeps one drawn object per sim entity id: creates new ones, removes gone ones.
@@ -74,7 +77,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
 
   const mats = createMaterials(looks);
   const layout = courtLayout(looks, rules);
-  const court = buildCourt(looks, mats, layout);
+  // (WO19) The court drawn now: the round court, or the pitch with this team's lines (useCourt swaps it).
+  let court = buildCourt(looks, mats, layout);
+  let courtKey = 'round';
   scene.add(court);
   const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
   scene.add(lights);
@@ -89,7 +94,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const crown = new THREE.Vector3();
   const gut = new THREE.Vector3();
   // The holes (WO9): the main one (it can drift), a second one shown once bought, and the drift's path.
-  const mainHole = court.getObjectByName('hole');
+  let mainHole = court.getObjectByName('hole');
   const second = rules.builds.secondHole;
   const secondHole = buildHole(looks, mats, second.radius, rules.hoopHeight, 'secondHole');
   secondHole.position.set(second.x, 0, second.y);
@@ -98,7 +103,27 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const holeTrack = buildHoleTrack(looks, mats, rules.twists.movingHole.radius);
   holeTrack.visible = false;
   scene.add(holeTrack);
-  const holeParts = [mainHole, secondHole].map((g) => ({ ring: g.getObjectByName('bankRing'), hoop: g.getObjectByName('hoop') }));
+  const holePartsOf = (g) => ({ ring: g.getObjectByName('bankRing'), hoop: g.getObjectByName('hoop') });
+  const holeParts = [mainHole, secondHole].map(holePartsOf);
+
+  // (WO19) Draw the court the world is on: the pitch (with its team's formation lines) or the round court. On a
+  // change the old court is taken down, and the shadows and the fog are fitted to the new one.
+  function useCourt(W) {
+    const pitch = W.mode === 'pitch';
+    const lines = W.match?.lines ?? [];
+    const key = pitch ? `pitch|${lines.join(',')}` : 'round';
+    if (key === courtKey) return;
+    courtKey = key;
+    scene.remove(court);
+    court.traverse((o) => o.geometry?.dispose());
+    const next = courtLayout(looks, rules, pitch ? 'pitch' : 'sandbox', lines);
+    court = buildCourt(looks, mats, next);
+    scene.add(court);
+    mainHole = court.getObjectByName('hole');
+    holeParts[0] = holePartsOf(mainHole);
+    fitLights(lights, looks, next.court);
+    lab?.setCourt(next.court);
+  }
   const wall = buildWall(looks, mats);
   scene.add(wall);
   // The grey-box ball: drawn only with creature art off, but always kept, because the WO2 squash spring
@@ -221,6 +246,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     // render false: move and animate everything but skip the draw call (checks that step frames by the hundred).
     draw(W, alpha, dt, render = true) {
       time += dt;
+      useCourt(W);
       const p = W.player;
       const x = lerp(p.prevX, p.x, alpha);
       const y = lerp(p.prevY, p.y, alpha);
@@ -364,7 +390,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       }
 
       effects.update(dt, W, player, follow.camera, size);
-      follow.update(x, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
+      // (WO19) On the pitch the focus leads toward the goal (+x).
+      const lead = W.mode === 'pitch' ? looks.pitchCam.lead : 0;
+      follow.update(x + lead, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
       // (WO14) The giant is placed from this frame's camera, so he holds his row on screen.
       if (giant) {
         follow.camera.updateMatrixWorld();
@@ -374,6 +402,19 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     },
     // (WO14) The giant, for checks: where his eyes land on screen.
     giant: giant ? { eyes: () => giant.eyesOnScreen() } : null,
+    // (WO19) The camera, for checks: its focus (sim axes, on the court), its position (sim axes), and whether a
+    // point on the court (sim axes) is inside the camera's view and its far plane.
+    camera: () => {
+      const c = follow.camera;
+      const f = follow.focus;
+      return { focus: { x: f.x, y: f.z }, position: { x: c.position.x, y: c.position.z, z: c.position.y }, far: c.far };
+    },
+    onScreen(x, y, z = 0) {
+      const c = follow.camera;
+      c.updateMatrixWorld();
+      const v = new THREE.Vector3(x, z, y).project(c);
+      return { x: v.x, y: v.y, inView: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z >= -1 && v.z <= 1 };
+    },
     // What the creatures show, for checks: expression per entity id, glow, patch report, the stack's base.
     art: art ? {
       expressions: () => beings.expressions(),

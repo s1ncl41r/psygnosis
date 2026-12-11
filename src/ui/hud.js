@@ -1,6 +1,8 @@
 // HUD: score, streak bar, carry, defenders, banked, health pips (run rules only), and whether tackle and
 // slam are ready (pillar 4: a denied press always has something on screen explaining it).
 import { t } from '../i18n/index.js';
+import { riftOn } from '../sim/owned.js';
+import { MEDALS, medalScores } from '../sim/match.js';
 
 const CSS = `
 .hud { position: absolute; padding: 10px 14px; pointer-events: none; font-weight: 600; font-size: 12px; color: var(--dim);
@@ -36,6 +38,17 @@ const CSS = `
 @keyframes hudPop { from { transform: scale(1.4); } to { transform: scale(1); } }
 @keyframes hudLose { 0% { transform: translateX(-6px); } 25% { transform: translateX(6px); } 50% { transform: translateX(-4px); } 75% { transform: translateX(3px); } 100% { transform: translateX(0); } }
 #hudEffects { margin-top: 4px; }
+#hudPitch { top: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+#hudTeam { color: var(--ink); }
+#hudPitchScore { font-size: 40px; line-height: 1; color: var(--ink); display: inline-block; margin-top: 2px; }
+#hudMedalBar { position: relative; width: 220px; height: 5px; background: var(--line); margin: 6px auto 0; }
+#hudMedalFill { height: 100%; width: 0; background: var(--loot); }
+#hudMedalBar i { position: absolute; top: -3px; width: 3px; height: 11px; margin-left: -1px; }
+#hudClockRow { margin-top: 4px; }
+#hudClock { font-size: 26px; line-height: 1; color: var(--ink); display: inline-block; }
+#hudClock.warn { color: var(--danger); }
+#hudClock.tick { animation: hudTick .3s ease-out; }
+#hudTrip { margin-left: 8px; }
 `;
 
 // looks: src/tuning/looks.js (WO16: the carried count's size and its pop and shake times).
@@ -45,6 +58,9 @@ export function createHud(stage, looks) {
   style.textContent = CSS;
   stage.style.setProperty('--pop', H.popMs + 'ms');
   stage.style.setProperty('--shake', H.shakeMs + 'ms');
+  // (WO19) The medal colours, for the HUD's medal marks and the pitch's screens.
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  for (const [m, c] of Object.entries(looks.colors.medal)) stage.style.setProperty('--' + m, hex(c));
   document.head.appendChild(style);
   const el = (id, html) => {
     const d = document.createElement('div');
@@ -58,18 +74,34 @@ export function createHud(stage, looks) {
   el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span><div id="hudEffects"></div><div id="hudWallet"></div>`);
   el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span><span id="hudTarget"></span>` +
     `<div id="hudTargetBar"><div id="hudTargetFill"></div></div><div id="hudTwists"></div>`);
-  el('hudBL', `<span id="hudCounts"></span>`);
+  // (WO19) The pitch: the team, the score against the target on a bar with the medal marks, the clock and the trip.
+  el('hudPitch', `<span id="hudTeam"></span><br><span id="hudPitchScore"></span>` +
+    `<div id="hudMedalBar"><div id="hudMedalFill"></div></div>` +
+    `<div id="hudClockRow"><span id="hudClock"></span><span id="hudTrip"></span></div>`);  el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
   // (WO16) What you carry: a big number at the bottom centre.
   el('hudCarry', `<span id="hudCarryN"></span><br><span id="hudCarryLbl"></span>`);
   const $ = (id) => document.getElementById(id);
-  $('hudScoreLbl').textContent = t('hud.score');
+  $('hudScoreLbl').textContent = t('hud.scoreLabel');
   $('hudCarryLbl').textContent = t('hud.carrying');
   const carryN = $('hudCarryN');
   carryN.style.fontSize = H.carrySize + 'px';
   let carried = 0;
   let bankedSince = false;
-  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  // (WO19) The medal marks on the pitch's bar: rebuilt when the target changes. The bar runs to the gold score.
+  let marksFor = -1;
+  const medalMarks = (W) => {
+    if (marksFor === W.team.target) return;
+    marksFor = W.team.target;
+    const s = medalScores(W.rules, W.team.target);
+    $('hudMedalBar').querySelectorAll('i').forEach((i) => i.remove());
+    for (const m of MEDALS) {
+      const i = document.createElement('i');
+      i.style.left = (100 * s[m]) / s.gold + '%';
+      i.style.background = `var(--${m})`;
+      $('hudMedalBar').appendChild(i);
+    }
+  };
   const flash = (cls) => {
     carryN.classList.remove('pop', 'lose');
     void carryN.offsetWidth; // restart the animation
@@ -93,9 +125,11 @@ export function createHud(stage, looks) {
     // (WO16) A bank empties what's carried without it counting as a loss.
     if (events.some((e) => e.type === 'bank' || e.type === 'dunk' || e.type === 'targetReached' || e.type === 'roundStart')) bankedSince = true;
     if (!events.some((e) => e.type === 'tick')) return;
-    timer.classList.remove('tick');
-    void timer.offsetWidth; // restart the animation
-    timer.classList.add('tick');
+    for (const node of [timer, $('hudClock')]) {
+      node.classList.remove('tick');
+      void node.offsetWidth; // restart the animation
+      node.classList.add('tick');
+    }
   }
 
   return {
@@ -104,7 +138,9 @@ export function createHud(stage, looks) {
       const p = W.player;
       const run = W.run;
       const effects = Object.keys(W.effects).filter((k) => W.effects[k] > 0);
-      const key = [W.score, W.mult, W.chain.length, !!W.rules.rift?.on, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+      const M = W.match;
+      const key = [W.score, W.mult, W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+        M ? [M.team, M.score, Math.ceil(M.timeLeft), M.trip, M.phase, W.team.target].join(',') : '',
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
         effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
         run ? [run.round, Math.ceil(run.timeLeft ?? 0), run.phase, run.banked, run.target, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
@@ -126,6 +162,22 @@ export function createHud(stage, looks) {
       // under health in the timed loop only.
       const target = run?.loop === 'target';
       $('hudTop').hidden = !run;
+      // (WO19) The pitch's top: team, score / target on the medal bar, clock (red under warnAt) and trip.
+      $('hudPitch').hidden = !M;
+      // On the pitch the match's score is the score: the old score and streak (top left) would only confuse it.
+      $('hudTL').hidden = !!M;
+      if (M) {
+        medalMarks(W);
+        const gold = medalScores(W.rules, W.team.target).gold;
+        $('hudTeam').textContent = t(`team.${M.team}.name`);
+        $('hudPitchScore').textContent = t('hud.score', { score: M.score.toFixed(1), target: W.team.target });
+        $('hudMedalFill').style.width = Math.min(100, (100 * M.score) / gold) + '%';
+        const left = Math.ceil(M.timeLeft);
+        const clock = $('hudClock');
+        clock.textContent = t('hud.timer', { s: left });
+        clock.classList.toggle('warn', left <= W.rules.pitch.warnAt);
+        $('hudTrip').textContent = t('hud.trip', { n: M.trip });
+      }
       $('hudWallet').hidden = !run || target;
       timer.hidden = target;
       $('hudTarget').hidden = !target;
@@ -134,7 +186,7 @@ export function createHud(stage, looks) {
         $('hudRound').textContent = t('hud.round', { n: run.round });
         const banked = Math.min(run.banked, run.target);
         // (WO17) Under Rift rules the target is in bank value: one decimal.
-        const shown = W.rules.rift?.on ? banked.toFixed(1) : banked;
+        const shown = riftOn(W) ? banked.toFixed(1) : banked;
         $('hudTarget').textContent = t('hud.target', { banked: shown, target: run.target });
         $('hudTargetFill').style.width = (100 * banked) / run.target + '%';
       } else if (run) {
@@ -170,7 +222,7 @@ export function createHud(stage, looks) {
       }
       [...pipBox.children].forEach((pip, i) => pip.classList.toggle('on', i < W.hp));
       $('hudHealthLbl').textContent = health ? t('hud.health') : t('hud.sandbox');
-      const disarmedNow = !!W.rules.rift?.on && W.chain.length > 0;
+      const disarmedNow = riftOn(W) && W.chain.length > 0;
       cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown, disarmedNow);
       cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown, disarmedNow);
     },

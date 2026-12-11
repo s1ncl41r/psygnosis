@@ -66,6 +66,13 @@ const EVENT_SOUNDS = {
   disarmed: () => ['disarmed'],
   armed: () => ['armed'],
   bounce: () => ['bounce'],
+  // (WO19) The pitch: the match's whistle, a trip's end (an arpeggio of its spheres) and start, the match won or
+  // lost, and a chime per medal earned (each medalGap after the last). The clock uses tick and buzzer.
+  matchStart: () => ['matchStart'],
+  tripEnd: (e) => ['tripEnd', e.n],
+  tripStart: () => ['tripStart'],
+  matchOver: (e, s) => (e.beaten ? ['matchWon', s.matchWonArp] : ['matchLost']),
+  medal: (e, s) => ['medal', 0, 0, ((e.i ?? 0) + 1) * s.medalGap],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).
@@ -113,22 +120,24 @@ export function createAudio(sound, onPlay = null) {
     src.start(t, rng.range(0, 0.5), d + sound.release * 2);
   }
 
-  // Play a recipe by sound id. n: stack height or blocks banked. speed: impact speed.
-  function play(id, n = 0, speed = 0) {
+  // Play a recipe by sound id. n: stack height or blocks banked. speed: impact speed. at: (WO19) seconds from now
+  // to start (the medal chimes follow one another).
+  function play(id, n = 0, speed = 0, at = 0) {
     if (!ctx || sound.volume <= 0) return;
     const recipe = sound.recipes[id];
     if (!recipe) return;
     onPlay?.(id);
     for (const L of recipe) {
       const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed);
-      if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, L.delay);
-      else if (L.noise !== undefined) noise(L.noise, vol, L.freq, L.delay);
-      else if (L.note !== undefined) tone(note((L.absolute ? 0 : n) + L.note) * (L.mult ?? 1), L.d, L.wave, vol, L.slide, L.delay);
+      const delay = at + (L.delay ?? 0);
+      if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, delay);
+      else if (L.noise !== undefined) noise(L.noise, vol, L.freq, delay);
+      else if (L.note !== undefined) tone(note((L.absolute ? 0 : n) + L.note) * (L.mult ?? 1), L.d, L.wave, vol, L.slide, delay);
       else if (L.arp !== undefined) {
         const k = Math.min(n, L.arp);
-        for (let i = 0; i < k; i++) tone(note(i), L.d, L.wave, vol, 0, i * L.gap);
+        for (let i = 0; i < k; i++) tone(note(i), L.d, L.wave, vol, 0, at + i * L.gap);
         // (WO16) The held last note is optional: pickupFun's arp has none.
-        if (L.tailD !== undefined) tone(note(k), L.tailD, L.tailWave, L.tailVol, 0, k * L.gap);
+        if (L.tailD !== undefined) tone(note(k), L.tailD, L.tailWave, L.tailVol, 0, at + k * L.gap);
       }
     }
   }

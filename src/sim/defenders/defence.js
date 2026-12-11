@@ -13,14 +13,15 @@
 // - zone: bumpers, Leapers and huggers evenly on a ring zoneRing round H, the first slot facing P.
 // Posts are kept inside the court (the defender's radius plus postEdge) and at least postGap apart.
 // W.defence: { stance, pending, t, posts: Map(id -> { x, y }) }. Empty (no posts) without Rift rules.
+// (WO19) On the pitch the team's formation gives the posts instead (formation.js): homes, and the goal's last stand.
+// The post maths is in posts.js.
 
-import { insideBy, outward } from '../court.js';
 import { riftOn } from '../owned.js';
 import { steer } from './common.js';
+import { carryPosts, lineFrame, setHop, settlePosts } from './posts.js';
+import { pitchPosts, updateFormation } from './formation.js';
 
-const DEG = Math.PI / 180;
 const ROLE_ORDER = { bumper: 0, leaper: 1, hugger: 2 };
-const GAP_PASSES = 3;
 
 // The hole the defence forms round: the nearest to the player.
 export function defendedHole(W) {
@@ -37,93 +38,28 @@ export function defendedHole(W) {
   return best;
 }
 
-// Slot k's sideways step: 0, +1, -1, +2, -2, ...
-const sideStep = (k) => (k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2));
-
 function postsFor(W, stance) {
+  // (WO19) The pitch: the team's formation.
+  if (W.mode === 'pitch') return pitchPosts(W);
   const R = W.rules.rift;
   const p = W.player;
   const H = defendedHole(W);
-  let ux = p.x - H.x;
-  let uy = p.y - H.y;
-  const L = Math.hypot(ux, uy);
-  if (L < 1e-6) {
-    ux = 0;
-    uy = 1;
-  } else {
-    ux /= L;
-    uy /= L;
-  }
-  const px = -uy;
-  const py = ux;
   const posts = new Map();
   const active = W.defenders.filter((d) => !d.leaving && d.type in ROLE_ORDER).sort((a, b) => a.id - b.id);
+  let f;
   if (stance === 'carry') {
-    const slots = { bumper: 0, leaper: 0 };
-    for (const d of active) {
-      if (d.type === 'leaper') {
-        const a = sideStep(slots.leaper++) * R.rimSpread * DEG;
-        const c = Math.cos(a);
-        const s = Math.sin(a);
-        posts.set(d.id, { x: H.x + (ux * c - uy * s) * R.rimPost, y: H.y + (ux * s + uy * c) * R.rimPost });
-      } else if (d.type === 'bumper') {
-        const off = sideStep(slots.bumper++) * R.laneSpread;
-        posts.set(d.id, { x: H.x + ux * R.laneAt * L + px * off, y: H.y + uy * R.laneAt * L + py * off });
-      } else {
-        posts.set(d.id, { x: p.x + ux * R.trapBack, y: p.y + uy * R.trapBack });
-      }
-    }
+    f = carryPosts(W, active, H, p, posts);
   } else {
+    f = lineFrame(H, p);
     const ring = active.slice().sort((a, b) => ROLE_ORDER[a.type] - ROLE_ORDER[b.type] || a.id - b.id);
-    const a0 = Math.atan2(uy, ux);
+    const a0 = Math.atan2(f.uy, f.ux);
     ring.forEach((d, i) => {
       const a = a0 + (i / ring.length) * Math.PI * 2;
       posts.set(d.id, { x: H.x + Math.cos(a) * R.zoneRing, y: H.y + Math.sin(a) * R.zoneRing });
     });
   }
-  keepApart(W, posts, px, py);
+  settlePosts(W, posts, f.px, f.py);
   return posts;
-}
-
-// Inside the court by the defender's radius plus postEdge.
-function keepInside(W, d, q) {
-  const need = d.r + W.rules.rift.postEdge;
-  const inside = insideBy(W.court, q.x, q.y);
-  if (inside >= need) return;
-  const [nx, ny] = outward(W.court, q.x, q.y);
-  q.x -= nx * (need - inside);
-  q.y -= ny * (need - inside);
-}
-
-// At least postGap between any two posts: push overlapping pairs apart (coincident ones sideways to H->P).
-function keepApart(W, posts, px, py) {
-  const gap = W.rules.rift.postGap;
-  const byId = new Map(W.defenders.map((d) => [d.id, d]));
-  const ids = [...posts.keys()];
-  for (let pass = 0; pass < GAP_PASSES; pass++) {
-    for (const id of ids) keepInside(W, byId.get(id), posts.get(id));
-    for (let i = 0; i < ids.length; i++) {
-      for (let j = i + 1; j < ids.length; j++) {
-        const a = posts.get(ids[i]);
-        const b = posts.get(ids[j]);
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let m = Math.hypot(dx, dy);
-        if (m >= gap) continue;
-        if (m < 1e-6) {
-          dx = px;
-          dy = py;
-          m = 1;
-        }
-        const push = (gap - m) / 2;
-        a.x -= (dx / m) * push;
-        a.y -= (dy / m) * push;
-        b.x += (dx / m) * push;
-        b.y += (dy / m) * push;
-      }
-    }
-  }
-  for (const id of ids) keepInside(W, byId.get(id), posts.get(id));
 }
 
 // Each step, before the defenders move: the stance, and every post.
@@ -148,21 +84,15 @@ export function updateDefence(W) {
       if (want === 'carry') setDefence(W);
     }
   }
+  // (WO19) The pitch: which lines are beaten (their defenders drop back to the goal), before the posts.
+  if (W.mode === 'pitch') updateFormation(W, D.stance);
   D.posts = postsFor(W, D.stance);
 }
 
 // The defence sets: a whistle (the event), and a small hop from every idle defender on the ground.
 function setDefence(W) {
   W.emit({ type: 'defenceSet', x: W.player.x, y: W.player.y });
-  const hop = W.rules.rift.setHop;
-  for (const d of W.defenders) {
-    if (d.leaving || d.latched || d.dizzy > 0 || d.loot !== null) continue;
-    if (d.st !== 'stalk' && d.st !== 'prowl') continue;
-    if (d.z >= d.r + W.rules.groundSteerHeight) continue;
-    d.vz = hop;
-    d.yaw = Math.atan2(W.player.y - d.y, W.player.x - d.x);
-    W.physics.setVel(d.body, d.vx, d.vy, d.vz);
-  }
+  for (const d of W.defenders) setHop(W, d);
 }
 
 // Defender d's post, or null (no Rift rules, a grabber, or leaving).

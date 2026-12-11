@@ -3,8 +3,9 @@
 // #momentum turns on the momentum movement test; #giant brings back the shelved giant with his lower camera;
 // #timed plays the shelved timed loop (WO8-WO9) instead of WO16's target rounds;
 // #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
-// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip);
-// ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
+// #pitch starts on the pitch (WO19: a one-way attack against a ladder of teams);
+// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch);
+// ?mode=run starts in the run (the loop, WO8); ?mode=pitch on the pitch; ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
 import { looks } from './tuning/looks.js';
@@ -12,6 +13,7 @@ import { rules } from './tuning/rules.js';
 import { sound } from './tuning/sound.js';
 import { creatures } from './tuning/creatures.js';
 import { giant } from './tuning/giant.js';
+import { teams } from './tuning/teams.js';
 import { createInput } from './input.js';
 import { loadSave } from './save.js';
 import { t } from './i18n/index.js';
@@ -27,6 +29,8 @@ import { createTuningPanel } from './ui/tuningPanel.js';
 import { createRunOver } from './ui/runOver.js';
 import { createHome } from './ui/home.js';
 import { statsText } from './ui/stats.js';
+import { createLadder } from './ui/ladder.js';
+import { createPitchScreens } from './ui/pitchScreens.js';
 import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
 
@@ -51,7 +55,8 @@ if (hashWords.has('giant')) {
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const stage = $('stage');
-const tables = { feel, rules, looks, sound };
+// (WO19) teams: the pitch's ladder, so the panel's target and speed sliders and "Copy settings" reach them.
+const tables = { feel, rules, looks, sound, teams };
 
 // A hash change switches mode, which means a fresh boot.
 globalThis.addEventListener('hashchange', () => globalThis.location.reload());
@@ -73,7 +78,9 @@ function bootArtboard() {
 // Pad rumble for sim events. Strengths and lengths from feel.rumble, all scaled by feel.rumbleScale.
 function rumbleFor(input, e) {
   const r = feel.rumble;
-  const spec = r[e.type];
+  // (WO19) A match won rumbles; a match lost doesn't.
+  const type = e.type === 'matchOver' ? (e.beaten ? 'matchWon' : null) : e.type;
+  const spec = r[type];
   if (!spec || typeof spec !== 'object') return;
   // (WO17) A Rift dunk grows with its load (e.grow): stronger (the pad caps at full) and longer, up to r.maxMs.
   const grow = e.grow ?? 1;
@@ -108,24 +115,40 @@ async function bootGame() {
   createSandboxBar($('sandbox'), (command) => W.commands.push(command), rules);
   const dev = hashWords.has('dev') ? createDevScreen(document) : null;
   if (dev) tuning.show(true);
+  // (WO19) The pitch's ladder (saved progress) and its screens: the team card, the ladder, the match result.
+  const ladder = createLadder(teams);
+  const screens = createPitchScreens(stage, {
+    teams, rules, ladder,
+    onPlay: (id) => start('pitch', id),
+    onStart: () => W.commands.push({ type: 'matchStart' }),
+  });
 
-  // (Re)start a run in a mode: a fresh world, a fresh scene.
-  function start(mode) {
+  // (Re)start a run in a mode: a fresh world, a fresh scene. teamId: (WO19, the pitch) the team to play; by
+  // default the ladder's next unbeaten team. The pitch opens on that team's card.
+  function start(mode, teamId) {
     if (W) freeWorld(W);
-    W = createWorld({ feel, rules, looks }, seed, { mode, scene });
+    const team = mode === 'pitch' ? (teams.find((q) => q.id === teamId) ?? teams[ladder.nextIndex()]) : null;
+    W = createWorld({ feel, rules, looks }, seed, { mode, scene, team });
     view.reset();
     over.hide();
     home.hide();
     setPaused(false);
-    tuning.setMode(mode);
-    modeBtn.textContent = mode === 'sandbox' ? t('mode.toRun') : t('mode.toSandbox');
+    tuning.setMode(mode, team ? teams.indexOf(team) : -1);
+    const offered = rules.modes.offered;
+    const next = offered[(offered.indexOf(mode) + 1) % offered.length];
+    modeBtn.textContent = t({ sandbox: 'mode.toSandbox', run: 'mode.toRun', pitch: 'mode.toPitch' }[next]);
     // (WO9) The sandbox bar hands out free loot: it shows in the sandbox only.
     $('sandbox').hidden = mode !== 'sandbox';
+    if (W.match) screens.showCard(W);
+    else screens.hide();
   }
-  // The button switches between the sandbox and the run; the shelved endless mode goes back to the sandbox.
+  // (WO19) The button cycles the offered modes: sandbox -> run -> pitch -> sandbox. The shelved endless mode goes
+  // to the sandbox.
   modeBtn.addEventListener('click', () => {
     modeBtn.blur();
-    start(W.mode === 'sandbox' ? 'run' : 'sandbox');
+    const offered = rules.modes.offered;
+    const i = offered.indexOf(W.mode);
+    start(i < 0 ? 'sandbox' : offered[(i + 1) % offered.length]);
   });
 
   function setPaused(on) {
@@ -140,6 +163,13 @@ async function bootGame() {
       return;
     }
     const actions = input.take();
+    // (WO19) The pitch's screens take the menu presses while they are up (the card, the ladder, the result); the
+    // world then steps with nobody touching the pad, so the confirm that starts a match isn't also a jump.
+    if (screens.open) {
+      screens.onActions(actions);
+      if (!W.over) stepWorld(W, { ...actions, move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false });
+      return;
+    }
     // Run over: confirm (south button, Space, Enter) starts a new run.
     if (W.over) {
       if (actions.confirmPressed) start(W.mode);
@@ -166,6 +196,12 @@ async function bootGame() {
         over.show(W, statsText(W, tables));
       } else if (e.type === 'roundEnd') home.show(W);
       else if (e.type === 'roundStart') home.hide();
+      // (WO19) The match starts: the card goes. The match ends: the ladder keeps the result, the result shows.
+      else if (e.type === 'matchStart') screens.hide();
+      else if (e.type === 'matchOver') {
+        ladder.record(e.team, e.score, e.medal);
+        screens.showOver(W, statsText(W, tables));
+      }
     }
     if (checking) eventLog.push(...events);
   }
@@ -178,7 +214,7 @@ async function bootGame() {
     flushEvents();
   }
 
-  start(MODES.includes(params.get('mode')) ? params.get('mode') : 'sandbox');
+  start(hashWords.has('pitch') ? 'pitch' : MODES.includes(params.get('mode')) ? params.get('mode') : 'sandbox', params.get('team') ?? undefined);
   // Checks start with real time held, so every check page begins at step 0 and runs only the steps it asks for.
   if (checking) clock.hold();
 
@@ -207,8 +243,12 @@ async function bootGame() {
       eventLog,
       redraw: () => view.draw(W, 1, 0),
       animateOnly: (dt) => view.draw(W, 1, dt, false),
-      restart: (mode) => start(mode),
+      restart: (mode, team) => start(mode, team),
       home,
+      ladder,
+      screens,
+      camera: view.camera,
+      onScreen: view.onScreen,
       audio,
       soundLog,
       seed,

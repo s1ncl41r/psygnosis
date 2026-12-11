@@ -20,14 +20,26 @@ export default async function runRules(game) {
     }), PIPS.toString());
 
     // Stand still with bumpers about until hit, then until the run ends.
+    // (WO18) Under Rift rules a bumper on a post winds up only when the player comes within rift.laneGuard of its
+    // post: so the player keeps going back to stand 2 from the nearest post (once a second, when knocked away).
     const r = await page.evaluate(() => {
       const psy = globalThis.__psy;
       for (let i = 0; i < 3; i++) psy.command({ type: 'addDefender', kind: 'bumper' });
+      psy.advance(60);
       psy.clearEvents();
       const hits = [];
       let s = psy.state();
+      const guard = psy.tuning().rules.rift.laneGuard;
       for (let i = 0; i < 240 * psy.stepsPerSecond && !s.over; i++) {
         const hp = s.hp;
+        if (i % psy.stepsPerSecond === 0) {
+          const posts = s.defenders.map((d) => d.post).filter(Boolean);
+          const near = posts.sort((a, b) => Math.hypot(a.x - s.player.x, a.y - s.player.y) - Math.hypot(b.x - s.player.x, b.y - s.player.y))[0];
+          if (near && Math.hypot(near.x - s.player.x, near.y - s.player.y) > guard - 0.5 && s.player.grounded) {
+            const m = Math.hypot(near.x, near.y) || 1;
+            psy.command({ type: 'teleport', x: near.x - (near.x / m) * 2, y: near.y - (near.y / m) * 2 });
+          }
+        }
         s = psy.advance(1);
         for (const e of psy.events()) if (e.type === 'hit') hits.push({ before: hp, after: s.hp });
         psy.clearEvents();

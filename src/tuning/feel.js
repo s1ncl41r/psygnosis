@@ -189,5 +189,8 @@ export const feel = {
     // (WO17) Rift rules: the defence setting (a light tick). A big dunk's rumble grows longer, up to maxMs.
     defenceSet: { strong: 0, weak: 0.2, ms: 60 },
     maxMs: 600,
+    // (WO19) The pitch: a trip's end, and a match won.
+    tripEnd: { strong: 0.2, weak: 0.4, ms: 120 },
+    matchWon: { strong: 0.6, weak: 0.8, ms: 400 },
   },
 };

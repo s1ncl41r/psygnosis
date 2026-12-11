@@ -1,8 +1,10 @@
 # Questions
 
 ## Test with the next big work order
-- rift.mjs and tuning.mjs after WO18 (not run): the new lane-guard test (a bumper on its post doesn't wind up with the player 6 from the post, does within 3), the hugger waiting on its post behind a still player and closing when the player backs up toward it, and the 13th Rift slider (lane guard).
 - WO18 in play: whether bumpers holding their lanes (laneGuard 3) and the hugger hanging back (trapBack 5) make the trip to the hole a readable contest.
+- The pitch in play (WO19): pitch.mjs proves the rules (trips, the clock, health, medals, the formation, the press, the ladder). Only playing shows whether 150 s, 24 spheres a trip and the five targets (25 to 52) are the right size, and whether each team plays differently.
+- The pitch's screens with a real pad (WO19): the card, the ladder and the result are driven by a faked pad in pitch.mjs (stick, south, east). Try the d-pad, the stick and the east button on real hardware.
+- New sounds and effects (WO19): matchStart (the long whistle), tripEnd, tripStart, matchWon, matchLost, medal (a chime per medal, 0.45 s apart); "Through!"; the defenders' pop out and back in between trips; the HUD's medal bar and the red clock. sound.mjs proves each plays; only a person can judge them. Rumble for tripEnd and matchWon needs a real pad.
 - Particles, rings, floating words, camera shake and hit-stop feel (WO3): look at each event once. A check can't judge these.
 - Rumble on a real pad (WO2, WO3): land, tackle, slam landing, denied, hit, tackle hit, bank, dunk. Needs a pad.
 - How the sounds sound (WO3): sound.mjs proves each one plays; only a person can say if it's good.
@@ -84,4 +86,15 @@
   - Under Rift rules the bank's floating word shows its value toward the target ("+10.5") where the points word was; the points still go to the score (value x 10 x streak). The dash and slam lines in the HUD read "carrying" and dim while you carry.
   - Switching Rift rules off in the panel changes disarming and the defence at once; the round's target changes from the next round.
   - Checks that test WO16's scoring or moves while carrying now run on #classic: carry, dunk, style, target, items (timed+classic) and creatures (its slam is pressed while carrying).
+- Four checks broke with WO18's lane guard, which ran no checks (found in WO19's full suite): runEnd, runRules, spheres and legs each waited for a bumper to charge a player standing more than 3 from the bumper's post, so it never wound up. Each now stands the player 2 inside the bumper's post (spheres: the carrier stands 4 from the hole, so the lane post is 1.8 away). The rule is as WO18 wrote it; only the checks changed.
+- The pitch from the start line (WO19): the camera sees about 28 units across, so the goal (63 away) is never on screen from the start, even with the 6-unit lead. It is inside the fog and the far plane (pitch.mjs checks that), so it shows as soon as you get within about 20 of it. If the goal should be in view sooner, a higher lead, a farther camera on the pitch, or a shorter pitch would do it.
+- WO19 choices:
+  - goal defenders' posts: the goal's own defenders (rim Leapers, lane bumpers, trapping huggers) take Rift carry posts against your line to the goal cut to rules.pitch.goalWatch (10) from it, so the last stand forms round the goal whether you're near or far. A beaten line's huggers trap behind where you really are. A beaten grabber chases the carrier as before.
+  - A line is beaten the moment the carrier is passBy (3) past its x; the line's defenders then run for their goal posts (in pitch.mjs, more than 3 units toward the goal within 1.5 s) and go back home in about 2.3 s once you're empty-handed.
+  - Between trips (the 1.2 s pause), bodies still fly but nobody acts: no input, no defender moves, no contacts, pickups or banks, and the clock stops. Then every defender is taken off and put back at its home (a pop out and a pop in), fresh.
+  - Spheres lost mid-trip (expired, carried out by a grabber) are replaced as on the round court; a bank's spheres aren't (the bank ends the trip, and the next trip scatters 24).
+  - The team's target and speed are read live from the tuning, so the panel's sliders apply at once. The pitch camera's lead is in the View group only.
+  - A new input action, back: the east button, Escape or Backspace. On the pitch's screens it goes back to the ladder (from the card or the result) and from the ladder to the card. Escape still pauses in play; east is still slam in play.
+  - On the pitch the old top-left score and streak are hidden: the match's score is the score. The old hud.score label ("SCORE") is now hud.scoreLabel, since the work order gave hud.score to "{score} / {target}".
+  - The ladder screen shows each team's playbook under its name. The ladder resets progress in checks (__psy.ladder.reset()), since check pages share storage.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

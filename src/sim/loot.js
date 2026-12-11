@@ -51,16 +51,24 @@ export function spawnBlock(W, at) {
   const ex = exits(W);
   let x;
   let y;
+  // (WO19) On the pitch spheres lie between pitch.loot.from and .to along it, edge from the side walls, away from
+  // the goal; on the round court, anywhere away from the centre.
+  const L = r.pitch.loot;
+  const pitch = W.mode === 'pitch';
+  const place = pitch
+    ? () => [rng.range(L.from, L.to), rng.range(-W.court.halfD + L.edge, W.court.halfD - L.edge)]
+    : () => randomSpot(W.court, rng, r.lootEdgeMargin);
+  const hole = pitch ? W.holes[0] : { x: 0, y: 0 };
   if (at) {
     [x, y] = at;
   } else {
     let n = 0;
     do {
-      [x, y] = randomSpot(W.court, rng, r.lootEdgeMargin);
+      [x, y] = place();
       n++;
     } while (
       n < r.lootPlaceTries &&
-      (Math.hypot(x, y) < r.lootAvoidBank || ex.some((e) => Math.hypot(x - e[0], y - e[1]) < r.lootAvoidExit))
+      (Math.hypot(x - hole.x, y - hole.y) < r.lootAvoidBank || ex.some((e) => Math.hypot(x - e[0], y - e[1]) < r.lootAvoidExit))
     );
   }
   const z = at && at.length > 2 ? at[2] : rng.range(r.lootDropHeight[0], r.lootDropHeight[1]);

@@ -311,7 +311,29 @@ export const rules = {
   // --- Modes ---
   // (WO8) 'run' is the loop: timed rounds and a home between them. The old run rules (one endless round,
   // health, heat, death) are 'endless': shelved, never offered, reachable with ?mode=endless.
-  modes: { offered: ['sandbox', 'run'], shelved: ['endless'] },
+  // (WO19) 'pitch': a one-way attack on a long pitch against a ladder of creature teams (src/sim/match.js).
+  modes: { offered: ['sandbox', 'run', 'pitch'], shelved: ['endless'] },
+  // (WO19) The pitch. x runs along it (-length/2 to +length/2), y across it. Rift rules are always on here.
+  pitch: {
+    length: 72,
+    width: 20,
+    start: [-32, 0], // where every trip starts, facing +x
+    goal: { x: 31, y: 0, r: 1.8 }, // the only hole: dunks and walk-ins as on the round court
+    time: 150, // the match clock, seconds (it only runs during play: not on the team card or between trips)
+    warnAt: 10, // the clock turns red and ticks in its last seconds
+    tripPause: 1.2, // seconds from a bank to the next trip's start
+    // Spheres scattered each trip between x from and to, at least edge from the side walls (kept off the goal by
+    // lootAvoidBank and the corners by lootAvoidExit); seeded with the loot stream.
+    loot: { count: 24, from: -27, to: 26, edge: 2 },
+    passBy: 3, // a line is beaten once a carrying player is this far past its x: its defenders drop back to the goal
+    pressRange: 6, // a holding grabber steps out to press a carrier within this of its home (and races you to spheres there)
+    // (WO19, my pick) The goal's last stand (goal defenders, and beaten lines dropping back) forms against the
+    // player's line to the goal, cut to this length: so it stands near the goal while you're far away, and is
+    // exactly the WO17 carry defence once you're within it.
+    goalWatch: 10,
+  },
+  // (WO19) Medals on a team: bronze at its target, silver and gold at these multiples of it.
+  teamsMedals: { silver: 1.3, gold: 1.6 },
   health: 5, // (WO3) run and endless
   hitDamage: 1,
   playerStart: [0, 3.4],

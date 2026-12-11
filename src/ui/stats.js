@@ -1,6 +1,7 @@
 // Run stats as labelled rows (all text from src/i18n/en.json), and as plain text to copy.
 import { t } from '../i18n/index.js';
 import { looks } from '../tuning/looks.js';
+import { riftOn } from '../sim/owned.js';
 
 export function statRows(W) {
   const s = W.stats;
@@ -8,8 +9,32 @@ export function statRows(W) {
   // (WO14) The giant's fist can end a run too.
   const endedId = s.endedBy?.why === 'giant' ? 'stats.endedGiant' : 'stats.endedCharged';
   const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried }) : t('stats.notEnded');
-  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox' }[s.mode];
+  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
+  // (WO19) The pitch's match: team, score against target, medal, trips, the best trip, and how it ended; then the
+  // shared rows below (dunks, spheres banked, stolen, hits, time).
+  if (s.mode === 'pitch' && W.match) {
+    const one = (v) => (Math.round(v * 10) / 10).toFixed(1);
+    const endedPitch = s.matchEnd === 'clock' ? t('stats.endedClock') : s.matchEnd === 'health' ? t('stats.endedHealth') : t('stats.notEnded');
+    rows.push(
+      [t('stats.team'), t(`team.${W.match.team}.name`)],
+      [t('stats.score'), t('hud.score', { score: one(W.match.score), target: W.team.target })],
+      [t('stats.medal'), s.medal ? t('medal.' + s.medal) : t('ladder.noMedal')],
+      [t('stats.trips'), W.match.trips.length],
+      [t('stats.bestTrip'), one(W.match.best)],
+      [t('stats.dunks'), s.dunks],
+      [t('stats.blocksBanked'), s.blocksBanked],
+      [t('stats.stolen'), s.stolen],
+      [t('stats.hits'), s.hits],
+      [t('stats.time'), secs(s.time)],
+      [t('stats.endedBy'), endedPitch],
+    );
+    const taken = Object.entries(s.pickups).filter(([, n]) => n > 0).map(([k, n]) => `${t(`pickup.${k}.name`)} ${n}`);
+    rows.push([t('stats.pickups'), taken.length ? taken.join(', ') : t('stats.boughtNone')]);
+    rows.push([t('stats.dunkValue'), s.dunkValue.toFixed(1)], [t('stats.walkValue'), s.walkValue.toFixed(1)], [t('stats.bounces'), s.bounces]);
+    rows.push([t('stats.moveModel', { model: t('stats.' + W.feel.moveModel) }), '']);
+    return rows;
+  }
   // The loop (WO8): rounds, both currencies, style banks by move, the buzzer's losses, what was bought.
   const names = (ids) => (ids.length ? ids.map((id) => (id === 'heal' ? t('pick.heal.name') : t(`shop.${id}.name`))).join(', ') : t('stats.boughtNone'));
   const twists = () => (W.run?.twists.length ? W.run.twists.map((id) => t(`twist.${id}.name`)).join(', ') : t('stats.boughtNone'));
@@ -49,7 +74,7 @@ export function statRows(W) {
     rows.push([t('stats.pickups'), taken.length ? taken.join(', ') : t('stats.boughtNone')], [t('stats.bowled'), s.bowled]);
   }
   // (WO17) Rift rules: target value from dunks and from walk-ins, and bounces off heads while carrying.
-  if (W.rules.rift?.on) {
+  if (riftOn(W)) {
     rows.push([t('stats.dunkValue'), s.dunkValue.toFixed(1)], [t('stats.walkValue'), s.walkValue.toFixed(1)], [t('stats.bounces'), s.bounces]);
   }
   rows.push(

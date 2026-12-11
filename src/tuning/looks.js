@@ -50,6 +50,8 @@ export const looks = {
     // the skin swatches and the defenders: where it starts (x, z), the gap between items; the effect rings sit
     // ringsDz in front of it, the frozen pick bursts burstsDz behind.
     wo16: { x: -14.6, z: -2.6, gap: 1.1, ringsDz: 1.2, burstsDz: -1.3 },
+    // (WO19) The pitch's markings: a short start line and a faint formation line side by side (x, z, gap, length).
+    pitchLines: { x: 13.2, z: 1.6, gap: 0.8, length: 3 },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
@@ -66,6 +68,10 @@ export const looks = {
   markWidth: 0.1,
   exitRadius: 1,
   markLift: 0.01,
+  // (WO19) The pitch's markings: a start line across the pitch `startLine` past rules.pitch.start, and a faint
+  // line (the moving hole's faint material) across it at each of the team's formation lines, markWidth wide.
+  // No centre ring or centre line: the pitch has one end to get to.
+  pitch: { startLine: 2 },
 
   playerRadius: 0.5,
   playerSegments: 32,
@@ -131,6 +137,8 @@ export const looks = {
       bowling: 0xffd23f,
       freeze: 0x9fe4ff,
     },
+    // (WO19) The pitch's medals: the HUD's marks and the screens' medal names.
+    medal: { bronze: 0xc98a4b, silver: 0xc8ccd4, gold: 0xf2c94c },
   },
   // (WO16) Glass loot: a fresnel fake (no real transmission). rim: fresnel strength and power; base: opacity in
   // the middle; spec: the highlight's strength and sharpness. core: the glowing core's radius (of the sphere)
@@ -208,6 +216,8 @@ export const looks = {
   camFollow: 4,
   // Seconds of player velocity the camera leads by.
   camLookAhead: 0.15,
+  // (WO19) On the pitch the camera's focus leads this far toward the goal (+x), so you see more of what's ahead.
+  pitchCam: { lead: 6 },
 
   maxPixelRatio: 2,
 

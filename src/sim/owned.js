@@ -24,7 +24,8 @@ export const effectOn = (W, kind) => (W.effects?.[kind] ?? 0) > 0;
 export const playerGravityScale = (W) => (effectOn(W, 'moon') ? W.rules.pickups.moon.gravity : 1);
 
 // (WO17) Rift rules: whether they're on, and whether the player is disarmed by them (carrying anything).
-export const riftOn = (W) => !!W.rules.rift?.on;
+// (WO19) Always on in the pitch, whatever rules.rift.on says (#classic only affects the run).
+export const riftOn = (W) => W.mode === 'pitch' || !!W.rules.rift?.on;
 export const disarmed = (W) => riftOn(W) && W.chain.length > 0;
 
 // (WO17) A bank's value under Rift rules: a walk-in's spheres are worth walkValue each; a dunk of n is worth
