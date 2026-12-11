@@ -15,9 +15,10 @@ export const feel = {
   // Below this speed (units per second) the player keeps its last facing.
   faceMinSpeed: 0.5,
 
-  // Movement model on the ground (WO10, a test): 'grip' (the default: velocity eases toward the stick at
-  // groundGrip) or 'momentum' (speed builds and bleeds off, turns curve, reversing plants the feet first).
-  moveModel: 'grip',
+  // Movement model on the ground (WO10): 'momentum' (the default since Sinclair's call after WO15: speed builds
+  // and bleeds off, turns curve, reversing plants the feet first) or 'grip' (WO1-WO15's default: velocity eases
+  // toward the stick at groundGrip; the tuning panel's checkbox switches back to it).
+  moveModel: 'momentum',
   // The momentum model's numbers (used only when moveModel is 'momentum'; air, tackle, slide, slam unchanged).
   momentum: {
     // Units/s² speeding up toward the stick: 0 to 9 takes about 0.38 s.

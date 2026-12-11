@@ -31,7 +31,8 @@ import { installCheckHook } from './checkHook.js';
 const params = new URLSearchParams(globalThis.location.search);
 // The hash holds words joined by '+', e.g. #dev+momentum (WO10).
 const hashWords = new Set(globalThis.location.hash.slice(1).split('+').filter(Boolean));
-// #momentum: the momentum movement test (WO10) from boot.
+// #momentum: the momentum movement (WO10) from boot. (It is the default now, so this changes nothing unless
+// feel.moveModel is set back to 'grip'.)
 if (hashWords.has('momentum')) feel.moveModel = 'momentum';
 // #giant: the shelved giant (WO14, shelved in WO15) back for a look, with the lower camera that shows him.
 if (hashWords.has('giant')) {

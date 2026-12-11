@@ -25,6 +25,7 @@
   - The check harness takes a hash (openGame's new `hash` option).
 - The shelved switch (WO15): with rules.giant.shelved on, the sim gives him no mood, acts or events; the view doesn't build him; the sandbox bar, tuning panel and run stats hide his parts; the art board still shows his row. Not looked at on screen.
 - #giant (WO15): sets shelved off and the WO14 camera (looks.camGiant: 35°, distance 22) at boot, and combines with other words (#dev+giant). Not tried in a browser.
+- Momentum movement on by default (after WO15, Sinclair's call): feel.moveModel is now 'momentum'. No checks ran. tuning.mjs was updated (the checkbox now starts ticked), not run. Every other check that moves the player on the ground (move, tackle, carry, dunk, steal, tackleHit, buttons, stamina, legs, creatures and more) was written and measured under grip and now runs under momentum: their ranges may need updating to the new behaviour. momentum.mjs sets the model itself, so it is unaffected. The bumper-aim question above (WO10) now applies to normal play.
 - The wind-up stat row (WO15): "Seconds winding up" should now show a number instead of "Seconds stats.state.windup: NaN s". Not looked at.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 

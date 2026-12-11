@@ -53,7 +53,8 @@ export default async function tuning(game) {
       return 2 + Object.keys(r.style.value).length + r.shop.items.length + 6;
     });
 
-    // (WO10) The Momentum movement checkbox: on sets feel.moveModel to 'momentum', off back to 'grip'.
+    // (WO10) The Momentum movement checkbox: off sets feel.moveModel to 'grip', on back to 'momentum' (the default
+    // since after WO15).
     const box = '#tune input[type=checkbox][data-table="feel"][data-key="moveModel"]';
     const model = () => page.evaluate(() => globalThis.__psy.tuning().feel.moveModel);
     const modelStart = await model();
@@ -114,7 +115,8 @@ export default async function tuning(game) {
     for (const key of ['accel', 'brake', 'turnSlow', 'turnFast', 'turnSpeedLoss', 'lineUpAngle', 'plantAngle', 'plantMinSpeed', 'plantBrake', 'plantExit']) {
       expect(sliders.some((s) => s.name === 'feel.momentum.' + key), `no Momentum slider for feel.momentum.${key}`);
     }
-    expect(modelStart === 'grip' && modelOn === 'momentum' && modelOff === 'grip', `momentum checkbox: ${modelStart} -> ${modelOn} -> ${modelOff}, want grip -> momentum -> grip`);
+    // Momentum is the default now: the first click turns it off (grip), the second back on.
+    expect(modelStart === 'momentum' && modelOn === 'grip' && modelOff === 'momentum', `momentum checkbox: ${modelStart} -> ${modelOn} -> ${modelOff}, want momentum -> grip -> momentum`);
     for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price',
       'shop.pal.price', 'shop.patchUp.priceStep', 'shop.draft.offer', 'shop.draft.rerollPrice', 'shop.draft.rerollStep', 'twists.firstRound', 'twists.every']) {
       expect(sliders.some((s) => s.name === 'rules.' + key), `no Loop slider for rules.${key}`);
