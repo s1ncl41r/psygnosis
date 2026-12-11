@@ -64,7 +64,8 @@ export function newStats(mode) {
     giantSlammed: 0,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
-    stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
+    // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
+    stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
   };
 }
 

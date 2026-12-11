@@ -276,7 +276,8 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
   }
 
   const camera = new THREE.PerspectiveCamera(looks.camFov, 1, looks.camNear, looks.camFar);
-  // (WO14) The board keeps its own tilt: the game's camera came down to 35° to show the giant.
+  // (WO14) The board keeps its own tilt (55°), whatever the game's camera does (WO14 lowered it for the giant;
+  // WO15 put it back, and #giant lowers it again).
   const tilt = THREE.MathUtils.degToRad(AB.camTiltDeg);
   const dist = art ? AB.creatureCamDistance : AB.camDistance;
   const at = art ? AB.creatureLookAt : AB.lookAt;

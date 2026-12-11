@@ -19,12 +19,14 @@ const BUTTONS = [
   ['sandbox.giantToggle', { type: 'giantToggle' }],
 ];
 
-// bar: the footer element. send(command): queue a command for the sim.
-export function createSandboxBar(bar, send) {
+// bar: the footer element. send(command): queue a command for the sim. rules: the rules table (WO15: the giant's
+// buttons aren't shown while he is shelved).
+export function createSandboxBar(bar, send, rules) {
   const label = document.createElement('span');
   label.textContent = t('sandbox.label');
   bar.appendChild(label);
-  for (const [id, command] of BUTTONS) {
+  const shown = BUTTONS.filter(([id]) => !(rules.giant.shelved && id.startsWith('sandbox.giant')));
+  for (const [id, command] of shown) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = t(id);

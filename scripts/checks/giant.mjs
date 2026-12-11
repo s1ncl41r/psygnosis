@@ -6,14 +6,16 @@
 //   loses slamDamage health, a player outside is unhurt; temper falls after.
 // - Meddle (bored): one more defender, dropped after its tell.
 // - The same seed and inputs twice give the same acts at the same ticks.
-// - Render: his eye shader patches all applied; at the 35° camera his eyes project inside the top half of the
+// - Render: his eye shader patches all applied; at his camera (looks.camGiant, 35°) his eyes project inside the top half of the
 //   screen with the player anywhere on the court.
 // Empty court (he doesn't act on his own there until setGiant turns auto on).
+// (WO15) He is shelved: the page opens with #giant, as a player would, which unshelves him and sets his camera
+// (looks.camGiant) at boot, so he is built and drawn.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function giant(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'giant' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
@@ -135,7 +137,9 @@ export default async function giant(game) {
         psy.advance(10);
         return { at: [x, y], ...psy.giant.settle(3) };
       });
+      const L = psy.tuning().looks;
       return {
+        camera: { tilt: L.camTiltDeg, distance: L.camDistance, giant: L.camGiant },
         sps, G, dunks, t0, quiet, gift, meddle, giftAgain, meddleAgain, slamIn, slamOut, screen,
         patches: psy.giant.patches(), perCompile: psy.giant.patchesPerCompile,
       };
@@ -143,6 +147,8 @@ export default async function giant(game) {
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     const { sps, G } = r;
+    expect(G.shelved === false && r.camera.tilt === r.camera.giant.tiltDeg && r.camera.distance === r.camera.giant.distance,
+      `#giant did not unshelve him (shelved ${G.shelved}) or set his camera (tilt ${r.camera.tilt}, distance ${r.camera.distance})`);
     const secs = (ticks) => (ticks / sps).toFixed(2);
 
     // Mood.

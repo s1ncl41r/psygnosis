@@ -176,6 +176,9 @@ export const rules = {
   // from -1 (delighted) through 0 (calm) to +1 (furious); his mood shows in his eyes before he acts
   // (src/sim/giant.js). Values named in WO14 are marked; the rest are the giant study's or new.
   giant: {
+    // (WO15) Shelved: his code, tuning and art are kept; #giant brings him back for a look. While shelved he
+    // feels nothing and does nothing, isn't built or drawn, and his buttons, tuning group and stats are hidden.
+    shelved: true,
     enabled: true, // (WO14) false: no acts, and he's gone from the dark (the sandbox's on/off button)
     drift: 0.04, // (WO14) temper eases toward 0 by this per second
     styleDelight: 0.015, // (WO14) temper falls by this x style value x blocks, on each style bank

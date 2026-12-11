@@ -206,6 +206,7 @@
   "stats.state.still": { "text": "standing still", "where": "Run stats state name", "note": "" },
   "stats.state.run": { "text": "running", "where": "Run stats state name", "note": "" },
   "stats.state.air": { "text": "in the air", "where": "Run stats state name", "note": "" },
+  "stats.state.windup": { "text": "winding up", "where": "Run stats state name (WO15)", "note": "The dash wind-up before the lunge (WO13)." },
   "stats.state.tackle": { "text": "lunging", "where": "Run stats state name", "note": "The tackle's lunge." },
   "stats.state.slide": { "text": "sliding", "where": "Run stats state name", "note": "" },
   "stats.state.slam": { "text": "slamming", "where": "Run stats state name", "note": "" },

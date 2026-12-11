@@ -49,13 +49,17 @@ export function statRows(W) {
     [t('stats.stolen'), s.stolen],
     [t('stats.expired'), s.expired],
     [t('stats.hits'), s.hits],
-    // (WO14) The giant.
-    [t('stats.giantGifts'), s.giantGifts],
-    [t('stats.giantMeddles'), s.giantMeddles],
-    [t('stats.giantSlams'), s.giantSlams],
-    [t('stats.giantSlammed'), s.giantSlammed],
-    [t('stats.endedBy'), ended],
   );
+  // (WO14) The giant; (WO15) not shown while he is shelved.
+  if (!W.rules.giant.shelved) {
+    rows.push(
+      [t('stats.giantGifts'), s.giantGifts],
+      [t('stats.giantMeddles'), s.giantMeddles],
+      [t('stats.giantSlams'), s.giantSlams],
+      [t('stats.giantSlammed'), s.giantSlammed],
+    );
+  }
+  rows.push([t('stats.endedBy'), ended]);
   // (WO10) The movement model at the end of the run, next to the seconds in each state.
   rows.push([t('stats.moveModel', { model: t('stats.' + W.feel.moveModel) }), '']);
   for (const [k, v] of Object.entries(s.stateTime)) {

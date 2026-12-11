@@ -89,7 +89,9 @@ export async function startGame() {
 // opts: { seed, scene: 'empty' | 'default', mode: 'sandbox' | 'run' }. An empty scene has nothing on the
 // court, so a check adds exactly what it needs.
 export async function openGame(game, opts = {}) {
-  const { seed = SEED, scene = 'empty', mode = 'sandbox' } = typeof opts === 'number' ? { seed: opts } : opts;
+  // hash: page hash words, e.g. 'giant' (WO15: the shelved giant is only built at boot, so a check that wants
+  // him opens the page with #giant, as a player would).
+  const { seed = SEED, scene = 'empty', mode = 'sandbox', hash = '' } = typeof opts === 'number' ? { seed: opts } : opts;
   const page = await game.browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -98,7 +100,7 @@ export async function openGame(game, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   const t0 = Date.now();
   try {
-    await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}`, { timeout: BOOT_MS });
+    await page.goto(`${game.url}?check&seed=${seed}&scene=${scene}&mode=${mode}${hash ? '#' + hash : ''}`, { timeout: BOOT_MS });
     await page.waitForFunction(() => globalThis.__psy, null, { timeout: Math.max(1, BOOT_MS - (Date.now() - t0)) });
   } catch {
     // Close it: a page left open keeps running in real time and slows every check after it.

@@ -67,7 +67,7 @@ export function startScheme(W, kind, forced = false) {
 
 // The sandbox's buttons: force an act now (still with its scheme and tell). Denied while one runs or he's off.
 export function forceAct(W, kind) {
-  if (!W.rules.giant.enabled || W.giant.act || !GIANT_ACTS.includes(kind)) {
+  if (W.rules.giant.shelved || !W.rules.giant.enabled || W.giant.act || !GIANT_ACTS.includes(kind)) {
     W.emit({ type: 'denied', action: 'giant', kind });
     return false;
   }
@@ -229,7 +229,8 @@ function watchCharges(W) {
 export function updateGiant(W, events, live) {
   const G = W.rules.giant;
   const g = W.giant;
-  if (!G.enabled) {
+  // (WO15) Shelved counts as switched off.
+  if (G.shelved || !G.enabled) {
     g.act = null;
     return;
   }

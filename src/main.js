@@ -1,6 +1,7 @@
 // Boots the game: input, sim, renderer, sound, UI, and the fixed-timestep loop that ties them together.
 // Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
-// #momentum turns on the momentum movement test; hash words combine with '+' (#dev+momentum);
+// #momentum turns on the momentum movement test; #giant brings back the shelved giant with his lower camera;
+// hash words combine with '+' (#dev+momentum, #dev+giant);
 // ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -32,6 +33,12 @@ const params = new URLSearchParams(globalThis.location.search);
 const hashWords = new Set(globalThis.location.hash.slice(1).split('+').filter(Boolean));
 // #momentum: the momentum movement test (WO10) from boot.
 if (hashWords.has('momentum')) feel.moveModel = 'momentum';
+// #giant: the shelved giant (WO14, shelved in WO15) back for a look, with the lower camera that shows him.
+if (hashWords.has('giant')) {
+  rules.giant.shelved = false;
+  looks.camTiltDeg = looks.camGiant.tiltDeg;
+  looks.camDistance = looks.camGiant.distance;
+}
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const stage = $('stage');
@@ -87,7 +94,7 @@ async function bootGame() {
   const tuning = createTuningPanel(stage, $('tuneBtn'), tables, () => (W.mode === 'sandbox' ? statsText(W, tables) : null));
   const over = createRunOver(stage, () => start(W.mode));
   const home = createHome(stage, (command) => W.commands.push(command));
-  createSandboxBar($('sandbox'), (command) => W.commands.push(command));
+  createSandboxBar($('sandbox'), (command) => W.commands.push(command), rules);
   const dev = hashWords.has('dev') ? createDevScreen(document) : null;
   if (dev) tuning.show(true);
 

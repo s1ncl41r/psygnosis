@@ -153,7 +153,9 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
   panel.hidden = true;
   stage.appendChild(panel);
 
-  for (const [group, sliders] of [...GROUPS, loopGroup(tables.rules)]) {
+  // (WO15) The Giant group isn't shown while he is shelved.
+  const groups = GROUPS.filter(([group]) => !(group === 'tune.giant' && tables.rules.giant.shelved));
+  for (const [group, sliders] of [...groups, loopGroup(tables.rules)]) {
     const h = document.createElement('h2');
     h.textContent = t(group);
     panel.appendChild(h);

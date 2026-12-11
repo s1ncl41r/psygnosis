@@ -18,8 +18,20 @@
 - Stamina, the air dash and the Leaper in play (WO12): buttons.mjs, stamina.mjs and leaper.mjs prove the rules; only playing shows whether three jumps then a wait feels right, whether the air dash is useful without being too strong, and whether a coiled Leaper reads as "don't jump here" in time.
 - New sounds and effects (WO12): airDash, winded, coil, leap, swat; the air dash puff, the leap and swat bursts, "Swatted!", the stamina ring and its red flash. sound.mjs proves each plays; only a person can judge them. Rumble for airDash and swat needs a real pad.
 - The dash wind-up in play (WO13): only playing shows whether 0.12 s reads as a charge or as lag. Its sound, dust, crouch and lean-back are unjudged.
-- The giant in play (WO14): giant.mjs proves his mood, acts, timings and where his eyes sit; only playing shows whether the scheming eyes read as a warning in time, whether the reach and the fist hide too much of the court, and whether his reactions (nod, grin, wince, laugh, skeptic, double take, awe, sad) land at the right moments. His six sounds (giantHum, giantLaugh, giantGrowl, giantReach, giantGift, giantSlam) are unjudged, and rumble for giantSlam and giantGift needs a real pad.
+- Checks after WO15 (giant shelved, camera back up), none run:
+  - giant.mjs now opens its page with #giant (unshelved, his camera) and checks that #giant did both.
+  - tell.mjs runs the bumper part on the game as played (giant shelved: no acts), and its giant part on a second #giant page, so it takes about twice as long.
+  - tuning.mjs expects no Giant controls in the panel (1 + 8 fewer) and keeps the Camera tilt slider.
+  - The check harness takes a hash (openGame's new `hash` option).
+- The shelved switch (WO15): with rules.giant.shelved on, the sim gives him no mood, acts or events; the view doesn't build him; the sandbox bar, tuning panel and run stats hide his parts; the art board still shows his row. Not looked at on screen.
+- #giant (WO15): sets shelved off and the WO14 camera (looks.camGiant: 35°, distance 22) at boot, and combines with other words (#dev+giant). Not tried in a browser.
+- The wind-up stat row (WO15): "Seconds winding up" should now show a number instead of "Seconds stats.state.windup: NaN s". Not looked at.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
+
+## Shelved
+- The giant (WO14, shelved in WO15; #giant brings him back for a look). For when he returns:
+  - In play: giant.mjs proves his mood, acts, timings and where his eyes sit; only playing shows whether the scheming eyes read as a warning in time, whether the reach and the fist hide too much of the court, and whether his reactions (nod, grin, wince, laugh, skeptic, double take, awe, sad) land at the right moments. His six sounds (giantHum, giantLaugh, giantGrowl, giantReach, giantGift, giantSlam) are unjudged, and rumble for giantSlam and giantGift needs a real pad.
+  - The WO14 notes under "For Sinclair" (his row on screen, how rarely he gets delighted or furious, the look changes from the study, his reactions) still stand.
 
 ## For Sinclair
 - Grabber grace (WO3): a grabber steals from within touching range, so in the greybox's rules it would drop the block on the very next step. I added rules.grabber.stealGrace (0.35 s) during which touching it doesn't count. Keep it, change it, or remove it?

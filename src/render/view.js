@@ -81,7 +81,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const skins = art ? createSkins(creatures) : null;
   const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins) : null;
   // (WO14) The giant beyond the far rim: eyes, a blurred face and a glove. His own materials, never fogged.
-  const giant = giantLooks ? createGiant(scene, { giant: giantLooks, rules, looks }, mats, createGiantMaterials(giantLooks)) : null;
+  // (WO15) Shelved: not built at all (#giant unshelves him at boot).
+  const giant = giantLooks && !rules.giant.shelved ? createGiant(scene, { giant: giantLooks, rules, looks }, mats, createGiantMaterials(giantLooks)) : null;
   const giantKey = new THREE.Vector3(...looks.labScene.key.from);
   const keyDir = new THREE.Vector3();
   const crown = new THREE.Vector3();

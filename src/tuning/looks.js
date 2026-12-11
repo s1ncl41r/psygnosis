@@ -138,9 +138,10 @@ export const looks = {
   // Camera: distance from its target, tilt down from horizontal (degrees), vertical field of view (degrees).
   // (WO14) The camera comes down so the giant beyond the far rim can be seen, and pulls back a little so the
   // court stays readable at the lower angle.
-  camDistance: 22, // (WO14, was 19; WO12 was 17)
-  camTiltDeg: 35, // (WO14)
-  camTiltDegShelved: 55, // the tilt before WO14: set camTiltDeg back to it to look steeply down again
+  camDistance: 19, // (WO15: back from WO14's 22; WO12 was 17)
+  camTiltDeg: 55, // (WO15: back from WO14's 35)
+  // (WO15) The WO14 camera that shows the giant, shelved: used only by #giant.
+  camGiant: { tiltDeg: 35, distance: 22 },
   camFov: 45,
   camNear: 0.1,
   camFar: 200,
