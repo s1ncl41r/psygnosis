@@ -192,6 +192,14 @@ export const sound = {
       { note: 12, d: 0.3, wave: 'sine', vol: 0.14 },
       { note: 16, d: 0.4, wave: 'sine', vol: 0.14, delay: 0.12 },
     ],
+    // (WO20) Three touches: out (the third touch), a new attempt's whistle, and the carried load reaching a medal's
+    // load (silver or gold as a dunk). A touch itself uses hit.
+    out: [
+      { noise: 0.3, vol: 0.5, freq: 600 },
+      { tone: 200, d: 0.35, wave: 'square', vol: 0.12, slide: 0.4 },
+    ],
+    retry: [{ tone: 1800, d: 0.1, wave: 'sine', vol: 0.07, slide: 0.95 }],
+    medalLoad: [{ note: 9, d: 0.12, wave: 'triangle', vol: 0.1 }],
   },
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,

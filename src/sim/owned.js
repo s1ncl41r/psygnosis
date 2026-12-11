@@ -28,6 +28,10 @@ export const playerGravityScale = (W) => (effectOn(W, 'moon') ? W.rules.pickups.
 export const riftOn = (W) => W.mode === 'pitch' || !!W.rules.rift?.on;
 export const disarmed = (W) => riftOn(W) && W.chain.length > 0;
 
+// (WO20) Three touches and one score: whether this pitch match plays it (rules.sudden.on when the match was made,
+// so the tuning panel's switch takes effect at the next match).
+export const suddenOn = (W) => !!W.match?.sudden;
+
 // (WO17) A bank's value under Rift rules: a walk-in's spheres are worth walkValue each; a dunk of n is worth
 // n x (1 + loadBonus x (n - 1)). Without Rift, the sphere count.
 export function bankValue(W, n, dunk) {

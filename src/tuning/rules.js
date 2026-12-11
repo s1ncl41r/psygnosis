@@ -334,6 +334,18 @@ export const rules = {
   },
   // (WO19) Medals on a team: bronze at its target, silver and gold at these multiples of it.
   teamsMedals: { silver: 1.3, gold: 1.6 },
+  // (WO20) On the pitch, three touches and one score: any score wins, and a big dunk earns the medal (a dunk of the
+  // team's silver or gold load). Any touch from a defender hurts unless you're attacking. Every attempt starts
+  // full and the same. `on: false` is the WO19 match (trips, a clock, five health), reachable with #trips.
+  sudden: {
+    on: true,
+    hits: 3, // touches an attempt can take; the last one is "out"
+    outPause: 0.6, // seconds from "out" to the retry (the out's hit-stop counts inside it)
+    grabberHurts: false, // a grabber's touch only steals; true: it costs a touch too
+    // Spheres scattered at each attempt (the same places every attempt: seeded from the team's id), between x from
+    // and to, at least edge from the side walls, so the big loads sit among the defences.
+    loot: { count: 20, from: -26, to: 24, edge: 2 },
+  },
   health: 5, // (WO3) run and endless
   hitDamage: 1,
   playerStart: [0, 3.4],

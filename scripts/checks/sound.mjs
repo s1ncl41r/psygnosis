@@ -23,6 +23,8 @@ const IDS = [
   'defenceSet', 'disarmed', 'armed', 'bounce',
   // WO19 (the pitch: the match's whistle, a trip's end and start, the match won or lost, a chime per medal)
   'matchStart', 'tripEnd', 'tripStart', 'matchWon', 'matchLost', 'medal',
+  // WO20 (three touches: out, a new attempt, the carried load reaching a medal's load)
+  'out', 'retry', 'medalLoad',
 ];
 
 export default async function sound(game) {

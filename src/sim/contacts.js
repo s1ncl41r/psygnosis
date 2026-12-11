@@ -1,10 +1,23 @@
 // Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
-import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
-import { disarmed, effectOn, ownedCount, owns } from './owned.js';
+import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, swatTouch, wave } from './actions.js';
+import { disarmed, effectOn, ownedCount, owns, suddenOn } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// (WO20) The pitch's three touches: whether touching defender a hurts now. Not while safe after a touch
+// (rules.hitSafe), not from a dizzy or leaving defender, not from a grabber (unless rules.sudden.grabberHurts: its
+// touch only steals), not while attacking (the dash's lunge and slide, or a slam; disarmed by carrying, the dash
+// is only a dodge, so it doesn't count), and not on its head (a head is a step, not a touch: the player's centre
+// above the defender's middle). pcz: the player's centre height.
+function touchHurts(W, a, pcz) {
+  const p = W.player;
+  if (!suddenOn(W) || p.safe > 0 || a.dizzy > 0 || a.leaving || a.latched) return false;
+  if (a.type === 'grabber' && !W.rules.sudden.grabberHurts) return false;
+  if (!disarmed(W) && (p.phase === 'tackle' || p.phase === 'slide' || p.slamming)) return false;
+  return pcz <= a.z + a.r * 0.5;
+}
 
 // Tackle hit: thrown and dizzy, once per tackle.
 function tackleHit(W, d, cx, cy) {
@@ -66,6 +79,11 @@ export function updateContacts(W, actions) {
       p.leaperSafe <= 0 && pd < a.r + p.radius + r.touchReach
     ) {
       swat(W, a);
+      // (WO20) On the pitch's three touches the swat costs a touch as well.
+      if (suddenOn(W) && p.safe <= 0) {
+        swatTouch(W, a);
+        if (W.over) return;
+      }
       continue;
     }
 
@@ -118,7 +136,19 @@ export function updateContacts(W, actions) {
         hitStop(W, W.feel.hitStop.tackleHit);
         continue;
       }
-      if (a.type === 'hugger' && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
+      // (WO20) Three touches: any touch from a defender hurts (a charging bumper's too: the same 1), unless
+      // you're attacking. A hugger hurts instead of latching.
+      if (touchHurts(W, a, pc.z)) {
+        const charge = a.st === 'charge';
+        if (charge) {
+          a.st = 'stalk';
+          a.cd = r.bumper.hitCooldown;
+        }
+        hurt(W, a, { charge, why: 'touched' });
+        if (W.over) return;
+        continue;
+      }
+      if (a.type === 'hugger' && !suddenOn(W) && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
         a.latched = true;
         W.physics.setGhost(a.body, true);
         a.tm = r.hugger.clingTime;
@@ -132,7 +162,8 @@ export function updateContacts(W, actions) {
         daze(W, a, r.grabber.dropDizzy, null);
         fling(W, a, p.x, p.y, r.grabber.dropThrow, r.grabber.dropUp);
       }
-      if (a.st === 'charge' && p.safe <= 0) {
+      // (WO20) On the pitch's three touches the touch rule above has already judged a charge.
+      if (a.st === 'charge' && p.safe <= 0 && !suddenOn(W)) {
         a.st = 'stalk';
         a.cd = r.bumper.hitCooldown;
         hurt(W, a);

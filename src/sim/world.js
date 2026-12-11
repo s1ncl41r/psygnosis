@@ -21,7 +21,9 @@ import { palContacts, settlePals, updatePals } from './pal.js';
 import { forceAct, newGiant, updateGiant } from './giant.js';
 import { PICKUP_KINDS, dropPickup, resetPickupClock, spawnPickup, updatePickups } from './pickups.js';
 import { disarmed, riftOn } from './owned.js';
-import { endMatch, newMatch, placeTeam, scatterLoot, startMatch, updateMatch } from './match.js';
+import {
+  endMatch, matchFrozenStep, matchOnTouch, matchOut, matchRestart, newMatch, placeTeam, scatterLoot, startMatch, updateMatch,
+} from './match.js';
 import { scatter } from './actions.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on
@@ -98,6 +100,15 @@ export function newStats(mode) {
     medal: null,
     matchEnd: null,
     endedBy: null,
+    // (WO20) Three touches: attempts made, outs, touches taken by defender type; the winning score's load, whether
+    // it was a dunk, its attempt's time and touches.
+    attempts: 1,
+    outs: 0,
+    touchedBy: {},
+    winLoad: 0,
+    winDunk: false,
+    winTime: 0,
+    winTouches: 0,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
     stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
@@ -182,8 +193,16 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     defence: { stance: 'zone', pending: null, t: 0, posts: new Map() },
   };
   W.emit = (e) => W.events.push({ ...e, tick: W.tick });
-  W.endRun = (why, carried) => {
+  // (WO20) Three touches: health is the touches an attempt can take.
+  if (W.match?.sudden) W.hp = W.maxHp = rules.sudden.hits;
+  // by: (WO20) what did it (a defender), if anything.
+  W.endRun = (why, carried, by) => {
     W.stats.endedBy = { why, carried };
+    // (WO20) On the pitch's three touches the last touch is out: a retry, not the end.
+    if (W.match?.sudden) {
+      matchOut(W, by, carried);
+      return;
+    }
     // (WO19) On the pitch, health running out ends the match.
     if (W.match) {
       endMatch(W, 'health');
@@ -192,6 +211,8 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     W.over = true;
     W.emit({ type: 'runOver', why, carried });
   };
+  // (WO20) A touch taken (counted on the pitch's three touches).
+  W.onTouch = (d) => matchOnTouch(W, d);
   W.onJump = () => {
     W.stats.jumps++;
     for (const q of W.defenders) if (q.latched) q.tm -= rules.hugger.jumpShortens;
@@ -345,6 +366,7 @@ export function isFrozen(W) {
 // One frozen step of hit-stop: time stands still, nothing moves, no input is used.
 export function freezeStep(W) {
   W.hitStopSteps--;
+  matchFrozenStep(W);
   holdStill(W);
   W.tick++;
 }
@@ -370,9 +392,12 @@ export function stepWorld(W, actions) {
     W.tick++;
     return;
   }
+  // (WO20) The restart action: a new attempt at the end of this step (the pitch's three touches), where the out's
+  // retry happens too, so the fresh court is seen exactly as placed.
+  const restart = !!actions.restartPressed;
   // (WO19) Between trips the court settles (bodies still fly) but nobody acts: no input, no defender moves, no
-  // contacts, pickups or banks; the reset then puts everything back.
-  const between = W.match?.phase === 'reset';
+  // contacts, pickups or banks; the reset then puts everything back. (WO20) Likewise after an out.
+  const between = W.match?.phase === 'reset' || W.match?.phase === 'out';
   if (between) actions = STILL;
   const { rules } = W;
   const carry = W.chain.length;
@@ -421,6 +446,7 @@ export function stepWorld(W, actions) {
   // (WO19) The match: its clock, and the reset between trips.
   if (W.match) {
     updateMatch(W);
+    if (restart) matchRestart(W);
     if (W.over) {
       updateGiant(W, W.events.slice(mark), false);
       W.tick++;
@@ -470,8 +496,10 @@ export function snapshot(W) {
     hp: W.hp,
     maxHp: W.maxHp,
     run: W.run ? JSON.parse(JSON.stringify(W.run)) : null,
-    // (WO19) The pitch's match, with the team's target, speed and medal scores now.
-    match: W.match ? { ...JSON.parse(JSON.stringify(W.match)), target: W.team.target, speed: W.team.speed } : null,
+    // (WO19) The pitch's match, with the team's target and speed now; (WO20) and its silver and gold loads.
+    match: W.match
+      ? { ...JSON.parse(JSON.stringify(W.match)), target: W.team.target, speed: W.team.speed, silver: W.team.silver, gold: W.team.gold }
+      : null,
     chain: W.chain.slice(),
     player: {
       x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,

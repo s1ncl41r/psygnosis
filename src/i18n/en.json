@@ -1,9 +1,9 @@
 {
   "title": { "text": "Psygnosis", "where": "Browser tab title, and the top bar", "note": "The game's name. Keep it short; it shows in the tab." },
   "hint.controls": {
-    "text": "Move: left stick or WASD · Jump: south button or Space (hold for height) · Dash (air dash in the air): west button, or Shift or J · Slam (in the air): east button or K · Pause: Start or Esc",
+    "text": "Move: left stick or WASD · Jump: south button or Space (hold for height) · Dash (air dash in the air): west button, or Shift or J · Slam (in the air): east button or K · Pause: Start or Esc · Restart (pitch): Select or R",
     "where": "Top bar, after the title",
-    "note": "Grey-box control reminder (WO12: dash and slam on separate buttons). South, west and east are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X), east slams (B). Keep the key and button names if you translate."
+    "note": "Grey-box control reminder (WO12: dash and slam on separate buttons). South, west and east are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X), east slams (B). Select is the View button on an Xbox pad (WO20: it restarts an attempt on the pitch). Keep the key and button names if you translate."
   },
   "pause.title": { "text": "Paused", "where": "Middle of the screen while paused", "note": "One word. Shown over the frozen court." },
 
@@ -401,5 +401,40 @@
   "tune.pitchTripPause": { "text": "Pause between trips", "where": "Tuning slider (WO19)", "note": "" },
   "tune.teamTarget": { "text": "This team's target", "where": "Tuning slider (WO19)", "note": "The team being played; silver and gold follow it." },
   "tune.teamSpeed": { "text": "This team's speed", "where": "Tuning slider (WO19)", "note": "Multiplies the defenders' speed, for the team being played." },
-  "tune.pitchCamLead": { "text": "Camera leads toward the goal", "where": "Tuning slider, View group (WO19)", "note": "The pitch only." }
+  "tune.pitchCamLead": { "text": "Camera leads toward the goal", "where": "Tuning slider, View group (WO19)", "note": "The pitch only." },
+  "word.out": { "text": "Out!", "where": "Floating word at the player (WO20)", "note": "The third touch on the pitch: the attempt is over and a new one starts at once. Danger style." },
+  "hud.attempt": { "text": "Attempt {n}", "where": "HUD top centre on the pitch, under the timer (WO20)", "note": "{n}: this attempt at the team (a new one after three touches, or a restart)." },
+  "hud.medalLoads": { "text": "Silver: dunk {s} · Gold: dunk {g}", "where": "HUD top centre on the pitch, under the attempt (WO20)", "note": "{s}, {g}: how many spheres a dunk needs for silver and gold. Any score is bronze." },
+  "hud.time": { "text": "{s}", "where": "HUD top centre on the pitch, big: the attempt's timer (WO20)", "note": "{s}: seconds since the attempt began, one decimal. Counts up." },
+  "card.rules": { "text": "Any score wins · {hits} touches", "where": "Team card, under the playbook (WO20)", "note": "{hits}: touches an attempt can take (3). A touch from a defender hurts unless you're attacking." },
+  "card.loads": { "text": "Dunk {n}", "where": "Team card, after a medal name: the dunk load it needs (WO20)", "note": "{n}: spheres. Bronze reads \"any score\" instead (card.anyScore)." },
+  "card.anyScore": { "text": "any score", "where": "Team card, after the bronze medal name (WO20)", "note": "Any bank or dunk with at least one sphere earns bronze." },
+  "card.bestLoad": { "text": "Best load: {n}", "where": "Team card, your best on this team (WO20)", "note": "{n}: the most spheres in a winning score." },
+  "card.bestTime": { "text": "Best time: {s} s", "where": "Team card and ladder, your best on this team (WO20)", "note": "{s}: the fastest winning attempt, one decimal." },
+  "card.bestMedal": { "text": "Best medal: {medal}", "where": "Team card, your best on this team (WO20)", "note": "" },
+  "over.dunked": { "text": "Dunked {n}", "where": "Match result, under the heading (WO20)", "note": "{n}: spheres in the winning dunk." },
+  "over.walked": { "text": "Walked in {n}", "where": "Match result, under the heading (WO20)", "note": "{n}: spheres in the winning walk-in (a walk-in is always bronze)." },
+  "over.time": { "text": "{s} s", "where": "Match result (WO20)", "note": "{s}: the winning attempt's time, one decimal." },
+  "over.attempts": { "text": "Attempts: {n}", "where": "Match result (WO20)", "note": "{n}: attempts it took this match, the winning one included." },
+  "over.touches": { "text": "Touches: {n}", "where": "Match result (WO20)", "note": "{n}: touches taken in the winning attempt." },
+  "over.again": { "text": "Try again", "where": "Match result button (WO20)", "note": "Plays this team again, for a better medal or time. The restart button (Select or R) does the same." },
+  "over.suddenKeys": { "text": "South button, Space or Enter: go on · Select or R: try again · East button or Esc: the ladder", "where": "Match result, under the buttons (WO20)", "note": "Keep the key and button names if you translate." },
+  "ladder.spheres": { "text": "Spheres: {n}", "where": "Ladder screen and match result (WO20)", "note": "{n}: every sphere brought in by a winning score, kept for what they'll buy later." },
+  "ladder.won": { "text": "{medal} · {s} s", "where": "Ladder row, a beaten team (WO20)", "note": "{medal}: the best medal on it; {s}: the best time, one decimal." },
+  "stats.attempts": { "text": "Attempts", "where": "Match stats row (WO20)", "note": "Attempts at this team in this match." },
+  "stats.touchedBy": { "text": "Touched by a {kind}", "where": "Match stats row, one per defender type (WO20)", "note": "{kind}: the defender type's name (stats.kind.*). Touches taken across every attempt." },
+  "stats.kind.bumper": { "text": "bumper", "where": "Match stats, a defender type (WO20)", "note": "" },
+  "stats.kind.grabber": { "text": "grabber", "where": "Match stats, a defender type (WO20)", "note": "" },
+  "stats.kind.hugger": { "text": "hugger", "where": "Match stats, a defender type (WO20)", "note": "" },
+  "stats.kind.leaper": { "text": "Leaper", "where": "Match stats, a defender type (WO20)", "note": "" },
+  "stats.matchTime": { "text": "Time", "where": "Match stats row (WO20)", "note": "The winning attempt's time." },
+  "stats.load": { "text": "Load", "where": "Match stats row (WO20)", "note": "The winning score: \"Dunked n\" or \"Walked in n\"." },
+  "stats.touches": { "text": "Touches taken", "where": "Match stats row (WO20)", "note": "In the winning attempt." },
+  "tune.sudden": { "text": "Three touches, one score", "where": "Tuning checkbox, Pitch group (WO20)", "note": "Off: the WO19 match (trips, a clock, five health). Applies from the next match." },
+  "tune.suddenHits": { "text": "Touches per attempt", "where": "Tuning slider, Pitch group (WO20)", "note": "Applies from the next attempt." },
+  "tune.suddenOutPause": { "text": "Pause after out", "where": "Tuning slider, Pitch group (WO20)", "note": "Seconds from the third touch to the retry." },
+  "tune.suddenGrabberHurts": { "text": "Grabbers hurt too", "where": "Tuning checkbox, Pitch group (WO20)", "note": "Off: a grabber's touch only steals." },
+  "tune.suddenLoot": { "text": "Spheres per attempt", "where": "Tuning slider, Pitch group (WO20)", "note": "Applies from the next attempt." },
+  "tune.teamSilver": { "text": "This team's silver load", "where": "Tuning slider, Pitch group (WO20)", "note": "Spheres a dunk needs for silver, for the team being played." },
+  "tune.teamGold": { "text": "This team's gold load", "where": "Tuning slider, Pitch group (WO20)", "note": "Spheres a dunk needs for gold, for the team being played." }
 }

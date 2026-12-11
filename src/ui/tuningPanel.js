@@ -142,8 +142,17 @@ const loopGroup = (rules) => {
 
 // (WO19) The pitch: the match clock, spheres per trip, when a line counts as beaten, a grabber's press range, the
 // pause between trips; and the current team's target and speed (tables.teams, by index). The camera's lead
-// toward the goal is in the View group.
+// toward the goal is in the View group. (WO20) First: three touches and one score (on/off, from the next match),
+// touches per attempt, the out pause, whether grabbers hurt, spheres per attempt, and the team's silver and gold
+// loads.
 const pitchGroup = (i) => [
+  ['tune.sudden', 'rules', 'sudden.on', { off: false, on: true }],
+  ['tune.suddenHits', 'rules', 'sudden.hits', 1, 6, 1],
+  ['tune.suddenOutPause', 'rules', 'sudden.outPause', 0, 1.5, 0.05],
+  ['tune.suddenGrabberHurts', 'rules', 'sudden.grabberHurts', { off: false, on: true }],
+  ['tune.suddenLoot', 'rules', 'sudden.loot.count', 5, 40, 1],
+  ['tune.teamSilver', 'teams', `${i}.silver`, 1, 20, 1],
+  ['tune.teamGold', 'teams', `${i}.gold`, 1, 20, 1],
   ['tune.pitchTime', 'rules', 'pitch.time', 30, 300, 5],
   ['tune.pitchLoot', 'rules', 'pitch.loot.count', 5, 60, 1],
   ['tune.pitchPassBy', 'rules', 'pitch.passBy', 0, 8, 0.5],

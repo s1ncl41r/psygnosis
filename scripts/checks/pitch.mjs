@@ -13,12 +13,13 @@
 //   the start line.
 // - The ladder: beating team 1 unlocks team 2; losing keeps you on team 1; progress survives a reload; a storage
 //   failure doesn't crash (progress lasts for the session).
+// (WO20) This is the WO19 match (trips, a clock, five health), shelved behind #trips: every page opens with it.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
-// Open the pitch on a known ladder (pages share storage) and a given team, its card up.
+// Open the pitch (#trips) on a known ladder (pages share storage) and a given team, its card up.
 async function pitchPage(game, team = 'bouncers', scene = 'default') {
-  const g = await openGame(game, { mode: 'pitch', scene });
+  const g = await openGame(game, { mode: 'pitch', scene, hash: 'trips' });
   await g.page.evaluate((team) => {
     globalThis.__psy.ladder.reset();
     globalThis.__psy.restart('pitch', team);
@@ -93,7 +94,7 @@ async function sim(game) {
       };
 
       // --- Formation: a carrier 4 past the line; then empty-handed ---
-      const lineX = T.teams[0].lines[0].x;
+      const lineX = T.teams[0].trips.lines[0].x;
       psy.command({ type: 'teleport', x: -30, y: 8 });
       psy.advance(10);
       pickUpRow(1);
@@ -347,7 +348,7 @@ async function noStorage(game) {
       const bad = () => { throw new Error('storage off'); };
       Object.defineProperty(globalThis, 'localStorage', { get: bad, configurable: true });
     });
-    await page.goto(`${game.url}?check&scene=empty&mode=pitch`);
+    await page.goto(`${game.url}?check&scene=empty&mode=pitch#trips`);
     await page.waitForFunction(() => globalThis.__psy);
     const r = await page.evaluate((START) => {
       const psy = globalThis.__psy;

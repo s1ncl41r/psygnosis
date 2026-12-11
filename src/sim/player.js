@@ -6,7 +6,7 @@
 import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
-import { disarmed, effectOn, playerGravityScale } from './owned.js';
+import { disarmed, effectOn, playerGravityScale, suddenOn } from './owned.js';
 
 // windup (WO13): the short charge between the dash press and the tackle.
 export const PHASE = Object.freeze({ none: 'none', windup: 'windup', tackle: 'tackle', slide: 'slide' });
@@ -102,7 +102,8 @@ function startTackle(W, p, move) {
   p.facing = Math.atan2(dir[1], dir[0]);
   p.hitThisTackle = [];
   p.planting = false;
-  p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
+  // (WO20) On the pitch's three touches a disarmed dash (carrying) is only a dodge: it isn't safe from touches.
+  if (!(suddenOn(W) && disarmed(W))) p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
   W.emit({ type: 'tackle', dir: [dir[0], dir[1]], x: p.x, y: p.y });
   // A tackle throws off anything clinging on.
   W.onTackleStart(p);

@@ -20,6 +20,9 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
       status: (i) => ladder.status(i),
       nextIndex: () => ladder.nextIndex(),
       reset: () => ladder.reset(),
+      // (WO20) The saved sphere total, and the best on a team.
+      spheres: () => ladder.spheres(),
+      best: (id) => ladder.best(id),
     },
     // (WO19) The pitch's screens: which view is up ('card', 'ladder', 'over' or null), the chosen row, every row.
     pitchScreens: () => ({ view: screens.view, selected: screens.selected, rows: screens.rows }),

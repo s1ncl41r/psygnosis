@@ -187,6 +187,25 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     scene.add(line);
   });
 
+  // (WO20) Three touches: a defender's touch ring, then the out and medal-load bursts, frozen.
+  const T20 = AB.wo20;
+  const touchMat = mats.impactRing.clone();
+  touchMat.opacity = looks.sudden.touchRing.opacity;
+  const touch = buildRing(looks, { to: T20.ringR + rules.touchReach, width: looks.sudden.touchRing.width }, touchMat);
+  touch.position.set(T20.x, touch.position.y, T20.z);
+  scene.add(touch);
+  [looks.bursts.out, looks.bursts.medalLoad].forEach((spec, k) => {
+    const g = new THREE.BoxGeometry(looks.particles.size, looks.particles.size, looks.particles.size);
+    for (let i = 0; i < spec.count; i++) {
+      const m = new THREE.Mesh(g, mats[spec.mat]);
+      const a = (i / spec.count) * Math.PI * 2;
+      const r = 0.3 + (i % 3) * 0.2;
+      m.position.set(T20.x + (k + 1) * T20.gap + Math.cos(a) * r, spec.at * 0.5 + (i % 3) * 0.12, T20.z + Math.sin(a) * r);
+      m.rotation.set(a, a * 2, 0);
+      scene.add(m);
+    }
+  });
+
   // Rings at half expansion, and a frozen burst of particles.
   const ringSpecs = [looks.rings.land, looks.rings.trampoline, looks.rings.slamLand, looks.rings.bank];
   let rx = -10;

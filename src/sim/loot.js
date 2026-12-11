@@ -53,7 +53,8 @@ export function spawnBlock(W, at) {
   let y;
   // (WO19) On the pitch spheres lie between pitch.loot.from and .to along it, edge from the side walls, away from
   // the goal; on the round court, anywhere away from the centre.
-  const L = r.pitch.loot;
+  // (WO20) Three touches and one score scatters its own way (rules.sudden.loot).
+  const L = W.match?.sudden ? r.sudden.loot : r.pitch.loot;
   const pitch = W.mode === 'pitch';
   const place = pitch
     ? () => [rng.range(L.from, L.to), rng.range(-W.court.halfD + L.edge, W.court.halfD - L.edge)]

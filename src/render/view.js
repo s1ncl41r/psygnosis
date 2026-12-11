@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
 import { createGiantMaterials, createMaterials } from './materials/index.js';
-import { buildBlock, buildCourt, buildDefender, buildGlassSphere, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
+import {
+  buildBlock, buildCourt, buildDefender, buildGlassSphere, buildHole, buildHoleTrack, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setWall,
+} from './shapes.js';
 import { createPickLayer } from './pickLayer.js';
 import { createSkins } from './materials/skins.js';
 import { buildLabLights, buildLights, fitLights } from './lights.js';
@@ -147,12 +149,20 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const absorbing = new Map();
   const streaming = [];
   const pick = createPickLayer(scene, looks, rules, mats, wordsLayer);
+  // (WO20) The touch ring's material: the library's impact ring, faint (one clone shared by every ring).
+  const touchMat = mats.impactRing.clone();
+  touchMat.opacity = looks.sudden.touchRing.opacity;
   const defenders = createPool(scene, (d) => {
     const g = new THREE.Group();
     g.add(buildDefender(d.type, d.r, looks, mats));
     const stars = buildStars(looks, mats);
     stars.visible = false;
     g.add(stars);
+    // (WO20) Its reach on the pitch's three touches: a faint ring on the court, body radius plus touchReach.
+    const touch = buildRing(looks, { to: d.r + rules.touchReach, width: looks.sudden.touchRing.width }, touchMat);
+    touch.name = 'touchRing';
+    touch.visible = false;
+    g.add(touch);
     return g;
   });
   const props = createPool(scene, (p) => buildProp(p, looks, mats));
@@ -170,10 +180,21 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
 
   const lerp = (a, b, k) => a + (b - a) * k;
 
-  function drawDefender(d, g, alpha) {
+  // W: the sim world (whether the touch rings show).
+  function drawDefender(d, g, alpha, W) {
     const model = g.children[0];
     const stars = g.children[1];
-    placeAt(g, lerp(d.prevX, d.x, alpha), lerp(d.prevY, d.y, alpha), lerp(d.prevZ, d.z, alpha));
+    const dz = lerp(d.prevZ, d.z, alpha);
+    placeAt(g, lerp(d.prevX, d.x, alpha), lerp(d.prevY, d.y, alpha), dz);
+    // (WO20) The touch ring: on the pitch's three touches, under every defender that hurts to touch (not dizzy,
+    // not leaving, not latched; not a grabber unless grabbers hurt), lying on the court.
+    const touch = g.children[2];
+    if (touch) {
+      const hurts = !!W.match?.sudden && d.type !== 'pal' && d.dizzy <= 0 && !d.leaving && !d.latched &&
+        (d.type !== 'grabber' || rules.sudden.grabberHurts);
+      touch.visible = hurts;
+      touch.position.y = looks.rings.lift - dz;
+    }
     stars.visible = d.dizzy > 0;
     if (stars.visible) {
       stars.position.set(0, d.r + looks.stars.above, 0);
@@ -363,7 +384,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         s.m.scale.setScalar(1 - k * k);
       }
       pick.update(W, dt, follow.camera, size, lerpPos(alpha), [x, y, z]);
-      defenders.sync(W.defenders.concat(W.pals), (d, g) => drawDefender(d, g, alpha));
+      defenders.sync(W.defenders.concat(W.pals), (d, g) => drawDefender(d, g, alpha, W));
       props.sync(W.props, (q, m) => {
         placeAt(m, lerp(q.prevX, q.x, alpha), lerp(q.prevY, q.y, alpha), lerp(q.prevZ, q.z, alpha));
         turnTo(m, q.q);

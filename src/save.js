@@ -31,12 +31,14 @@ export function loadSave() {
   }
 }
 
-// (WO19) The pitch's ladder progress, under its own key: { version, teams: { <team id>: { beaten, best, medal } } }.
-// Same fallbacks: if storage fails, progress lasts for the session (the caller keeps its copy).
+// (WO19) The pitch's ladder progress, under its own key: { version, spheres, teams: { <team id>: { beaten, best,
+// medal, bestLoad, bestTime, attempts, firstWin } } } (src/ui/ladder.js says what each means). (WO20) spheres:
+// every sphere brought in by a winning score, kept for what they'll buy later. Same fallbacks: if storage fails,
+// progress lasts for the session (the caller keeps its copy).
 const LADDER_KEY = 'psy.ladder';
 
 export function freshLadder() {
-  return { version: SAVE_VERSION, teams: {} };
+  return { version: SAVE_VERSION, spheres: 0, teams: {} };
 }
 
 export function loadLadder() {
@@ -47,7 +49,8 @@ export function loadLadder() {
     if (!raw) return freshLadder();
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION || typeof data.teams !== 'object') return freshLadder();
-    return data;
+    // (WO20) A WO19 ladder has no sphere total yet.
+    return { ...data, spheres: Number(data.spheres) || 0 };
   } catch {
     return freshLadder();
   }

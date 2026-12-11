@@ -10,6 +10,7 @@
 // { type: 'pickupGone', kind, x, y }, { type: 'effectEnd', kind }.
 
 import { insideBy, randomSpot } from './court.js';
+import { suddenOn } from './owned.js';
 
 export const PICKUP_KINDS = ['health', 'stamina', 'magnet', 'moon', 'bowling', 'freeze'];
 
@@ -20,7 +21,9 @@ export function resetPickupClock(W) {
 
 function weightedKind(W) {
   const P = W.rules.pickups;
-  const kinds = PICKUP_KINDS.filter((k) => (P.weights[k] ?? 0) > 0 && !(k === 'health' && W.hp >= W.maxHp));
+  // (WO20) No health on the pitch's three touches: every attempt starts full, and touches are the whole test.
+  const noHealth = W.hp >= W.maxHp || suddenOn(W);
+  const kinds = PICKUP_KINDS.filter((k) => (P.weights[k] ?? 0) > 0 && !(k === 'health' && noHealth));
   const total = kinds.reduce((n, k) => n + P.weights[k], 0);
   if (total <= 0) return null;
   let roll = W.rngPickups.range(0, total);

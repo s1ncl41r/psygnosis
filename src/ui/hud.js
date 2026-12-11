@@ -49,6 +49,8 @@ const CSS = `
 #hudClock.warn { color: var(--danger); }
 #hudClock.tick { animation: hudTick .3s ease-out; }
 #hudTrip { margin-left: 8px; }
+#hudLoads { margin-top: 4px; }
+#hudCarryMedal { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-left: 8px; vertical-align: super; }
 `;
 
 // looks: src/tuning/looks.js (WO16: the carried count's size and its pop and shake times).
@@ -77,10 +79,12 @@ export function createHud(stage, looks) {
   // (WO19) The pitch: the team, the score against the target on a bar with the medal marks, the clock and the trip.
   el('hudPitch', `<span id="hudTeam"></span><br><span id="hudPitchScore"></span>` +
     `<div id="hudMedalBar"><div id="hudMedalFill"></div></div>` +
-    `<div id="hudClockRow"><span id="hudClock"></span><span id="hudTrip"></span></div>`);  el('hudBL', `<span id="hudCounts"></span>`);
+    `<div id="hudClockRow"><span id="hudClock"></span><span id="hudTrip"></span></div><div id="hudLoads"></div>`);
+  el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
-  // (WO16) What you carry: a big number at the bottom centre.
-  el('hudCarry', `<span id="hudCarryN"></span><br><span id="hudCarryLbl"></span>`);
+  // (WO16) What you carry: a big number at the bottom centre. (WO20) A medal pip beside it once the load is worth
+  // silver or gold as a dunk.
+  el('hudCarry', `<span id="hudCarryN"></span><i id="hudCarryMedal" hidden></i><br><span id="hudCarryLbl"></span>`);
   const $ = (id) => document.getElementById(id);
   $('hudScoreLbl').textContent = t('hud.scoreLabel');
   $('hudCarryLbl').textContent = t('hud.carrying');
@@ -140,7 +144,7 @@ export function createHud(stage, looks) {
       const effects = Object.keys(W.effects).filter((k) => W.effects[k] > 0);
       const M = W.match;
       const key = [W.score, W.mult, W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
-        M ? [M.team, M.score, Math.ceil(M.timeLeft), M.trip, M.phase, W.team.target].join(',') : '',
+        M ? [M.team, M.score, Math.ceil(M.timeLeft), M.trip, M.phase, W.team.target, M.attempt, M.time.toFixed(1), W.team.silver, W.team.gold].join(',') : '',
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
         effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
         run ? [run.round, Math.ceil(run.timeLeft ?? 0), run.phase, run.banked, run.target, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
@@ -166,7 +170,23 @@ export function createHud(stage, looks) {
       $('hudPitch').hidden = !M;
       // On the pitch the match's score is the score: the old score and streak (top left) would only confuse it.
       $('hudTL').hidden = !!M;
-      if (M) {
+      // (WO20) Three touches and one score: the team, the attempt's timer (counting up), the attempt, the medal
+      // loads; the carried count's medal pip.
+      $('hudMedalBar').hidden = !!M?.sudden;
+      $('hudLoads').hidden = !M?.sudden;
+      const medalNow = M?.sudden ? (n >= W.team.gold ? 'gold' : n >= W.team.silver ? 'silver' : null) : null;
+      const pip = $('hudCarryMedal');
+      pip.hidden = !medalNow;
+      if (medalNow) pip.style.background = `var(--${medalNow})`;
+      if (M?.sudden) {
+        $('hudTeam').textContent = t(`team.${M.team}.name`);
+        $('hudPitchScore').textContent = t('hud.time', { s: M.time.toFixed(1) });
+        const clock = $('hudClock');
+        clock.textContent = '';
+        clock.classList.remove('warn');
+        $('hudTrip').textContent = t('hud.attempt', { n: M.attempt });
+        $('hudLoads').textContent = t('hud.medalLoads', { s: W.team.silver, g: W.team.gold });
+      } else if (M) {
         medalMarks(W);
         const gold = medalScores(W.rules, W.team.target).gold;
         $('hudTeam').textContent = t(`team.${M.team}.name`);

@@ -5,6 +5,9 @@
 - The pitch in play (WO19): pitch.mjs proves the rules (trips, the clock, health, medals, the formation, the press, the ladder). Only playing shows whether 150 s, 24 spheres a trip and the five targets (25 to 52) are the right size, and whether each team plays differently.
 - The pitch's screens with a real pad (WO19): the card, the ladder and the result are driven by a faked pad in pitch.mjs (stick, south, east). Try the d-pad, the stick and the east button on real hardware.
 - New sounds and effects (WO19): matchStart (the long whistle), tripEnd, tripStart, matchWon, matchLost, medal (a chime per medal, 0.45 s apart); "Through!"; the defenders' pop out and back in between trips; the HUD's medal bar and the red clock. sound.mjs proves each plays; only a person can judge them. Rumble for tripEnd and matchWon needs a real pad.
+- Three touches in play (WO20): sudden.mjs proves the rules (what hurts and what doesn't, out, the retry, restart, medals by load, the saved sphere total). Only playing shows whether the five new layouts are hard enough, whether the silver and gold loads (4/8 up to 6/12) are worth chasing, and whether the faint touch rings read.
+- New sounds and effects (WO20): out, retry, medalLoad; the red out flash, the "Out!" word, the out burst, the medal pip beside the carried count. sound.mjs proves each plays; only a person can judge them. Rumble for out needs a real pad.
+- The restart action on a real pad (WO20): Select/View is gamepad button 8; checks fake it. Try it on real hardware.
 - Particles, rings, floating words, camera shake and hit-stop feel (WO3): look at each event once. A check can't judge these.
 - Rumble on a real pad (WO2, WO3): land, tackle, slam landing, denied, hit, tackle hit, bank, dunk. Needs a pad.
 - How the sounds sound (WO3): sound.mjs proves each one plays; only a person can say if it's good.
@@ -97,4 +100,15 @@
   - A new input action, back: the east button, Escape or Backspace. On the pitch's screens it goes back to the ladder (from the card or the result) and from the ladder to the card. Escape still pauses in play; east is still slam in play.
   - On the pitch the old top-left score and streak are hidden: the match's score is the score. The old hud.score label ("SCORE") is now hud.scoreLabel, since the work order gave hud.score to "{score} / {target}".
   - The ladder screen shows each team's playbook under its name. The ladder resets progress in checks (__psy.ladder.reset()), since check pages share storage.
+- Team playbooks are out of date (WO20): the card's one-line playbooks still describe the WO19 layouts (Bouncers: "Two bumpers in the middle and one guarding the goal", now seven bumpers in three lines). Rename or rewrite them when you name the teams.
+- WO20 choices:
+  - A level's spheres are seeded from the team id alone (loot:<team>), not the page seed, so every attempt and every visit to a team has the same scatter.
+  - Each attempt clears pickups and running effects, so an attempt starts the same way every time.
+  - Landing on a head: the player's centre above the defender's middle counts as on its head (safe).
+  - A charging bumper that touches you goes back to stalking with its cooldown, as after a charge hit.
+  - The result's "Touches" is the winning attempt's; the stats' "Touched by" counts every attempt.
+  - The restart action and the out's retry both reset at the end of the step, so the fresh court is exactly as placed.
+  - The out pause counts down through the out's hit-stop, so the retry comes 0.6 s after the out, not 0.78.
+  - Ticking "Three touches" off or on in the panel applies from the next match (the current one keeps its rules).
+  - The result screen: Confirm next team, the restart action (or the "Try again" button) retries for a better medal, Back the ladder.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

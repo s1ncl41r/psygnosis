@@ -13,6 +13,28 @@ export function statRows(W) {
   const rows = [[t('stats.mode'), t(modeName)]];
   // (WO19) The pitch's match: team, score against target, medal, trips, the best trip, and how it ended; then the
   // shared rows below (dunks, spheres banked, stolen, hits, time).
+  // (WO20) Three touches and one score: team, medal, the winning load, its time and touches, attempts, and touches
+  // taken by defender type across every attempt.
+  if (s.mode === 'pitch' && W.match?.sudden) {
+    const won = s.matchEnd === 'score';
+    rows.push(
+      [t('stats.team'), t(`team.${W.match.team}.name`)],
+      [t('stats.medal'), s.medal ? t('medal.' + s.medal) : t('ladder.noMedal')],
+      [t('stats.load'), won ? t(s.winDunk ? 'over.dunked' : 'over.walked', { n: s.winLoad }) : t('stats.notEnded')],
+      [t('stats.matchTime'), secs(won ? s.winTime : W.match.time)],
+      [t('stats.touches'), won ? s.winTouches : W.match.touches],
+      [t('stats.attempts'), s.attempts],
+    );
+    for (const [kind, n] of Object.entries(s.touchedBy)) rows.push([t('stats.touchedBy', { kind: t('stats.kind.' + kind) }), n]);
+    const taken = Object.entries(s.pickups).filter(([, n]) => n > 0).map(([k, n]) => `${t(`pickup.${k}.name`)} ${n}`);
+    rows.push(
+      [t('stats.pickups'), taken.length ? taken.join(', ') : t('stats.boughtNone')],
+      [t('stats.dunks'), s.dunks], [t('stats.jumps'), s.jumps], [t('stats.tackles'), s.tacklesLanded], [t('stats.stomps'), s.stomps],
+      [t('stats.bounces'), s.bounces], [t('stats.stolen'), s.stolen], [t('stats.time'), secs(s.time)],
+    );
+    rows.push([t('stats.moveModel', { model: t('stats.' + W.feel.moveModel) }), '']);
+    return rows;
+  }
   if (s.mode === 'pitch' && W.match) {
     const one = (v) => (Math.round(v * 10) / 10).toFixed(1);
     const endedPitch = s.matchEnd === 'clock' ? t('stats.endedClock') : s.matchEnd === 'health' ? t('stats.endedHealth') : t('stats.notEnded');

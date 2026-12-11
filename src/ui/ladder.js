@@ -23,24 +23,41 @@ export function createLadder(teams) {
     },
     // Whether team i can be played: the next unbeaten team, and every beaten one (to retry for a better medal).
     playable: (i) => api.status(i) !== 'locked',
-    // The best on a team so far: { best, medal, beaten }, or null.
+    // The best on a team so far: { beaten, best, medal, bestLoad, bestTime, attempts, firstWin }, or null.
+    //   best: (WO19) the best match score; (WO20) bestLoad: the biggest winning load; bestTime: the fastest winning
+    //   attempt (seconds); attempts: attempts made until the first win (then frozen); firstWin: attempts it took.
     best: (id) => (rec(id) ? { ...rec(id) } : null),
-    // A match on team id ended with this score and medal (null: not beaten). Keeps the better score and medal.
-    // Returns whether it was saved to storage.
-    record(id, score, medal) {
-      const was = rec(id) ?? { beaten: false, best: 0, medal: null };
-      data.teams[id] = {
-        beaten: was.beaten || medal !== null,
-        best: Math.max(was.best, score),
-        medal: rank(medal) > rank(was.medal) ? medal : was.medal,
+    // (WO20) Every sphere brought in by a winning score.
+    spheres: () => data.spheres ?? 0,
+    // A match on team id ended (its matchOver event, e). Keeps the better of each; (WO20) adds a win's spheres to
+    // the total. Returns whether it was saved to storage.
+    record(e) {
+      const was = { beaten: false, best: 0, medal: null, bestLoad: 0, bestTime: null, attempts: 0, firstWin: null, ...rec(e.team) };
+      const won = e.medal !== null;
+      const next = {
+        ...was,
+        beaten: was.beaten || won,
+        best: Math.max(was.best, e.score ?? 0),
+        medal: rank(e.medal) > rank(was.medal) ? e.medal : was.medal,
       };
+      // (WO20) Three touches and one score: the load, the time, the attempts to the first win.
+      if (e.attempts !== undefined) {
+        if (!was.beaten) next.attempts = was.attempts + e.attempts;
+        if (won) {
+          next.bestLoad = Math.max(was.bestLoad, e.n);
+          next.bestTime = was.bestTime === null ? e.time : Math.min(was.bestTime, e.time);
+          if (was.firstWin === null) next.firstWin = next.attempts;
+          data.spheres = (data.spheres ?? 0) + e.n;
+        }
+      }
+      data.teams[e.team] = next;
       return writeLadder(data);
     },
     // A plain copy, for checks.
     state: () => JSON.parse(JSON.stringify(data)),
     // Checks only: start the ladder over.
     reset() {
-      data = { ...data, teams: {} };
+      data = { ...data, spheres: 0, teams: {} };
       writeLadder(data);
     },
   };

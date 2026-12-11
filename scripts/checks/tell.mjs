@@ -23,7 +23,7 @@ const STILL_RUN = (seconds) => {
     slamAt: psy.tuning().rules.giant.slamAt,
     shelved: psy.tuning().rules.giant.shelved,
     sps: psy.stepsPerSecond,
-    hits: pick('hit').map((e) => ({ by: e.by, windup: e.windup, tick: e.tick })),
+    hits: pick('hit').map((e) => ({ by: e.by, windup: e.windup, tick: e.tick, charge: e.charge })),
     charges: pick('charge').length,
     windups: pick('windup').length,
     schemes: pick('giantScheme').map((e) => ({ kind: e.kind, tick: e.tick })),
@@ -43,11 +43,44 @@ async function stillRun(game, hash) {
   }
 }
 
+// (WO20) The pitch's three touches: the player stands still beside a bumper's home (within its lane guard, not
+// touching), put back there after every out. Every touch from a charge must come after the full wind-up; a touch
+// from your own walk into an idle bumper (charge: false) isn't a charge.
+const PITCH_RUN = (seconds) => {
+  const psy = globalThis.__psy;
+  psy.restart('pitch', 'bouncers');
+  psy.feed({ confirm: true }, 1);
+  psy.advance(1);
+  psy.feed({});
+  psy.advance(1);
+  const R = psy.tuning().rules;
+  // Beside the first bumper's home, within its lane guard; put back there whenever knocked (or retried) away.
+  const home = () => psy.state().defenders.find((d) => d.type === 'bumper' && d.home)?.home;
+  const spot = () => {
+    const h = home();
+    if (h) psy.command({ type: 'teleport', x: h.x - (R.rift.laneGuard - 0.5), y: h.y });
+  };
+  spot();
+  psy.clearEvents();
+  for (let i = 0; i < seconds; i++) {
+    psy.advance(psy.stepsPerSecond);
+    const h = home();
+    const p = psy.state().player;
+    if (h && Math.hypot(p.x - h.x, p.y - h.y) > R.rift.laneGuard) spot();
+  }
+  const ev = psy.events();
+  return {
+    windup: R.bumperWindup,
+    hits: ev.filter((e) => e.type === 'hit').map((e) => ({ by: e.by, kind: e.kind, windup: e.windup, tick: e.tick, charge: e.charge })),
+    outs: ev.filter((e) => e.type === 'out').length,
+  };
+};
+
 export default async function tell(game) {
   // The game as played: the giant shelved.
   const r = await stillRun(game, '');
   const seed = r.seed;
-  const charged = r.hits.filter((h) => h.by !== 'giant');
+  const charged = r.hits.filter((h) => h.by !== 'giant' && h.charge !== false);
   expect(r.shelved, 'the giant is not shelved');
   expect(r.acts.length === 0 && r.hits.length === charged.length, `the shelved giant acted ${r.acts.length} times`);
   expect(charged.length > 0, `no charge hit the player in ${SECONDS} s (${r.charges} charges), so nothing was tested`);
@@ -68,11 +101,27 @@ export default async function tell(game) {
     expect(act && scheme, `the giant hit the player at tick ${h.tick} with no slam scheme and act before it (seed ${seed})`);
     expect((h.tick - act.tick) / g.sps >= g.slamAt - 1e-9, `the giant's fist hit ${((h.tick - act.tick) / g.sps).toFixed(3)} s after its act, want ${g.slamAt} (seed ${seed})`);
   }
-  for (const h of g.hits.filter((q) => q.by !== 'giant')) {
+  for (const h of g.hits.filter((q) => q.by !== 'giant' && q.charge !== false)) {
     expect(h.windup >= g.windup - 1e-9, `#giant run: hit at tick ${h.tick} from bumper ${h.by} after only ${h.windup.toFixed(3)} s of wind-up (seed ${seed})`);
   }
+
+  // (WO20) The pitch: every charge's touch after the full wind-up.
+  const { page, errors } = await openGame(game, { mode: 'pitch', scene: 'default' });
+  let p;
+  try {
+    p = await page.evaluate(PITCH_RUN, SECONDS);
+    expect(errors.length === 0, `page error (pitch): ${errors[0]}`);
+  } finally {
+    await page.close();
+  }
+  const pc = p.hits.filter((h) => h.charge);
+  expect(pc.length > 0, `on the pitch no charge touched the player in ${SECONDS} s (${p.hits.length} touches), so nothing was tested`);
+  for (const h of pc) {
+    expect(h.kind === 'bumper' && h.windup >= p.windup - 1e-9, `pitch: a charge touch at tick ${h.tick} from ${h.kind} ${h.by} after only ${h.windup?.toFixed(3)} s of wind-up (seed ${seed})`);
+  }
   return `${charged.length} charge hits in ${SECONDS} s, all after a full ${r.windup} s wind-up (${r.windups} wind-ups, ${r.charges} charges), giant shelved; ` +
-    `#giant: ${g.acts.length} acts, ${g.slams.length} slams, ${giant.length} hits, each after its scheme and ${g.slamAt} s`;
+    `#giant: ${g.acts.length} acts, ${g.slams.length} slams, ${giant.length} hits, each after its scheme and ${g.slamAt} s; ` +
+    `pitch: ${pc.length} charge touches (of ${p.hits.length}, ${p.outs} outs), all after the full wind-up`;
 }
 
 runIfMain(import.meta.url, tell);

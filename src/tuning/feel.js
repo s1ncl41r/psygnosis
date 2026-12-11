@@ -152,6 +152,7 @@ export const feel = {
     swat: 0.06, // (WO12) a Leaper swats the player down
     giantSlam: 0.1, // (WO14) the giant's fist hits the court
     targetReached: 0.12, // (WO16) the bank that reaches a round's target
+    out: 0.18, // (WO20) the third touch on the pitch (inside rules.sudden.outPause)
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -192,5 +193,7 @@ export const feel = {
     // (WO19) The pitch: a trip's end, and a match won.
     tripEnd: { strong: 0.2, weak: 0.4, ms: 120 },
     matchWon: { strong: 0.6, weak: 0.8, ms: 400 },
+    // (WO20) Three touches: out.
+    out: { strong: 1, weak: 0.8, ms: 300 },
   },
 };

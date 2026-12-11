@@ -73,6 +73,10 @@ const EVENT_SOUNDS = {
   tripStart: () => ['tripStart'],
   matchOver: (e, s) => (e.beaten ? ['matchWon', s.matchWonArp] : ['matchLost']),
   medal: (e, s) => ['medal', 0, 0, ((e.i ?? 0) + 1) * s.medalGap],
+  // (WO20) Three touches: out, a new attempt, the load reaching a medal's.
+  out: () => ['out'],
+  retry: () => ['retry'],
+  medalLoad: () => ['medalLoad'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

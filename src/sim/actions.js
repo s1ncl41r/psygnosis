@@ -146,8 +146,10 @@ export function wave(W, x, y, opts = {}) {
   for (const q of W.props) if (!q.fixed) kick(q);
 }
 
-// Something hits the player: a bumper's charge, or (WO14) the giant's fist. src: { id, x, y } (a bumper also has
-// lastWindup, its tell). opts: { damage, knock, up, why } (defaults: a bumper's charge).
+// Something hits the player: a bumper's charge, (WO14) the giant's fist, or (WO20) any touch on the pitch's three
+// touches. src: { id, x, y } (a defender also has type; a bumper has lastWindup, its tell). opts: { damage, knock,
+// up, why, charge } (defaults: a bumper's charge). charge: (WO20) whether it was a bumper's charge (the hit event
+// says so, so the tell check can tell a charge from your own walk into an idle bumper).
 export function hurt(W, src, opts = {}) {
   const r = W.rules;
   const p = W.player;
@@ -158,6 +160,7 @@ export function hurt(W, src, opts = {}) {
   if (counts) W.hp -= opts.damage ?? r.hitDamage;
   W.stats.hits++;
   p.safe = r.hitSafe;
+  W.onTouch(d);
   hitStop(W, W.feel.hitStop.hit);
   // Stack armour (WO9): a hit scatters fewer blocks, never below minScatter.
   const A = r.shop.stackArmour;
@@ -174,8 +177,22 @@ export function hurt(W, src, opts = {}) {
   p.airDashLeft = 0;
   cancelDashWindup(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
-  W.emit({ type: 'hit', by: d.id, windup: d.lastWindup ?? null, lost, carried, x: p.x, y: p.y });
-  if (counts && W.hp <= 0) W.endRun(opts.why ?? 'charged', carried);
+  W.emit({ type: 'hit', by: d.id, kind: d.type ?? null, charge: opts.charge ?? true, windup: d.lastWindup ?? null, lost, carried, x: p.x, y: p.y });
+  if (counts && W.hp <= 0) W.endRun(opts.why ?? 'charged', carried, d);
+}
+
+// (WO20) A Leaper's swat on the pitch's three touches costs a touch too (the swat itself has knocked the player
+// down and scattered its spheres): health, the safe window, a hit event; the third is out.
+export function swatTouch(W, d) {
+  const r = W.rules;
+  const p = W.player;
+  const carried = W.chain.length;
+  W.hp -= r.hitDamage;
+  W.stats.hits++;
+  p.safe = r.hitSafe;
+  W.onTouch(d);
+  W.emit({ type: 'hit', by: d.id, kind: d.type, charge: false, swat: true, windup: null, lost: 0, carried, x: p.x, y: p.y });
+  if (W.hp <= 0) W.endRun('swatted', carried, d);
 }
 
 // (WO12) A leaping Leaper swats the player out of the air: driven down, knocked away, the top blocks scatter,

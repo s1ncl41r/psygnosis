@@ -4,7 +4,8 @@
 // #timed plays the shelved timed loop (WO8-WO9) instead of WO16's target rounds;
 // #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
 // #pitch starts on the pitch (WO19: a one-way attack against a ladder of teams);
-// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch);
+// #trips plays the pitch as WO19's trips-and-clock match instead of WO20's three touches and one score;
+// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch, #pitch+trips);
 // ?mode=run starts in the run (the loop, WO8); ?mode=pitch on the pitch; ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -46,6 +47,8 @@ if (hashWords.has('timed')) rules.loop = 'timed';
 if (hashWords.has('classic')) rules.rift.on = false;
 // #grip: the grip movement (WO1-WO9) in place of momentum.
 if (hashWords.has('grip')) feel.moveModel = 'grip';
+// #trips: the pitch's WO19 match (trips, a clock, five health) in place of WO20's three touches and one score.
+if (hashWords.has('trips')) rules.sudden.on = false;
 // #giant: the shelved giant (WO14, shelved in WO15) back for a look, with the lower camera that shows him.
 if (hashWords.has('giant')) {
   rules.giant.shelved = false;
@@ -78,7 +81,7 @@ function bootArtboard() {
 // Pad rumble for sim events. Strengths and lengths from feel.rumble, all scaled by feel.rumbleScale.
 function rumbleFor(input, e) {
   const r = feel.rumble;
-  // (WO19) A match won rumbles; a match lost doesn't.
+  // (WO19) A match won rumbles; a match lost doesn't. (WO20) Out uses its own.
   const type = e.type === 'matchOver' ? (e.beaten ? 'matchWon' : null) : e.type;
   const spec = r[type];
   if (!spec || typeof spec !== 'object') return;
@@ -199,7 +202,7 @@ async function bootGame() {
       // (WO19) The match starts: the card goes. The match ends: the ladder keeps the result, the result shows.
       else if (e.type === 'matchStart') screens.hide();
       else if (e.type === 'matchOver') {
-        ladder.record(e.team, e.score, e.medal);
+        ladder.record(e);
         screens.showOver(W, statsText(W, tables));
       }
     }

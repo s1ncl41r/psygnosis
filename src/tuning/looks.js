@@ -52,6 +52,8 @@ export const looks = {
     wo16: { x: -14.6, z: -2.6, gap: 1.1, ringsDz: 1.2, burstsDz: -1.3 },
     // (WO19) The pitch's markings: a short start line and a faint formation line side by side (x, z, gap, length).
     pitchLines: { x: 13.2, z: 1.6, gap: 0.8, length: 3 },
+    // (WO20) Three touches: a touch ring (at a bumper's size), and the out and medal-load bursts frozen beside it.
+    wo20: { x: 13.4, z: 4.2, ringR: 0.7, gap: 1.8 },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
@@ -375,6 +377,16 @@ export const looks = {
     shatter: { count: 10, mat: 'glass', speed: 5, at: 1.1 },
     // (WO16) A pickup taken: a burst in its colour (mat: the pickup's own, set at use).
     pickup: { count: 10, speed: 5, at: 0.9 },
+    // (WO20) Three touches: out (bigger than a hit), and the carried load reaching a medal's load.
+    out: { count: 30, mat: 'danger', speed: 10, at: 0.6 },
+    medalLoad: { count: 6, mat: 'loot', speed: 3, at: 1.2 },
+  },
+  // (WO20) The pitch's three touches. touchRing: a faint ring on the court under each defender that hurts to touch,
+  // at its body radius plus rules.touchReach (opacity, line width in units; not under grabbers, which only steal).
+  // outFlash: the short red flash over the screen on out (colour, peak opacity, seconds to fade).
+  sudden: {
+    touchRing: { opacity: 0.18, width: 0.05 },
+    outFlash: { color: '#ef5350', opacity: 0.35, time: 0.45 },
   },
   // (WO16) The HUD's carried count (px), its pop on a pickup and its shake on a loss (milliseconds).
   hud: { carrySize: 40, popMs: 160, shakeMs: 380 },
@@ -400,6 +412,7 @@ export const looks = {
     giantSlam: 0.9, // (WO14)
     targetReached: 0.5, // (WO16)
     picked: 0.25,
+    out: 0.7, // (WO20)
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

@@ -1,4 +1,6 @@
-// The pitch's screens (WO19), one panel over the court with three views:
+// The pitch's screens (WO19), one panel over the court with three views. (WO20) On three touches and one score
+// the card shows the rules and the medal loads, the ladder the sphere total and each team's best medal and time,
+// and the result the winning load, time, attempts and touches, with "Try again" (also the restart button).
 //   - card: the team's name, its playbook, "Beat {target}", the three medal scores, and your best on it so far.
 //     Confirm: play. Back: the ladder.
 //   - ladder: the teams in order, each locked, beaten (with its medal) or next. The next unbeaten team and every
@@ -92,9 +94,29 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
     return div;
   }
 
+  // (WO20) The medal loads: bronze for any score, silver and gold for a dunk of the team's loads.
+  function loadRow(team) {
+    const div = document.createElement('div');
+    div.className = 'medals';
+    const need = { bronze: t('card.anyScore'), silver: t('card.loads', { n: team.silver }), gold: t('card.loads', { n: team.gold }) };
+    div.innerHTML = MEDALS.map((m) => `<span class="m-${m}"><b>${medalName(m)}</b>${need[m]}</span>`).join('');
+    return div;
+  }
+
+  // (WO20) Your best on a team: the medal, the biggest load, the fastest time.
+  function bestLines(best) {
+    if (!best?.beaten) return [t('card.noBest')];
+    return [
+      t('card.bestMedal', { medal: medalName(best.medal) }),
+      t('card.bestLoad', { n: best.bestLoad ?? 0 }),
+      t('card.bestTime', { s: fmt(best.bestTime ?? 0) }),
+    ];
+  }
+
   function renderCard() {
     const team = W.team;
     const best = ladder.best(team.id);
+    const sudden = !!W.match?.sudden;
     card.innerHTML = '';
     rows = [];
     const h = document.createElement('h1');
@@ -104,11 +126,12 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
     play.textContent = t(`team.${team.id}.playbook`);
     const beat = document.createElement('div');
     beat.className = 'beat';
-    beat.textContent = t('card.beat', { target: team.target });
+    beat.textContent = sudden ? t('card.rules', { hits: rules.sudden.hits }) : t('card.beat', { target: team.target });
     const bestLine = document.createElement('div');
     bestLine.className = 'best';
-    bestLine.textContent = best ? t('card.best', { score: fmt(best.best), medal: best.medal ? medalName(best.medal) : t('ladder.noMedal') }) : t('card.noBest');
-    card.append(h, play, beat, medalRow(team.target), bestLine);
+    if (sudden) bestLine.textContent = bestLines(best).join(' · ');
+    else bestLine.textContent = best ? t('card.best', { score: fmt(best.best), medal: best.medal ? medalName(best.medal) : t('ladder.noMedal') }) : t('card.noBest');
+    card.append(h, play, beat, sudden ? loadRow(team) : medalRow(team.target), bestLine);
     const row = document.createElement('div');
     row.className = 'row';
     card.appendChild(row);
@@ -126,8 +149,13 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
     rows = [];
     const h = document.createElement('h1');
     h.textContent = t('ladder.title');
+    // (WO20) Every sphere brought in by a winning score.
+    const spheres = document.createElement('p');
+    spheres.className = 'play';
+    spheres.dataset.spheres = String(ladder.spheres());
+    spheres.textContent = t('ladder.spheres', { n: ladder.spheres() });
     const list = document.createElement('ul');
-    card.append(h, list);
+    card.append(h, spheres, list);
     teams.forEach((team, i) => {
       const status = ladder.status(i);
       const best = ladder.best(team.id);
@@ -137,8 +165,11 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
       n.textContent = `${i + 1}. ${t(`team.${team.id}.name`)}`;
       const s = document.createElement('span');
       s.className = 's';
-      s.textContent = status === 'beaten' ? t('ladder.beaten', { medal: medalName(best?.medal) || t('ladder.noMedal'), score: fmt(best?.best ?? 0) })
-        : status === 'next' ? t('ladder.next') : t('ladder.locked');
+      // (WO20) A beaten team shows its best medal and time (a WO19 trips win, with no time, its best score).
+      const won = best?.bestTime !== null && best?.bestTime !== undefined;
+      s.textContent = status !== 'beaten' ? (status === 'next' ? t('ladder.next') : t('ladder.locked'))
+        : won ? t('ladder.won', { medal: medalName(best.medal), s: fmt(best.bestTime) })
+          : t('ladder.beaten', { medal: medalName(best?.medal) || t('ladder.noMedal'), score: fmt(best?.best ?? 0) });
       if (best?.medal) s.classList.add('m-' + best.medal);
       const d = document.createElement('span');
       d.className = 'd';
@@ -162,12 +193,25 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
     const beaten = medal !== null;
     card.innerHTML = '';
     rows = [];
+    const sudden = !!M.sudden;
     const h = document.createElement('h1');
     h.textContent = beaten ? `${t('over.beaten')} ${medalName(medal)}` : t('over.lost');
     if (beaten) h.classList.add('m-' + medal);
     const beat = document.createElement('div');
     beat.className = 'beat';
-    beat.textContent = t('hud.score', { score: fmt(M.score), target: team.target });
+    // (WO20) The winning load, then the time, the attempts and the touches taken.
+    const s = W.stats;
+    beat.textContent = sudden
+      ? t(s.winDunk ? 'over.dunked' : 'over.walked', { n: s.winLoad })
+      : t('hud.score', { score: fmt(M.score), target: team.target });
+    const line = document.createElement('div');
+    line.className = 'best';
+    line.textContent = sudden
+      ? [
+        t('over.time', { s: fmt(s.winTime) }), t('over.attempts', { n: s.attempts }), t('over.touches', { n: s.winTouches }),
+        t('ladder.spheres', { n: ladder.spheres() }),
+      ].join(' · ')
+      : '';
     const table = document.createElement('table');
     for (const [k, v] of statRows(W)) {
       const tr = document.createElement('tr');
@@ -178,18 +222,20 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
       tr.append(a, b);
       table.appendChild(tr);
     }
-    card.append(h, beat, medalRow(team.target), table);
+    card.append(h, beat, sudden ? line : medalRow(team.target), table);
     const row = document.createElement('div');
     row.className = 'row';
     card.appendChild(row);
     const i = teamIndex(team.id);
     const next = beaten && i < teams.length - 1 ? teams[i + 1].id : team.id;
     addButton(row, 'again', beaten && next !== team.id ? t('over.next') : t('over.retry'), () => onPlay(next), 'solid');
+    // (WO20) Try this team again, for a better medal or time (the restart button does the same).
+    if (sudden) addButton(row, 'restart', t('over.again'), () => onPlay(team.id));
     addButton(row, 'ladder', t('over.ladder'), () => showLadder());
     const copy = addButton(row, 'copy', t('over.copy'), () => copyWithFeedback(copy, statsText, t('over.copy')));
     const keys = document.createElement('div');
     keys.className = 'keys';
-    keys.textContent = t('over.pitchKeys');
+    keys.textContent = t(sudden ? 'over.suddenKeys' : 'over.pitchKeys');
     card.appendChild(keys);
     sel = 0;
   }
@@ -242,6 +288,11 @@ export function createPitchScreens(stage, { teams, rules, ladder, onPlay, onStar
       if (n && a.upPressed) sel = (sel + n - 1) % n;
       if (n && a.downPressed) sel = (sel + 1) % n;
       if (a.upPressed || a.downPressed) highlight();
+      // (WO20) Restart on the result: this team again.
+      if (a.restartPressed && view === 'over' && W?.match?.sudden) {
+        onPlay(W.team.id);
+        return;
+      }
       if (a.backPressed) {
         // Back: from the card or the result to the ladder; from the ladder to the card, if the match hasn't started.
         if (view === 'ladder') {

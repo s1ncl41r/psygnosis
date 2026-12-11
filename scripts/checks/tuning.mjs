@@ -103,7 +103,10 @@ export default async function tuning(game) {
     await settle(page);
     const statsHiddenInRun = await page.$eval(`#tune button:nth-last-of-type(1)`, (b) => b.hidden);
     // (WO19) The Pitch group: none in the run; on the pitch 5 pitch sliders and the team's target and speed.
-    const pitchRows = () => page.$$eval('#tune input[data-key^="pitch."], #tune input[data-table="teams"]', (els) => els.map((e) => `${e.dataset.table}.${e.dataset.key}`));
+    // (WO20) Plus three touches: its on/off and grabbers-hurt checkboxes, touches, out pause, spheres per attempt,
+    // and the team's silver and gold loads.
+    const pitchRows = () => page.$$eval('#tune input[data-key^="pitch."], #tune input[data-key^="sudden."], #tune input[data-table="teams"]',
+      (els) => els.map((e) => `${e.dataset.table}.${e.dataset.key}`));
     const pitchInRun = await pitchRows();
     await page.click('#modeBtn');
     await settle(page);
@@ -131,9 +134,10 @@ export default async function tuning(game) {
       `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
     expect(sliders.some((s) => s.name === 'looks.pitchCam.lead'), 'no View slider for looks.pitchCam.lead');
     expect(pitchInRun.length === 0, `the run shows Pitch sliders: ${pitchInRun.join(', ')}`);
-    const wantPitch = ['rules.pitch.time', 'rules.pitch.loot.count', 'rules.pitch.passBy', 'rules.pitch.pressRange', 'rules.pitch.tripPause'];
-    expect(pitchOnPitch.length === 7 && wantPitch.every((k) => pitchOnPitch.includes(k)) && pitchOnPitch.filter((k) => k.startsWith('teams.')).length === 2,
-      `the pitch shows ${pitchOnPitch.join(', ')}; want the 5 pitch sliders and the team's target and speed`);
+    const wantPitch = ['rules.pitch.time', 'rules.pitch.loot.count', 'rules.pitch.passBy', 'rules.pitch.pressRange', 'rules.pitch.tripPause',
+      'rules.sudden.on', 'rules.sudden.hits', 'rules.sudden.outPause', 'rules.sudden.grabberHurts', 'rules.sudden.loot.count'];
+    expect(pitchOnPitch.length === 14 && wantPitch.every((k) => pitchOnPitch.includes(k)) && pitchOnPitch.filter((k) => k.startsWith('teams.')).length === 4,
+      `the pitch shows ${pitchOnPitch.join(', ')}; want the 5 pitch sliders, the 5 three-touch controls and the team's target, speed, silver and gold`);
     expect(teamLive === 30, `the team target slider set the match's target to ${teamLive}, want 30 at once`);
     for (const key of [...wo16, ...wo17]) expect(sliders.some((s) => s.name === 'rules.' + key), `no slider for rules.${key}`);
     expect(riftBox === 1, `${riftBox} Rift on/off checkboxes, want 1`);

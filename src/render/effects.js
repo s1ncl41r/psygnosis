@@ -37,6 +37,8 @@ const WORDS = {
   // (WO19) The pitch: a carrying player gets past a line. (A trip's value shows over the goal as its bank's
   // value word.)
   lineBeaten: () => ['word.lineBeaten', 'plain'],
+  // (WO20) Three touches: out.
+  out: () => ['word.out', 'danger'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -53,6 +55,17 @@ export function createEffects(scene, mats, looks, wordsLayer) {
   const words = [];
   const partGeo = new THREE.BoxGeometry(looks.particles.size, looks.particles.size, looks.particles.size);
   const v3 = new THREE.Vector3();
+  // (WO20) The out's red flash over the whole screen (on the words layer), fading over looks.sudden.outFlash.time.
+  let flashT = 0;
+  const flashEl = wordsLayer ? document.createElement('div') : null;
+  if (flashEl) {
+    Object.assign(flashEl.style, {
+      position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', transform: 'none',
+      background: looks.sudden.outFlash.color, opacity: '0', pointerEvents: 'none',
+    });
+    flashEl.dataset.flash = 'out';
+    wordsLayer.appendChild(flashEl);
+  }
 
   function ring(spec, x, y) {
     const mat = mats.impactRing.clone();
@@ -280,6 +293,16 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             burst(B.tackleHit, e.x, e.y, e.z);
             addShake(S.tackleHit);
             break;
+          // (WO20) Three touches: out (a big red burst, a shake and a red flash over the screen); the carried load
+          // reaching a medal's load.
+          case 'out':
+            burst(B.out, e.x, e.y, e.z ?? 0);
+            addShake(S.out);
+            flashT = looks.sudden.outFlash.time;
+            break;
+          case 'medalLoad':
+            burst(B.medalLoad, e.x, e.y, 0);
+            break;
           default:
             break;
         }
@@ -361,6 +384,11 @@ export function createEffects(scene, mats, looks, wordsLayer) {
 
       shake = Math.max(0, shake - looks.shake.decay * realDt);
       hoopFlash = Math.max(0, hoopFlash - realDt);
+      flashT = Math.max(0, flashT - realDt);
+      if (flashEl) {
+        const F = looks.sudden.outFlash;
+        flashEl.style.opacity = String((F.opacity * flashT) / F.time);
+      }
     },
 
     // A random camera offset for this frame (three.js axes).
@@ -382,6 +410,7 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       for (const r of rings) scene.remove(r.m);
       for (const q of words) q.el.remove();
       parts.length = rings.length = words.length = 0;
+      flashT = 0;
     },
   };
 }
