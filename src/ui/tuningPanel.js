@@ -68,6 +68,7 @@ const GROUPS = [
     ['tune.riftRimPost', 'rules', 'rift.rimPost', 1, 5, 0.1],
     ['tune.riftLaneAt', 'rules', 'rift.laneAt', 0.2, 0.9, 0.05],
     ['tune.riftLaneSpread', 'rules', 'rift.laneSpread', 1, 5, 0.1],
+    ['tune.riftLaneGuard', 'rules', 'rift.laneGuard', 1, 7, 0.1],
     ['tune.riftTrapBack', 'rules', 'rift.trapBack', 1, 6, 0.1],
     ['tune.riftZoneRing', 'rules', 'rift.zoneRing', 3, 9, 0.1],
     ['tune.riftReact', 'rules', 'rift.react', 0, 1, 0.05],

@@ -55,8 +55,8 @@ export default async function tuning(game) {
     // (WO16) Loot 1 (sphere size), Target 2, Pick 2, Pickups 4.
     const wo16 = ['lootRadius', 'target.first', 'target.perRound', 'pick.mutations', 'pick.heal', 'pickups.every.0',
       'pickups.every.1', 'pickups.max', 'pickups.life'];
-    // (WO17) The Rift group: 12 sliders (and its on/off checkbox).
-    const wo17 = ['walkValue', 'loadBonus', 'rimPost', 'laneAt', 'laneSpread', 'trapBack', 'zoneRing', 'react', 'waveBase',
+    // (WO17) The Rift group: 12 sliders (and its on/off checkbox). (WO18) Plus the lane guard: 13.
+    const wo17 = ['walkValue', 'loadBonus', 'rimPost', 'laneAt', 'laneSpread', 'laneGuard', 'trapBack', 'zoneRing', 'react', 'waveBase',
       'wavePer', 'target.first', 'target.perRound'].map((k) => 'rift.' + k);
     const riftBox = await page.$$eval('#tune input[type=checkbox][data-table="rules"][data-key="rift.on"]', (els) => els.length);
 

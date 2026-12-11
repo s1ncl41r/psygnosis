@@ -19,7 +19,10 @@ export function updateBumper(W, d, ctx) {
     const post = postOf(W, d);
     if (post) steerToPost(W, d, post, ctx.speed * b.stalkSpeed, b.stalkGrip);
     else steer(W, d, ctx.px, ctx.py, ctx.speed * b.stalkSpeed, b.stalkGrip);
-    if (m < b.windupRange && d.cd <= 0) {
+    // (WO18) With a post it holds it: it winds up only when the player comes within rift.laneGuard of the post.
+    // Without one (#classic), the old windupRange rule.
+    const near = post ? Math.hypot(ctx.px - post.x, ctx.py - post.y) < W.rules.rift.laneGuard : m < b.windupRange;
+    if (near && d.cd <= 0) {
       d.st = 'wind';
       d.tm = W.rules.bumperWindup;
       d.windup = 0;

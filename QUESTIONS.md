@@ -1,6 +1,8 @@
 # Questions
 
 ## Test with the next big work order
+- rift.mjs and tuning.mjs after WO18 (not run): the new lane-guard test (a bumper on its post doesn't wind up with the player 6 from the post, does within 3), the hugger waiting on its post behind a still player and closing when the player backs up toward it, and the 13th Rift slider (lane guard).
+- WO18 in play: whether bumpers holding their lanes (laneGuard 3) and the hugger hanging back (trapBack 5) make the trip to the hole a readable contest.
 - Particles, rings, floating words, camera shake and hit-stop feel (WO3): look at each event once. A check can't judge these.
 - Rumble on a real pad (WO2, WO3): land, tackle, slam landing, denied, hit, tackle hit, bank, dunk. Needs a pad.
 - How the sounds sound (WO3): sound.mjs proves each one plays; only a person can say if it's good.
@@ -72,8 +74,8 @@
   - Pickups don't appear on a check's empty court unless a check asks for them.
   - The run-over and copied stats in the target loop show: rounds, last round's target, picks, heals, mutations skipped, twists, Pal saves, style; then pickups by kind and defenders bowled over. The timed loop's rows show under #timed. "Tallest stack" now reads "Most carried", and the sandbox's "Add 10 blocks" reads "Add 10 spheres".
   - The Loop group in the target loop keeps defenders per round, the style values and when twists arrive; the round time and the prices show only under #timed.
-- Bumper lanes charge almost at once (WO17): a lane post sits at 0.55 of the way from the hole to you, and a bumper winds up whenever you're within windupRange (7.5) and its cooldown is over. Carrying anywhere within about 16 of the hole, a posted bumper is already in range, so it holds its lane only until its cooldown ends, then charges. In rift.mjs's posts test (player standing at (9, 0)), the bumpers' charges knocked the sphere loose within about 1.2 s. The work order kept the wind-up rule unchanged; if lanes should hold longer, a lane-only range (charge only when you come within, say, 4 of the post) would make the lane a wall you choose to run at.
-- The hugger's trap closes at once (WO17): its post is trapBack (3) behind you, which is inside trapClose (3.5), so once it reaches its post it goes for you straight away. It does close from behind, as the work order wanted, but there's no waiting. A trapBack above trapClose (say 5) would make it hang back until you slow down.
+- Bumper lanes charge almost at once (WO17): a lane post sits at 0.55 of the way from the hole to you, and a bumper winds up whenever you're within windupRange (7.5) and its cooldown is over. Carrying anywhere within about 16 of the hole, a posted bumper is already in range, so it holds its lane only until its cooldown ends, then charges. In rift.mjs's posts test (player standing at (9, 0)), the bumpers' charges knocked the sphere loose within about 1.2 s. The work order kept the wind-up rule unchanged; if lanes should hold longer, a lane-only range (charge only when you come within, say, 4 of the post) would make the lane a wall you choose to run at. (WO18: done, rift.laneGuard 3.)
+- The hugger's trap closes at once (WO17): its post is trapBack (3) behind you, which is inside trapClose (3.5), so once it reaches its post it goes for you straight away. It does close from behind, as the work order wanted, but there's no waiting. A trapBack above trapClose (say 5) would make it hang back until you slow down. (WO18: done, trapBack 5.)
 - WO17 choices:
   - The defence "sets" (whistle, hop, turn to face you) when the carry stance takes effect, after the 0.35 s reaction, not on the pickup itself. The hop is a real physics hop (rules.rift.setHop 3.5) for defenders that are idle and on the ground.
   - A bounce off a head while carrying keeps the stomp's bounce height (Springy stomp included), so the dodge is as good as a stomp's; it only doesn't daze, push or count.

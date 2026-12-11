@@ -125,6 +125,8 @@ export default async function rift(game) {
       const best = Object.fromEntries(bumpers.map((id) => [id, { dist: Infinity, along: null }]));
       let leaperDist = Infinity;
       let hugAt = null;
+      let hugEarly = false;
+      let hugPost = Infinity;
       let carrySteps = 0;
       for (let i = 0; i < 2.5 * psy.stepsPerSecond; i++) {
         psy.command({ type: 'teleport', x: 9, y: 0 });
@@ -139,10 +141,22 @@ export default async function rift(game) {
           const dist = Math.hypot(d.x - q.x, d.y - q.y);
           if (d.type === 'leaper') leaperDist = Math.min(leaperDist, dist);
           if (d.type === 'bumper' && d.st === 'stalk' && dist < best[d.id].dist) best[d.id] = { dist, along: d.x / p.x };
-          if (d.id === ids.hugger && hugAt === null && Math.hypot(d.x - p.x, d.y - p.y) <= R.trapClose) hugAt = { x: d.x, y: d.y };
+          // (WO18) trapBack 5 is outside trapClose: while the player stands still, the hugger waits behind.
+          if (d.id === ids.hugger && Math.hypot(d.x - p.x, d.y - p.y) <= R.trapClose) hugEarly = true;
+          if (d.id === ids.hugger) hugPost = Math.min(hugPost, dist);
         }
       }
-      return { carrying, carrySteps, sets: evs('defenceSet').length, leaperDist, bumpers: Object.values(best), hugAt };
+      // (WO18) Then the player backs up toward it: it closes in.
+      if (ids.hugger !== undefined) {
+        for (let i = 0; i < 1.5 * psy.stepsPerSecond && hugAt === null; i++) {
+          psy.feed({ stick: [1, 0] });
+          s = psy.advance(1);
+          const d = s.defenders.find((q) => q.id === ids.hugger);
+          if (d && Math.hypot(d.x - s.player.x, d.y - s.player.y) <= R.trapClose) hugAt = { x: d.x, y: d.y, px: s.player.x };
+        }
+        psy.feed({});
+      }
+      return { carrying, carrySteps, sets: evs('defenceSet').length, leaperDist, bumpers: Object.values(best), hugAt, hugEarly, hugPost };
     }, [DRIVE, POSTS, SPAWN]);
     expect(P.errors.length === 0, `page error: ${P.errors[0]}`);
     return out;
@@ -153,12 +167,63 @@ export default async function rift(game) {
   const posts = await postRun([['leaper', [2, 4]], ['bumper', [4.5, -1]], ['bumper', [4.5, 3.5]]]);
   const hug = await postRun([['hugger', [13, 6]]]);
   posts.hugAt = hug.hugAt;
+  expect(!hug.hugEarly && hug.hugPost < 1, `(WO18) the hugger should wait on its post behind a still player: closed early ${hug.hugEarly}, nearest its post ${hug.hugPost.toFixed(2)}`);
   expect(posts.carrying === 1 && posts.carrySteps > 0 && posts.sets >= 1, `posts: carrying ${posts.carrying}, ${posts.carrySteps} steps in the carry stance, ${posts.sets} defence sets`);
   expect(posts.leaperDist < 1, `the Leaper came no nearer than ${posts.leaperDist.toFixed(2)} to its rim post in 2.5 s`);
   for (const b of posts.bumpers) {
     expect(b.dist < 1 && b.along >= 0.3 && b.along <= 0.8, `a bumper came within ${b.dist.toFixed(2)} of its lane post, ${b.along?.toFixed(2)} of the way to the player`);
   }
-  expect(posts.hugAt && posts.hugAt.x > 9, `the hugger closed in from ${JSON.stringify(posts.hugAt)}: want the far side of the player (x > 9)`);
+  expect(posts.hugAt && posts.hugAt.x > posts.hugAt.px, `the hugger closed in from ${JSON.stringify(posts.hugAt)} as the player backed up: want the far side of the player from the hole`);
+
+  // --- (WO18) A bumper holds its lane: no wind-up with the player 6 from its post; one once within laneGuard ---
+  const G = await openGame(game, { mode: 'sandbox' });
+  let guard;
+  try {
+    guard = await G.page.evaluate(([DRIVE, POSTS]) => {
+      const psy = globalThis.__psy;
+      const { evs } = eval(DRIVE);
+      const postOf = eval(POSTS);
+      const R = psy.tuning().rules.rift;
+      psy.command({ type: 'set', hp: 99, maxHp: 99 });
+      // The post sits laneAt of the way from the hole to the player, so the player is (1 - laneAt) * L from it.
+      const far = 6 / (1 - R.laneAt);
+      psy.command({ type: 'addBlocks', at: [far + 0.6, 0, psy.tuning().rules.lootRadius + 0.01] });
+      psy.advance(30);
+      psy.command({ type: 'teleport', x: far, y: 0 });
+      psy.advance(40);
+      psy.command({ type: 'addDefender', kind: 'bumper', at: [far * R.laneAt, 2] });
+      let s = psy.advance(1);
+      const id = s.defenders.find((d) => d.type === 'bumper').id;
+      psy.clearEvents();
+      let farGap = Infinity;
+      let onPost = Infinity;
+      for (let i = 0; i < 3 * psy.stepsPerSecond; i++) {
+        psy.command({ type: 'teleport', x: far, y: 0 });
+        s = psy.advance(1);
+        const q = postOf(id);
+        const d = s.defenders.find((x) => x.id === id);
+        if (q && d) { farGap = Math.min(farGap, Math.hypot(s.player.x - q.x, s.player.y - q.y)); onPost = Math.min(onPost, Math.hypot(d.x - q.x, d.y - q.y)); }
+      }
+      const farWinds = evs('windup').filter((e) => e.id === id).length;
+      const carryingFar = s.chain.length;
+      // Now close: the player stands where the post is within laneGuard (cooldowns long over).
+      const near = (R.laneGuard - 0.3) / (1 - R.laneAt);
+      psy.clearEvents();
+      let nearWinds = 0;
+      for (let i = 0; i < 1.5 * psy.stepsPerSecond && nearWinds === 0; i++) {
+        psy.command({ type: 'teleport', x: near, y: 0 });
+        psy.advance(1);
+        nearWinds = evs('windup').filter((e) => e.id === id).length;
+      }
+      return { farWinds, farGap, onPost, carryingFar, nearWinds, near };
+    }, [DRIVE, POSTS]);
+    expect(G.errors.length === 0, `page error: ${G.errors[0]}`);
+  } finally {
+    await G.page.close();
+  }
+  expect(guard.carryingFar === 1 && guard.onPost < 1 && guard.farWinds === 0,
+    `(WO18) a bumper on its post, player ${guard.farGap.toFixed(2)} from the post: ${guard.farWinds} wind-ups (want 0), nearest its post ${guard.onPost.toFixed(2)}, carrying ${guard.carryingFar}`);
+  expect(guard.nearWinds >= 1, `(WO18) the player within laneGuard of the post (standing at ${guard.near.toFixed(2)}): no wind-up`);
 
   // --- The zone: empty-handed ---
   const Z = await openGame(game, { mode: 'sandbox' });

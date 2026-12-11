@@ -22,7 +22,8 @@ export const rules = {
     rimSpread: 50, // ...a second Leaper this many degrees to the side, further ones alternating
     laneAt: 0.55, // Bumper (lane): this share of the way from H to P...
     laneSpread: 2.4, // ...the first in the middle, then this far to each side, then twice it
-    trapBack: 3, // Hugger (the trap): this far behind the player, on the far side from H...
+    laneGuard: 3, // (WO18) a posted bumper winds up only when the player comes within this of its post; with laneSpread 2.4 the lanes just overlap, so there's no free gap through the middle
+    trapBack: 5, // Hugger (the trap): this far behind the player, on the far side from H (WO18: 3 -> 5, outside trapClose, so it waits behind you)...
     trapClose: 3.5, // ...and within this of the player it goes for you as before
     zoneRing: 5, // empty-handed: bumpers, Leapers and huggers spread on a ring this far round H
     postGap: 1.4, // two posts are kept at least this far apart

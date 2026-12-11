@@ -264,6 +264,7 @@
   "tune.riftRimPost": { "text": "Leaper: distance from the hole", "where": "Tuning slider (WO17)", "note": "Rift rules only." },
   "tune.riftLaneAt": { "text": "Bumper lane: share of the way to you", "where": "Tuning slider (WO17)", "note": "Rift rules only." },
   "tune.riftLaneSpread": { "text": "Bumper lane: spacing", "where": "Tuning slider (WO17)", "note": "Rift rules only." },
+  "tune.riftLaneGuard": { "text": "Bumper lane: guard distance", "where": "Tuning slider (WO18)", "note": "Rift rules only. A bumper on its post winds up only when you come this close to the post." },
   "tune.riftTrapBack": { "text": "Hugger trap: distance behind you", "where": "Tuning slider (WO17)", "note": "Rift rules only." },
   "tune.riftZoneRing": { "text": "Zone ring round the hole", "where": "Tuning slider (WO17)", "note": "Where defenders wait while you're empty-handed. Rift rules only." },
   "tune.riftReact": { "text": "Defence reaction, seconds", "where": "Tuning slider (WO17)", "note": "How long before defenders switch posts. Rift rules only." },
