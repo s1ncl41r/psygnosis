@@ -11,6 +11,8 @@ const IDS = [
   'reroll', 'decoyPop', 'pal',
   // WO10
   'plant',
+  // WO12 ('winded' plays for a move denied for lack of stamina)
+  'airDash', 'winded', 'coil', 'leap', 'swat',
 ];
 
 export default async function sound(game) {
@@ -31,7 +33,8 @@ export default async function sound(game) {
       const started = psy.audioStarted();
       // Every event type that makes a sound, made up and handed to the sound module.
       psy.clearSounds();
-      psy.hearEvents(psy.soundEvents.map((type) => ({ type, n: 3, speed: 12 })));
+      // (WO12) plus a move denied for lack of stamina.
+      psy.hearEvents(psy.soundEvents.map((type) => ({ type, n: 3, speed: 12 })).concat([{ type: 'denied', winded: true }]));
       const fromEvents = psy.sounds();
       const missing = ids.filter((id) => !fromEvents.includes(id));
       const recipes = Object.keys(psy.tuning().sound.recipes);

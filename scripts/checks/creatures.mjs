@@ -113,7 +113,7 @@ export default async function creatures(game) {
       until((s) => s.player.phase === 'none' && s.player.tackleCooldown <= 0 && s.player.grounded, 200);
       psy.feed({ jump: true });
       until((s) => s.player.vz <= 1, 60);
-      psy.feed({ jump: true, tackle: true }, 1);
+      psy.feed({ jump: true, slam: true }, 1);
       psy.clearEvents();
       return until((s) => s.player.slamming, 3)?.player.slamming;
     });

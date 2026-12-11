@@ -24,6 +24,7 @@ export function createMaterials(looks) {
     grabber: solid(c.grabber),
     hugger: solid(c.hugger),
     pal: solid(c.pal), // (WO9) grey-box Pal
+    leaper: solid(c.leaper, r.default, { emissive: 0x000000 }), // (WO12) grey-box Leaper
     base: solid(c.base),
     white: solid(c.white),
     danger: solid(c.danger),

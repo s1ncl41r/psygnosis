@@ -35,8 +35,13 @@ export function statRows(W) {
     [t('stats.perBank'), s.banks ? (s.blocksBanked / s.banks).toFixed(1) : '0'],
     [t('stats.dunks'), s.dunks],
     [t('stats.jumps'), s.jumps],
+    // (WO12)
+    [t('stats.airDashes'), s.airDashes],
+    [t('stats.winded'), s.winded],
     [t('stats.tackles'), s.tacklesLanded],
     [t('stats.stomps'), s.stomps],
+    [t('stats.swatted'), s.swatted],
+    [t('stats.swatBlocks'), s.swatBlocks],
     [t('stats.bestStreak'), 'x' + s.bestStreak],
     [t('stats.tallest'), s.tallestStack],
     [t('stats.stolen'), s.stolen],

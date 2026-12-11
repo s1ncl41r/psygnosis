@@ -13,10 +13,12 @@ import { createSkins } from './materials/skins.js';
 import { standingCreature } from './creatures/index.js';
 import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
+import { buildStaminaRing, setStaminaRing } from './staminaRing.js';
 
 // creatures: src/tuning/creatures.js. With looks.creatureArt on, the board uses the game's lab lights and adds
 // every creature in every expression, plus the creature skins.
-export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
+// feel: src/tuning/feel.js (WO12: the stamina ring's examples).
+export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel) {
   const renderer = createRenderer(canvas, looks);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
@@ -31,7 +33,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
   const standing = [];
   if (art) {
     // Every creature (a row each) in every expression (a column each).
-    const roles = ['player', 'bumper', 'grabber', 'hugger', 'pal'];
+    const roles = ['player', 'bumper', 'grabber', 'hugger', 'pal', 'leaper'];
     const names = Object.keys(creatures.expressions);
     const G = AB.grid;
     roles.forEach((role, ri) => {
@@ -42,6 +44,15 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
         scene.add(s.c.space);
         standing.push(s);
       });
+    });
+    // (WO12) The Leaper in each of its states (coiled crouched low), beside the grid's last row.
+    const LS = creatures.states.leaper;
+    Object.entries(LS).forEach(([st, expr], k) => {
+      const x = ((names.length + 1) / 2 + k) * G.col;
+      const stand = st === 'coiled' ? creatures.stand.coilStand : undefined;
+      const s = standingCreature('leaper', `leaper-${st}`, rules.leaper.radius, skins, creatures, x, G.z - (roles.length - 1) * G.row, expr, stand);
+      scene.add(s.c.space);
+      standing.push(s);
     });
     // The creature skins as swatches: smooth gummy, see-through gummy, and fur.
     const W = AB.skinSwatches;
@@ -85,6 +96,7 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
     ['hugger', (g) => g], ['hugger', (g) => tint(g, c.huggerClinging)],
     ['bumper', (g) => dizzy(g, rules.bumper.radius)],
     ['pal', (g) => tint(g, c.pal)], // (WO9) grey-box Pal
+    ['leaper', (g) => g], ['leaper', (g) => tint(g, c.leaper, c.dangerGlow)], // (WO12) Leaper, and coiled
   ];
   function tint(g, color, glow) {
     const body = g.getObjectByName('body');
@@ -195,6 +207,26 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures) {
     m.rotation.set(a, a * 2, 0);
     scene.add(m);
   }
+
+  // (WO12) The air dash's puff (thrown back, here toward -x), a leap and a swat, as frozen bursts.
+  [[looks.bursts.airDash, 5.2, true], [looks.bursts.leap, 3.8, false], [looks.bursts.swat, 2.2, false]].forEach(([spec, bx, fan]) => {
+    for (let i = 0; i < spec.count; i++) {
+      const m = new THREE.Mesh(partGeo, mats[spec.mat]);
+      const a = fan ? Math.PI + (i / (spec.count - 1) - 0.5) * spec.spread : (i / spec.count) * Math.PI * 2;
+      const r = 0.3 + (i % 2) * 0.3;
+      m.position.set(bx + Math.cos(a) * r, spec.at + 0.15 + (i % 3) * 0.12, 7.5 + Math.sin(a) * r);
+      m.rotation.set(a, a * 2, 0);
+      scene.add(m);
+    }
+  });
+  // (WO12) The stamina ring: full, low (red: not enough for a jump), empty (flashing red after a winded denial).
+  const F = feel.stamina;
+  [[1, false], [(F.jump * 0.6) / F.max, true], [1, true]].forEach(([frac, red], k) => {
+    const ring = buildStaminaRing(looks, mats);
+    setStaminaRing(ring, looks, frac, red);
+    ring.position.set(-14 + k * 1.8, looks.stamina.lift, 6.4);
+    scene.add(ring);
+  });
 
   // Every floating word, in its style, as a list down the left.
   if (wordsLayer) {

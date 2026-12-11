@@ -166,7 +166,7 @@ export default async function shop(game) {
       psy.clearEvents();
       psy.feed({ jump: true });
       for (let i = 0; i < 22; i++) s = psy.advance(1);
-      psy.feed({ jump: true, tackle: true }, 1);
+      psy.feed({ jump: true, slam: true }, 1);
       for (let i = 0; i < 60 && !evs('slamLand').length; i++) s = psy.advance(1);
       const d0 = dist(psy.state());
       for (let i = 0; i < 25; i++) s = psy.advance(1);

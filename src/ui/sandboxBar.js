@@ -5,6 +5,7 @@ const BUTTONS = [
   ['sandbox.bumper', { type: 'addDefender', kind: 'bumper' }],
   ['sandbox.grabber', { type: 'addDefender', kind: 'grabber' }],
   ['sandbox.hugger', { type: 'addDefender', kind: 'hugger' }],
+  ['sandbox.leaper', { type: 'addDefender', kind: 'leaper' }], // (WO12)
   ['sandbox.clearDefenders', { type: 'clearDefenders' }],
   ['sandbox.blocks', { type: 'addBlocks', n: 10 }],
   ['sandbox.ball', { type: 'addProp', kind: 'ball' }],

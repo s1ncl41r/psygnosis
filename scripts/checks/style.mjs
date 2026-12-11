@@ -49,7 +49,7 @@ export default async function style(game) {
       out.dashIn = { n: load(2, 0, 4.4), ...until((i) => ({ stick: [0, -1], tackle: i === 0 })) };
       // dunk
       out.dunk = { n: load(3, 0, 8), ...until(runAndJump) };
-      // slam-dunk: a dunk, then a tackle press right after it.
+      // slam-dunk: a dunk, then a slam press (WO12: the slam button) right after it.
       {
         const n = load(2, 0, 8);
         let s = psy.state();
@@ -58,7 +58,7 @@ export default async function style(game) {
           psy.feed(runAndJump(i, s));
           s = psy.advance(1);
           if (evs('dunk').length) {
-            psy.feed({ tackle: true }, 1);
+            psy.feed({ slam: true }, 1);
             pressed = true;
           }
         }

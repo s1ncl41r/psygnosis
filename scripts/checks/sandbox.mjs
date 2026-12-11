@@ -24,6 +24,7 @@ export default async function sandbox(game) {
     log.bumper = await click('sandbox.bumper');
     log.grabber = await click('sandbox.grabber');
     log.hugger = await click('sandbox.hugger');
+    log.leaper = await click('sandbox.leaper'); // (WO12)
     log.clearDefenders = await click('sandbox.clearDefenders');
     log.blocks = await click('sandbox.blocks');
     log.ball = await click('sandbox.ball');
@@ -51,6 +52,7 @@ export default async function sandbox(game) {
     expect(log.bumper.defenders === 1 && one(log.bumper, 'bumper'), 'Add bumper did not add one bumper');
     expect(log.grabber.defenders === 2 && one(log.grabber, 'grabber'), 'Add grabber did not add one grabber');
     expect(log.hugger.defenders === 3 && one(log.hugger, 'hugger'), 'Add hugger did not add one hugger');
+    expect(log.leaper.defenders === 4 && one(log.leaper, 'leaper'), 'Add leaper did not add one leaper');
     expect(log.clearDefenders.defenders === 0, `Remove defenders left ${log.clearDefenders.defenders}`);
     expect(log.blocks.blocks === 10, `Add 10 blocks made ${log.blocks.blocks}`);
     expect(log.ball.props === 1 && log.ball.pKinds.ball === 1, 'Add big ball did not add one ball');
@@ -62,7 +64,7 @@ export default async function sandbox(game) {
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
     expect(runMode === 'run', 'the mode button did not switch to the run');
     expect(inSandbox && !inRun && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, sandbox again ${backAgain}; want shown, hidden, shown`);
-    return `all 9 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
+    return `all 10 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
   } finally {
     await page.close();
   }

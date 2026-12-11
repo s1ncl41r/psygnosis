@@ -41,17 +41,25 @@ export default async function court(game) {
         blockWorst = Math.min(blockWorst, psy.insideBy(b.x, b.y));
         maxDist = Math.max(maxDist, Math.hypot(b.x, b.y));
       }
-      return { runs, blockWorst, maxDist, shape: psy.state().court.shape };
+      // One step's travel at top speed: hitting the wall, the player can overlap it for the impact step.
+      const t = psy.tuning();
+      const stepTravel = t.feel.playerSpeed / t.feel.simHz;
+      return { runs, blockWorst, maxDist, stepTravel, shape: psy.state().court.shape };
     }, { seconds: SECONDS, speed: THROW });
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
+    // (WO12) The physics lets the player overlap the wall for the step it hits it at full speed (on the bigger
+    // court that step lands 0.055 in; at radius 14 it happened to land within 0.01). It must never go further
+    // than one step's travel, and must end inside.
     for (const run of r.runs) {
-      expect(run.worst >= -0.01, `pushing at ${run.deg} degrees the player went ${(-run.worst).toFixed(3)} past the ${r.shape} edge`);
+      expect(run.worst >= -r.stepTravel, `pushing at ${run.deg} degrees the player went ${(-run.worst).toFixed(3)} past the ${r.shape} edge (allowed: one step, ${r.stepTravel.toFixed(3)})`);
+      expect(run.end >= -0.01, `pushing at ${run.deg} degrees the player ended ${(-run.end).toFixed(3)} past the ${r.shape} edge`);
     }
     // A block's centre can get within its half-size of the wall, never past it.
     expect(r.blockWorst > 0, `a block thrown at ${THROW} ended up ${(-r.blockWorst).toFixed(3)} outside the court`);
     const ends = r.runs.map((q) => q.end.toFixed(2)).join(' ');
-    return `${r.shape}: 8 directions all inside (gap to the edge at the end: ${ends}); thrown block came within ${r.blockWorst.toFixed(3)} of the edge`;
+    const worst = Math.min(...r.runs.map((q) => q.worst)).toFixed(3);
+    return `${r.shape}: 8 directions all inside (gap to the edge at the end: ${ends}; deepest impact overlap ${worst}); thrown block came within ${r.blockWorst.toFixed(3)} of the edge`;
   } finally {
     await page.close();
   }

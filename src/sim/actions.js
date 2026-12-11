@@ -154,9 +154,33 @@ export function hurt(W, d) {
   p.vz = r.hitUp * (0.3 + 0.7 * W.feel.chaos);
   p.grounded = false;
   p.planting = false;
+  p.airDashLeft = 0;
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
   if (counts && W.hp <= 0) W.endRun('charged', carried);
+}
+
+// (WO12) A leaping Leaper swats the player out of the air: driven down, knocked away, the top blocks scatter,
+// no double jump or air dash until landing. No health is lost (only the bumper costs health).
+export function swat(W, d) {
+  const L = W.rules.leaper;
+  const p = W.player;
+  const dx = p.x - d.x;
+  const dy = p.y - d.y;
+  const m = Math.hypot(dx, dy) || 1;
+  p.vx = (dx / m) * L.swatKnock;
+  p.vy = (dy / m) * L.swatKnock;
+  p.vz = Math.min(p.vz, -L.swatDown);
+  p.jumping = false;
+  p.airDashLeft = 0;
+  p.swatted = true;
+  p.leaperSafe = L.swatSafe;
+  W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+  const blocks = scatter(W, L.swatBlocks);
+  W.stats.swatted++;
+  W.stats.swatBlocks += blocks;
+  hitStop(W, W.feel.hitStop.swat);
+  W.emit({ type: 'swat', by: d.id, x: p.x, y: p.y, z: p.z, blocks });
 }
 
 export { peel };

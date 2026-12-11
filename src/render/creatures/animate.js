@@ -107,7 +107,8 @@ export function animate(c, pose, dt, time, camera) {
     }
   }
   const Sd = T.stand;
-  c.standMul = lerp(c.standMul, st === 'stomp' ? Sd.stomp : st === 'windup' ? Sd.windup : 1, ease(Sd.rate, dt));
+  // pose.stand overrides the expression's stand height (WO12: a coiled Leaper).
+  c.standMul = lerp(c.standMul, pose.stand ?? (st === 'stomp' ? Sd.stomp : st === 'windup' ? Sd.windup : 1), ease(Sd.rate, dt));
   const Bb = T.bob;
   for (let i = 0; i < n; i++) {
     c.bobV += (-c.bob * Bb.stiffness - c.bobV * Bb.damping) * h;

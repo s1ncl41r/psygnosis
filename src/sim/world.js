@@ -51,6 +51,11 @@ export function newStats(mode) {
     stolen: 0,
     expired: 0,
     hits: 0,
+    // (WO12) Air dashes, moves denied for lack of stamina, Leaper swats and the blocks they knocked loose.
+    airDashes: 0,
+    winded: 0,
+    swatted: 0,
+    swatBlocks: 0,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
     stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
@@ -150,6 +155,9 @@ function resetPlayer(W) {
     phase: 'none', phaseLeft: 0, slamming: false, jumping: false, jumpBuffered: 0, sinceGrounded: 0,
     tackleCooldown: 0, slamCooldown: 0, safe: 0, hitThisTackle: [], airJumps: 0, sinceStomp: Infinity,
     planting: false,
+    // (WO12) Stamina is full at the start of each round.
+    stamina: W.feel.stamina.max, staminaWait: 0, airDashes: W.feel.airDash.perJump, airDashLeft: 0,
+    swatted: false, leaperSafe: 0,
   });
 }
 
@@ -310,6 +318,8 @@ export function snapshot(W) {
       prevZ: p.prevZ, facing: p.facing, radius: p.radius, grounded: p.grounded,
       phase: p.phase, slamming: p.slamming, tackleCooldown: p.tackleCooldown, slamCooldown: p.slamCooldown,
       safe: p.safe, airJumps: p.airJumps, planting: p.planting,
+      // (WO12)
+      stamina: p.stamina, airDashes: p.airDashes, airDashLeft: p.airDashLeft, swatted: p.swatted, leaperSafe: p.leaperSafe,
     },
     defenders: W.defenders.map((d) => ({
       ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, loot2: d.loot2, leaving: d.leaving,

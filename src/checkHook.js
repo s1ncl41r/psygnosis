@@ -58,7 +58,7 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
     state: () => snapshot(world()),
     // How far (x, y) is inside the court's edge (negative: outside), whatever the court's shape.
     insideBy: (x, y) => insideBy(world().court, x, y),
-    // Fake a controller through src/input.js: { stick: [x, y], jump, tackle, pause, up, down, confirm, next }.
+    // Fake a controller through src/input.js: { stick: [x, y], jump, tackle, slam, pause, up, down, confirm, next }.
     // reads: how many input reads it lasts before the fake pad goes neutral (default: until fed again).
     feed: (state, reads) => input.feed(state, reads),
     clearFeed: () => input.clearFeed(),

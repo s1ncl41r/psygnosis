@@ -1,7 +1,8 @@
 // The only file that reads (or rumbles) the pad, or reads the keyboard. Everything else asks for game actions:
 //   move           [x, y], length 0..1. x+ is right, y+ is toward the camera (stick down).
 //   jump           held. jumpPressed: a press since the last sim step took one.
-//   tacklePressed  a press since the last sim step took one.
+//   tacklePressed  the dash button (players see "dash"): a press since the last sim step took one.
+//   slamPressed    the slam button (WO12: its own button, was shared with dash), likewise.
 //   pause          held. pausePressed likewise.
 // Menu presses (the home between rounds, WO8; the run-over screen):
 //   upPressed, downPressed   d-pad, the stick pushed past feel.menuStick, or W/S and the arrow keys
@@ -33,12 +34,13 @@ const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
   jump: ['Space'],
-  tackle: ['ShiftLeft', 'ShiftRight', 'KeyK'],
+  tackle: ['ShiftLeft', 'ShiftRight', 'KeyJ'],
+  slam: ['KeyK'],
   pause: ['Escape'],
   confirm: ['Space', 'Enter', 'NumpadEnter'],
   next: ['KeyN'],
 };
-const PRESS_ACTIONS = ['jump', 'tackle', 'pause', 'up', 'down', 'confirm', 'next'];
+const PRESS_ACTIONS = ['jump', 'tackle', 'slam', 'pause', 'up', 'down', 'confirm', 'next'];
 const HANDLED = new Set(Object.values(KEYS).flat());
 const noPresses = () => Object.fromEntries(PRESS_ACTIONS.map((a) => [a, false]));
 
@@ -50,7 +52,7 @@ export function applyDeadZone(x, y, deadZone) {
   return [(x / mag) * scaled, (y / mag) * scaled];
 }
 
-const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, pause: false, up: false, down: false, confirm: false, next: false });
+const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, slam: false, pause: false, up: false, down: false, confirm: false, next: false });
 
 export function createInput(target = globalThis.window) {
   const down = new Set();
@@ -114,7 +116,7 @@ export function createInput(target = globalThis.window) {
       stick = s.stick ?? [0, 0];
       // A fake pad: south is jump and confirm, Start is pause and next, as on a real one.
       state = {
-        jump: !!s.jump, tackle: !!s.tackle, pause: !!s.pause,
+        jump: !!s.jump, tackle: !!s.tackle, slam: !!s.slam, pause: !!s.pause,
         up: !!s.up || stick[1] < -M, down: !!s.down || stick[1] > M,
         confirm: !!(s.confirm || s.jump), next: !!(s.next || s.pause),
       };
@@ -131,7 +133,8 @@ export function createInput(target = globalThis.window) {
       const btn = (i) => !!pad?.buttons[i]?.pressed;
       state = {
         jump: anyDown(KEYS.jump) || btn(PAD_SOUTH),
-        tackle: anyDown(KEYS.tackle) || btn(PAD_WEST) || btn(PAD_EAST),
+        tackle: anyDown(KEYS.tackle) || btn(PAD_WEST),
+        slam: anyDown(KEYS.slam) || btn(PAD_EAST),
         pause: anyDown(KEYS.pause) || btn(PAD_START),
         up: anyDown(KEYS.up) || btn(PAD_DPAD_UP) || stick[1] < -M,
         down: anyDown(KEYS.down) || btn(PAD_DPAD_DOWN) || stick[1] > M,
@@ -168,6 +171,7 @@ export function createInput(target = globalThis.window) {
       jump: held.jump,
       jumpPressed: latched.jump,
       tacklePressed: latched.tackle,
+      slamPressed: latched.slam,
       pause: held.pause,
       pausePressed: latched.pause,
       upPressed: latched.up,
@@ -190,7 +194,7 @@ export function createInput(target = globalThis.window) {
       poll();
       return take();
     },
-    // Fake a controller: { stick: [x, y], jump, tackle, pause, up, down, confirm, next }, raw like a real pad.
+    // Fake a controller: { stick: [x, y], jump, tackle, slam, pause, up, down, confirm, next }, raw like a real pad.
     // Replaces real devices.
     // reads: how many polls it lasts before the fake pad goes neutral (default: until cleared or fed again).
     feed(state, reads = Infinity) {

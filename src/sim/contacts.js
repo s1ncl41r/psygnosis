@@ -1,7 +1,7 @@
 // Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
-import { daze, fling, hitStop, hurt, peel, wave } from './actions.js';
+import { daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
 import { ownedCount, owns } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -56,6 +56,15 @@ export function updateContacts(W, actions) {
 
     if (p.phase === 'tackle' && pd < a.r + p.radius + r.tackleHitReach && !p.hitThisTackle.includes(a.id)) {
       tackleHit(W, a, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
+      continue;
+    }
+
+    // (WO12) A leaping Leaper touching a player off the ground swats them down.
+    if (
+      a.type === 'leaper' && a.st === 'leap' && a.dizzy <= 0 && !p.grounded && p.z > r.leaper.swatMinHeight &&
+      p.leaperSafe <= 0 && pd < a.r + p.radius + r.touchReach
+    ) {
+      swat(W, a);
       continue;
     }
 

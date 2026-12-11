@@ -4,14 +4,14 @@ export const rules = {
   // --- Court (WO5) ---
   // 'circle' is the court. 'rect' (looks.courtSize) is shelved: never offered, its code kept working.
   courtShape: 'circle',
-  courtRadius: 14, // about the floor area of the old 32 by 20 rectangle
-  wallSegments: 48, // flat wall pieces round the rim, each overlapping its neighbours
+  courtRadius: 16.8, // (WO12, was 14: about the old 32 by 20 rectangle) 20% bigger
+  wallSegments: 56, // (WO12, was 48) flat wall pieces round the rim, each overlapping its neighbours
   wallOverlap: 1.05, // each piece is this much longer than the gap it covers
   exitCount: 4, // spaced evenly round the rim...
   exitFirstAngle: 45, // ...starting here (degrees from +x toward +y): where the old corners were
 
   // --- Loot ---
-  lootCount: 14, // (WO3) blocks on the court at the start
+  lootCount: 17, // (WO3: 14; WO12: 17 for the bigger court) blocks on the court at the start
   lootHalf: 0.22, // half-size of a block (greybox box 0.44)
   lootMass: 0.15,
   lootDamping: 0.25, // linear and angular damping
@@ -70,7 +70,8 @@ export const rules = {
   heatCheckEvery: 0.4, // seconds between heat checks
   exitInset: 1.3, // exits sit this far in from the rim (rect: from each corner, on both axes)
   exitReach: 1, // a leaving defender is gone within this of an exit
-  spawnOrder: ['bumper', 'grabber', 'bumper', 'grabber', 'hugger', 'grabber', 'bumper', 'hugger', 'grabber', 'bumper'],
+  // (WO12) The Leaper arrives as the 4th defender, and again as the 10th.
+  spawnOrder: ['bumper', 'grabber', 'bumper', 'leaper', 'grabber', 'hugger', 'grabber', 'bumper', 'hugger', 'leaper', 'grabber', 'bumper'],
   firstCooldown: [0.5, 1.5], // a new defender's first cooldown range
   groundSteerHeight: 0.35, // defenders only steer with their centre within this of resting height
   spawnLift: 0.05, // defenders appear this far above the court
@@ -147,6 +148,30 @@ export const rules = {
     peelJitter: 0.3, // thrown off, it is first moved this far (at random) off the player...
     peelHeight: 0.8, // ...at this height
   },
+  // (WO12) Leaper: the air is no longer safe. It prowls a ring round the player, coils (crouched, glowing: its
+  // tell, shown before you jump) when you're near, and leaps at you if you leave the ground, swatting you down.
+  leaper: {
+    radius: 0.5,
+    mass: 0.9,
+    prowlSpeed: 0.8, // of defender speed
+    grip: 4,
+    keepAt: 5, // prowls a ring this far from the player: it never touches you on the ground
+    coilRange: 6.5, // coils when a grounded player is within this
+    coilMax: 2.5, // seconds coiled with the player staying grounded before it gives up...
+    rest: 1.5, // ...then this many seconds prowling before it can coil again
+    giveUpHop: 3, // giving up, it hops this fast upward (not named in WO12)
+    coilBrake: 8, // per second: how fast it stops when it coils (not named in WO12)
+    reaction: 0.08, // seconds after the player leaves the ground before it leaps
+    leapTime: 0.38, // it aims at where the player will be this many seconds after the leap
+    leapMax: 22, // cap on launch speed
+    leapMinTime: 0.15, // a leap counts as landed only after this many seconds (not named in WO12)
+    swatMinHeight: 0.3, // a leaping Leaper touching a player this high (lowest point) off the ground swats them
+    swatDown: 9, // the player's vertical speed becomes minus this...
+    swatKnock: 4, // ...knocked this fast away from the Leaper...
+    swatBlocks: 2, // ...and the top this many blocks scatter
+    swatSafe: 0.6, // seconds the player is then safe from Leapers
+    recover: [1.2, 1.8], // seconds standing still after a leap (open to stomps and tackles); random within
+  },
   dizzy: {
     damping: 0.55, // linear damping while tumbling
     spin: 9, // random spin, radians per second, times chaos
@@ -208,8 +233,8 @@ export const rules = {
   style: {
     value: { walkIn: 0, dashIn: 1, dunk: 2, slamDunk: 3, stompDunk: 4 }, // (WO8)
     stompWindow: 1, // (WO8) a dunk within this many seconds of a stomp is a stomp-dunk
-    // A dunk drives the player straight down, so a slam can't start once the dunk has happened. A tackle press
-    // this many seconds after a dunk (or slamming as it happens) makes it a slam-dunk.
+    // A dunk drives the player straight down, so a slam can't start once the dunk has happened. A slam press
+    // (WO12: the slam button) this many seconds after a dunk (or slamming as it happens) makes it a slam-dunk.
     slamWindow: 0.25,
   },
   // The home's shop. currency: 'loot' (blocks banked) or 'style'. limit: times it can be bought in a run
@@ -248,7 +273,7 @@ export const rules = {
     every: 3,
     pool: ['greedyGrabbers', 'movingHole', 'shortClock', 'bumperHerd'],
     greedyGrabbers: { speed: 1.25, steal: 2 }, // grabbers move this much faster and steal this many at a time
-    movingHole: { radius: 3, period: 20 }, // the hole drifts round a circle this big, once every period seconds
+    movingHole: { radius: 3.6, period: 20 }, // (WO12: radius was 3) // the hole drifts round a circle this big, once every period seconds
     shortClock: { seconds: 15 }, // rounds are this much shorter
     bumperHerd: { every: 2 }, // every second new defender is a bumper
   },
@@ -278,14 +303,16 @@ export const rules = {
     // A low curved wall between the hole and exit `exit` (an index into the exits): pieces flat boxes along an
     // arc `radius` from the centre, spanning `span` degrees. Defenders and blocks can't cross it; the player
     // jumps it (a held jump clears about 2.5).
-    wall: { exit: 0, radius: 8, span: 50, pieces: 6, height: 0.8, thickness: 0.35, overlap: 1.08 },
+    // (WO12: radius was 8)
+    wall: { exit: 0, radius: 9.6, span: 50, pieces: 6, height: 0.8, thickness: 0.35, overlap: 1.08 },
     // A springy pad beside the hole, `angle` degrees round from +x and `distance` from the centre.
     // Landing on it launches the player at launch x jump power (a full jump is 1: a held jump peaks about 2.5
     // high; 1.45 peaks about 5.3, so a dunk is easy). A defender landing on it is launched at defenderLaunch x.
-    trampoline: { angle: 180, distance: 3.7, radius: 0.95, height: 0.18, launch: 1.45, defenderLaunch: 1.2, reach: 0.12 },
+    // (WO12: distance was 3.7)
+    trampoline: { angle: 180, distance: 4.4, radius: 0.95, height: 0.18, launch: 1.45, defenderLaunch: 1.2, reach: 0.12 },
     // (WO9) A second, smaller hole with its own hoop, straight across the court from the player's start (away
     // from the trampoline, the wall and the exits). Banks and dunks there work the same.
-    secondHole: { x: 0, y: -8, radius: 1.1 },
+    secondHole: { x: 0, y: -9.6, radius: 1.1 }, // (WO12: y was -8)
     // (WO9) Decoy blocks are dropped at loot spots like real blocks (seeded).
   },
 
@@ -299,10 +326,11 @@ export const rules = {
   // The sandbox's starting props, per court shape: [kind, x, y].
   sandboxProps: {
     // (WO5) Three of the four gaps between exits; the one toward the camera (where the player starts) stays open.
+    // (WO12: each was ±9)
     circle: [
-      ['ramp', -9, 0],
-      ['ball', 0, -9],
-      ['crates', 9, 0],
+      ['ramp', -10.8, 0],
+      ['ball', 0, -10.8],
+      ['crates', 10.8, 0],
     ],
     rect: [
       ['ramp', -9, -4.5],

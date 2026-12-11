@@ -45,8 +45,41 @@ export function createPlayer(W, radius, x, y) {
     sinceStomp: Infinity,
     // Momentum movement (WO10): true while planted (skidding to a stop before reversing).
     planting: false,
+    // (WO12) Stamina, and seconds before it starts to refill (after landing or spending).
+    stamina: W.feel.stamina.max,
+    staminaWait: 0,
+    // (WO12) Air dashes left this trip off the ground; seconds left in the current one, its direction and the
+    // upward speed it holds.
+    airDashes: W.feel.airDash.perJump,
+    airDashLeft: 0,
+    airDashDir: [0, 0],
+    airDashVz: 0,
+    // (WO12) Swatted by a Leaper: no double jump or air dash until landing; and seconds safe from Leapers.
+    swatted: false,
+    leaperSafe: 0,
     prevX: x, prevY: y, prevZ: 0,
   };
+}
+
+// (WO12) Spend stamina on a move. Too little left: the move doesn't happen ('denied', winded) and false.
+function spend(W, p, action, cost) {
+  if (p.stamina < cost) {
+    W.stats.winded++;
+    W.emit({ type: 'denied', action, winded: true, x: p.x, y: p.y });
+    return false;
+  }
+  p.stamina -= cost;
+  p.staminaWait = W.feel.stamina.regenDelay;
+  return true;
+}
+
+// (WO12) Refill only on the ground, after the delay. A smaller max (the tuning slider) clips what's left.
+function refill(W, p, dt) {
+  const S = W.feel.stamina;
+  p.stamina = Math.min(p.stamina, S.max);
+  if (!p.grounded) return;
+  p.staminaWait = Math.max(0, p.staminaWait - dt);
+  if (p.staminaWait <= 0) p.stamina = Math.min(S.max, p.stamina + S.regen * dt);
 }
 
 const approach = (v, target, grip, dt) => v + (target - v) * (1 - Math.exp(-grip * dt));
@@ -88,19 +121,46 @@ function toolCost(W) {
   if (n > 0 && scatter(W, n) > 0) W.emit({ type: 'drop', x: W.player.x, y: W.player.y, reason: 'toolCost' });
 }
 
-// The tackle button: tackle on the ground, slam in the air, otherwise a denied press.
-function pressTackle(W, p, move) {
-  const { feel } = W;
+// (WO12) The air dash: a short flat burst toward the stick (or facing), gravity paused, no steering.
+function startAirDash(W, p, move) {
+  const A = W.feel.airDash;
+  const mag = Math.hypot(move[0], move[1]);
+  const dir = mag > 0 ? [move[0] / mag, move[1] / mag] : [Math.cos(p.facing), Math.sin(p.facing)];
+  p.airDashes--;
+  p.airDashLeft = A.time;
+  p.airDashDir = dir;
+  p.airDashVz = Math.max(p.vz, A.lift);
+  p.jumping = false;
+  p.facing = Math.atan2(dir[1], dir[0]);
+  W.stats.airDashes++;
+  W.emit({ type: 'airDash', x: p.x, y: p.y, z: p.z, dirX: dir[0], dirY: dir[1] });
+}
+
+// The dash button (WO12): the tackle on the ground, the air dash in the air, otherwise a denied press.
+// (The slam moved to its own button.)
+function pressDash(W, p, move) {
+  const S = W.feel.stamina;
   if (p.phase !== PHASE.none) {
     W.emit({ type: 'denied', action: 'tackle' });
   } else if (p.grounded) {
     if (p.tackleCooldown > 0) W.emit({ type: 'denied', action: 'tackle' });
-    else startTackle(W, p, move);
-  } else if (p.slamming || p.slamCooldown > 0 || p.z <= feel.slamMinHeight) {
-    W.emit({ type: 'denied', action: 'slam' });
-  } else {
-    startSlam(W, p);
+    else if (spend(W, p, 'tackle', S.dash)) startTackle(W, p, move);
+  } else if (p.slamming || p.airDashLeft > 0 || p.airDashes <= 0 || p.swatted) {
+    W.emit({ type: 'denied', action: 'airDash' });
+  } else if (spend(W, p, 'airDash', S.airDash)) {
+    startAirDash(W, p, move);
   }
+}
+
+// The slam button (WO12): the slam in the air (cancelling an air dash), denied on the ground.
+function pressSlam(W, p) {
+  const { feel } = W;
+  if (p.grounded || p.phase !== PHASE.none || p.slamming || p.slamCooldown > 0 || p.z <= feel.slamMinHeight) {
+    W.emit({ type: 'denied', action: 'slam' });
+    return;
+  }
+  p.airDashLeft = 0;
+  startSlam(W, p);
 }
 
 const DEG = Math.PI / 180;
@@ -156,6 +216,15 @@ function steer(W, p, move, speedFactor, dt) {
   // A plant lasts only on the ground, outside a tackle, slide or slam.
   const momentum = feel.moveModel === 'momentum' && p.grounded && p.phase === PHASE.none && !p.slamming;
   if (!momentum) p.planting = false;
+  // (WO12) The air dash holds its burst: no steering, and its upward speed held each step (gravity paused).
+  if (p.airDashLeft > 0) {
+    const A = feel.airDash;
+    p.vx = p.airDashDir[0] * A.speed;
+    p.vy = p.airDashDir[1] * A.speed;
+    // Physics takes a step of gravity off before moving; adding it back holds airDashVz exactly.
+    p.vz = p.airDashVz + feel.gravity * dt;
+    return;
+  }
   if (momentum) {
     steerMomentum(W, p, move, speedFactor, dt);
     return;
@@ -204,10 +273,13 @@ function tryJump(W, p, jumpFactor, pressedNow) {
   if (p.phase !== PHASE.none || p.slamming) return;
   const canCoyote = !p.jumping && p.sinceGrounded <= feel.coyoteTime;
   if (!p.grounded && !canCoyote) {
-    // Double jump: a fresh press in the air spends an air jump.
-    if (!pressedNow || p.airJumps <= 0) return;
-    p.airJumps--;
+    // Double jump: a fresh press in the air spends an air jump (none after a Leaper's swat, WO12).
+    if (!pressedNow || p.airJumps <= 0 || p.swatted) return;
+    // (WO12) Out of stamina: denied, and the press is used up (a held jump never retries).
     p.jumpBuffered = 0;
+    if (!spend(W, p, 'doubleJump', feel.stamina.doubleJump)) return;
+    p.airJumps--;
+    p.airDashLeft = 0;
     p.vz = feel.jumpPower * jumpFactor * W.rules.shop.doubleJump.power;
     p.jumping = true;
     W.emit({ type: 'doubleJump', x: p.x, y: p.y, z: p.z });
@@ -215,6 +287,7 @@ function tryJump(W, p, jumpFactor, pressedNow) {
     return;
   }
   p.jumpBuffered = 0;
+  if (!spend(W, p, 'jump', feel.stamina.jump)) return;
   p.vz = feel.jumpPower * jumpFactor;
   p.grounded = false;
   p.jumping = true;
@@ -235,12 +308,17 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   p.tackleCooldown = Math.max(0, p.tackleCooldown - dt);
   p.slamCooldown = Math.max(0, p.slamCooldown - dt);
   p.safe = Math.max(0, p.safe - dt);
+  p.leaperSafe = Math.max(0, p.leaperSafe - dt);
+  p.airDashLeft = Math.max(0, p.airDashLeft - dt);
   p.sinceStomp += dt;
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
   if (!p.grounded) p.sinceGrounded += dt;
+  refill(W, p, dt);
 
-  // A tackle press just after a dunk makes it a slam-dunk (WO8) instead of tackling or slamming.
-  if (actions.tacklePressed && !claimSlamDunk(W)) pressTackle(W, p, actions.move);
+  // (WO12) Dash and slam are separate buttons. A slam press just after a dunk makes it a slam-dunk (WO8)
+  // instead of slamming.
+  if (actions.tacklePressed) pressDash(W, p, actions.move);
+  if (actions.slamPressed && !claimSlamDunk(W)) pressSlam(W, p);
   steer(W, p, actions.move, speedFactor, dt);
   advancePhase(W, p, dt);
   if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
@@ -271,6 +349,7 @@ export function playerSettle(W) {
   if (p.grounded) {
     p.sinceGrounded = 0;
     p.airJumps = airJumpsOwned(W);
+    p.airDashes = W.feel.airDash.perJump;
   }
   // On a trampoline (bought at home, WO8): launched high, whatever the jump button says.
   if (p.grounded && W.props.length && trampolineUnder(W, p.x, p.y, p.z)) {
@@ -278,6 +357,7 @@ export function playerSettle(W) {
     p.grounded = false;
     p.jumping = false;
     p.airJumps = airJumpsOwned(W);
+    p.airDashes = W.feel.airDash.perJump;
     W.physics.setVel(p.body, p.vx, p.vy, p.vz);
     W.emit({ type: 'trampoline', id: 0, x: p.x, y: p.y });
   }
@@ -286,6 +366,10 @@ export function playerSettle(W) {
 function land(W, p, speed) {
   p.sinceGrounded = 0;
   p.jumping = false;
+  // (WO12) Landing ends an air dash and a swat, and stamina waits regenDelay before refilling.
+  p.airDashLeft = 0;
+  p.swatted = false;
+  p.staminaWait = W.feel.stamina.regenDelay;
   if (p.slamming) {
     p.slamming = false;
     p.slamCooldown = W.feel.slamCooldown;

@@ -49,6 +49,15 @@ export const creatures = {
       mouth: { width: 1.2, curve: 0.5 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
     },
+    // (WO12) Leaper: a spiny egg on two long wiry legs that fold deep to coil, and straighten to spring.
+    leaper: {
+      name: 'Leaper', seed: 4,
+      body: { shape: 'egg', hue: 165, size: 0.95, skin: 'smooth' },
+      legs: { count: 2, style: 'wiry', length: 1.35 },
+      eyes: { count: 2, size: 0.2, height: 0.82, spacing: 0.42, rimmed: false, lids: true },
+      mouth: { width: 0.8, curve: 0.15 },
+      parts: { shell: false, antennae: false, skirt: false, spines: true, fuzz: false, knobs: false, arms: false },
+    },
   },
 
   // --- Body shapes: the lab's SHAPES. Profile r(t) = W * (4u(1-u))^q, u = t^p; H tall; optional bands. ---
@@ -94,6 +103,8 @@ export const creatures = {
     hugger: { rest: 'rest', latched: 'cling', dizzy: 'hit', stomped: 'stomp' },
     // (WO9) Pal: walking with you, running at a grabber, clinging on as it makes it drop (a reaction), knocked down.
     pal: { rest: 'rest', chase: 'lunge', saving: 'cling', dizzy: 'hit' },
+    // (WO12) Leaper: the coiled wind-up glow is its tell.
+    leaper: { prowl: 'rest', coiled: 'windup', leap: 'lunge', recover: 'hit', dizzy: 'hit', stomped: 'stomp' },
   },
   // How long a reaction shows, seconds (the lab's state lengths; 'banked' chosen for WO6; 'palSave' for WO9).
   reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6 },
@@ -258,7 +269,9 @@ export const creatures = {
   maxFrame: 0.1,
   blend: { rest: 6, other: 18 }, // how fast the face eases into a new expression (per second)
   jelly: { stiffness: 180, damping: 14, min: 0.3, max: 1.6, targets: { stomp: 0.42, windup: 0.8, lunge: 1.12 } },
-  stand: { rate: 14, stomp: 0.3, windup: 0.6 }, // legs fold (body drops) for a stomp and a wind-up
+  // Legs fold (body drops) for a stomp and a wind-up. coilStand (WO12): a coiled Leaper sits this low, its long
+  // legs folded; on the leap they straighten fully.
+  stand: { rate: 14, stomp: 0.3, windup: 0.6, coilStand: 0.55 },
   bob: { stiffness: 120, damping: 10, walk: 0.004, walkRate: 5 },
   // Radians, positive forward. plant (WO10): the momentum test's skid, leaning back by 0.35.
   lean: { rate: 12, windup: -0.28, lunge: 0.4, cling: 0.3, clingWobble: [9, 0.05], steal: 0.18, moving: 0.07, plant: -0.35 },

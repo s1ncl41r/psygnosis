@@ -61,7 +61,7 @@ export const feel = {
   // Seconds before landing a jump press is remembered and fires on landing.
   jumpBuffer: 0.1,
 
-  // Tackle (tackle pressed on the ground): lunge, then belly slide, then cooldown.
+  // Tackle (the dash button on the ground; players see "dash"): lunge, then belly slide, then cooldown.
   tackleSpeed: 17,
   tackleTime: 0.18,
   // Upward speed of the small hop at the start of a tackle.
@@ -72,7 +72,34 @@ export const feel = {
   // Seconds after the slide ends before the next tackle.
   tackleCooldown: 0.75,
 
-  // Slam (tackle pressed in the air).
+  // (WO12) Air dash: the dash button in the air. A short flat burst, movement only (it hits nothing).
+  airDash: {
+    // Horizontal speed of the burst (units/s), toward the stick, or facing with the stick at rest.
+    speed: 14,
+    // Seconds the burst holds that speed, with gravity paused and no steering; then normal air control.
+    time: 0.14,
+    // Upward speed set at the start (vz = max(vz, lift)), so it floats a moment instead of dropping.
+    lift: 1.5,
+    // Air dashes per trip off the ground; landing resets it.
+    perJump: 1,
+  },
+
+  // (WO12) Stamina: jumping and dashing use it. An action costing more than what's left doesn't happen.
+  stamina: {
+    // Full stamina.
+    max: 100,
+    // The cost of each move. Slam, stomp bounces and trampoline launches are free.
+    jump: 30,
+    doubleJump: 30,
+    dash: 25,
+    airDash: 30,
+    // Refill per second, only while grounded...
+    regen: 40,
+    // ...starting this many seconds after landing or after spending.
+    regenDelay: 0.35,
+  },
+
+  // Slam (the slam button in the air; WO12: its own button, was the tackle button).
   // Lowest height (of the ball's lowest point) a slam can start from.
   slamMinHeight: 0.4,
   // Downward speed a slam sets.
@@ -108,6 +135,7 @@ export const feel = {
     slamLand: 0.05,
     bank: 0.09,
     dunk: 0.16,
+    swat: 0.06, // (WO12) a Leaper swats the player down
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -131,5 +159,8 @@ export const feel = {
     bought: { strong: 0.2, weak: 0.4, ms: 90 },
     // The momentum test's plant (WO10).
     plant: { strong: 0, weak: 0.25, ms: 80 },
+    // (WO12)
+    airDash: { strong: 0, weak: 0.3, ms: 60 },
+    swat: { strong: 0.6, weak: 0.5, ms: 180 },
   },
 };

@@ -12,7 +12,8 @@ export function createExpressionPicker(T) {
   return {
     onEvents(events, W) {
       for (const e of events) {
-        if (e.type === 'hit') react('player', S.player.hit, R.hit);
+        // (WO12) A Leaper's swat shows the same face as a charge hit.
+        if (e.type === 'hit' || e.type === 'swat') react('player', S.player.hit, R.hit);
         else if (e.type === 'slamLand') {
           react('player', S.player.slamLand, R.stomp);
           // A slam landing on a defender's head stomps it too.
@@ -45,6 +46,7 @@ export function createExpressionPicker(T) {
       if (d.dizzy > 0) return M.dizzy;
       if (d.type === 'bumper') return M[d.st] ?? M.stalk;
       if (d.type === 'grabber') return d.loot !== null ? M.holding : M.rest;
+      if (d.type === 'leaper') return M[d.st] ?? M.prowl;
       if (d.type === 'pal') return d.st === 'chase' ? M.chase : M.rest;
       return d.latched ? M.latched : M.rest;
     },

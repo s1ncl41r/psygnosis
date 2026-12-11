@@ -15,6 +15,16 @@ const GROUPS = [
     ['tune.slideTime', 'feel', 'slideTime', 0, 1, 0.02],
     ['tune.slideGrip', 'feel', 'slideGrip', 0, 12, 0.5],
   ]],
+  // (WO12) Stamina: jumping and dashing use it.
+  ['tune.stamina', [
+    ['tune.staminaMax', 'feel', 'stamina.max', 20, 300, 10],
+    ['tune.staminaJump', 'feel', 'stamina.jump', 0, 100, 5],
+    ['tune.staminaDoubleJump', 'feel', 'stamina.doubleJump', 0, 100, 5],
+    ['tune.staminaDash', 'feel', 'stamina.dash', 0, 100, 5],
+    ['tune.staminaAirDash', 'feel', 'stamina.airDash', 0, 100, 5],
+    ['tune.staminaRegen', 'feel', 'stamina.regen', 5, 150, 5],
+    ['tune.staminaRegenDelay', 'feel', 'stamina.regenDelay', 0, 2, 0.05],
+  ]],
   // (WO10) The momentum movement test. A row whose min is { off, on } is a checkbox setting one of two values.
   ['tune.momentum', [
     ['tune.moveModel', 'feel', 'moveModel', { off: 'grip', on: 'momentum' }],

@@ -43,8 +43,8 @@ export function createDevScreen(doc = document) {
 
   const $ = (id) => root.querySelector('#' + id);
   const ctx = $('dev-stick').getContext('2d');
-  const lastDelivered = { jump: 0, tackle: 0, pause: 0 };
-  const flash = { jump: 0, tackle: 0, pause: 0 };
+  const lastDelivered = { jump: 0, tackle: 0, slam: 0, pause: 0 };
+  const flash = { jump: 0, tackle: 0, slam: 0, pause: 0 };
 
   function drawStick(d) {
     const c = STICK_PX / 2;
@@ -89,6 +89,7 @@ export function createDevScreen(doc = document) {
         `<tr><td>move</td><td colspan="3">${fmt(d.stick[0])} ${fmt(d.stick[1])}</td></tr>` +
         row('jump', d.held.jump, flash.jump > 0) +
         row('tackle', null, flash.tackle > 0) +
+        row('slam', null, flash.slam > 0) +
         row('pause', d.held.pause, flash.pause > 0);
 
       const p = s.player;
@@ -99,6 +100,8 @@ export function createDevScreen(doc = document) {
         cell('phase', p.phase + (p.slamming ? ' + slamming' : '')) +
         cell('tackle cooldown', p.tackleCooldown.toFixed(2)) +
         cell('slam cooldown', p.slamCooldown.toFixed(2)) +
+        cell('stamina', p.stamina.toFixed(1)) +
+        cell('air dashes', p.airDashes + (p.airDashLeft > 0 ? ' (dashing)' : '')) +
         cell('speed', Math.hypot(p.vx, p.vy).toFixed(2)) +
         cell('tick', s.tick);
     },

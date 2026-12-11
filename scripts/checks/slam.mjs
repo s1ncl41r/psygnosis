@@ -13,7 +13,7 @@ async function fromPeak(game, slam) {
       while (s.player.vz > 0) s = psy.advance(1);
       const peak = s.player.z;
       psy.clearEvents();
-      psy.feed(slam ? { jump: true, tackle: true } : { jump: true });
+      psy.feed(slam ? { jump: true, slam: true } : { jump: true });
       let steps = 0;
       while (!s.player.grounded && steps < 600) {
         s = psy.advance(1);
@@ -34,7 +34,7 @@ export default async function slam(game) {
   const slammed = await fromPeak(game, true);
   const f = (n) => n.toFixed(3);
   expect(Math.abs(fall.peak - slammed.peak) < 1e-9, `the two runs peaked at different heights (${f(fall.peak)}, ${f(slammed.peak)})`);
-  expect(slammed.events.some((e) => e.type === 'slam'), 'tackle pressed at the peak did not start a slam');
+  expect(slammed.events.some((e) => e.type === 'slam'), 'slam pressed at the peak did not start a slam');
   expect(slammed.steps < fall.steps, `slam took ${slammed.steps} steps to land, falling took ${fall.steps}`);
   const land = slammed.events.find((e) => e.type === 'slamLand');
   expect(land, 'no slamLand event recorded');

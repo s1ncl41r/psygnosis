@@ -3,7 +3,7 @@
 //   walkIn    a plain bank
 //   dashIn    a bank during the tackle lunge or its slide
 //   dunk      a dunk
-//   slamDunk  a dunk while slamming, or with a tackle press within rules.style.slamWindow after it
+//   slamDunk  a dunk while slamming, or with a slam press (WO12: the slam button) within rules.style.slamWindow after it
 //   stompDunk a dunk within rules.style.stompWindow of a stomp
 // Style earned = value x blocks banked, into the run's style wallet. Emits { type: 'style', move, value, n, earned }.
 
@@ -34,7 +34,7 @@ export function styleOnBank(W, dunk, n) {
     if (p.sinceStomp <= S.stompWindow) applies.push('stompDunk');
   }
   const best = applies.reduce((a, b) => (v[b] > v[a] ? b : a));
-  // A slam can still make it a slam-dunk: wait slamWindow for a tackle press before awarding.
+  // A slam can still make it a slam-dunk: wait slamWindow for a slam press before awarding.
   if (dunk && !applies.includes('slamDunk') && v.slamDunk > v[best]) {
     W.run.pendingStyle = { move: best, n, left: S.slamWindow };
     return;
@@ -42,7 +42,7 @@ export function styleOnBank(W, dunk, n) {
   award(W, best, n);
 }
 
-// A tackle press: if a dunk is waiting on it, it becomes a slam-dunk and the press is used up (returns true).
+// A slam press: if a dunk is waiting on it, it becomes a slam-dunk and the press is used up (returns true).
 export function claimSlamDunk(W) {
   const pend = W.run?.pendingStyle;
   if (!pend) return false;

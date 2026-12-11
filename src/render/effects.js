@@ -26,6 +26,8 @@ const WORDS = {
   // (WO9) A decoy's word comes with the grabber's dizzy event ('word.decoy').
   palSave: () => ['word.pal', 'streak'],
   palDown: () => ['word.palDown', 'danger'],
+  // (WO12)
+  swat: () => ['word.swat', 'danger'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -200,6 +202,18 @@ export function createEffects(scene, mats, looks, wordsLayer) {
           // (WO10) The momentum plant: dust thrown backward from the direction of travel.
           case 'plant':
             burst(B.plant, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
+            break;
+          // (WO12) The air dash's puff, thrown backward; a Leaper's leap; a swat.
+          case 'airDash':
+            sv += sq.jumpKick;
+            burst(B.airDash, e.x, e.y, e.z, 0, 0, Math.atan2(-e.dirY, -e.dirX));
+            break;
+          case 'leap':
+            burst(B.leap, e.x, e.y, 0);
+            break;
+          case 'swat':
+            burst(B.swat, e.x, e.y, e.z);
+            addShake(S.swat);
             break;
           default:
             break;

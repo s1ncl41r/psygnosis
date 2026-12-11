@@ -45,7 +45,7 @@ $('paused').textContent = t('pause.title');
 
 function bootArtboard() {
   for (const id of ['modeBtn', 'tuneBtn', 'sandbox']) $(id).hidden = true;
-  const board = createArtboard(canvas, looks, rules, $('words'), creatures);
+  const board = createArtboard(canvas, looks, rules, $('words'), creatures, feel);
   const loop = () => {
     board.draw();
     requestAnimationFrame(loop);
@@ -165,7 +165,9 @@ async function bootGame() {
 
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, feel.maxStepsPerFrame / feel.simHz);
+    // Never negative: the first frame's timestamp can come before the boot's clock reading (WO12 found -0.6 s,
+    // which ran timers backwards).
+    const dt = Math.max(0, Math.min((now - last) / 1000, feel.maxStepsPerFrame / feel.simHz));
     last = now;
     if (!clock.held) runFrame(dt);
     view.draw(W, W.paused || W.over || clock.held || isFrozen(W) ? 1 : clock.alpha(), dt);

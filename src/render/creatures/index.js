@@ -27,13 +27,14 @@ function blobTexture(looks) {
 
 // A creature standing still at (x, y) on the court showing expr, for the art board: build it fitted to a
 // collision half-width, and a function that animates it each frame.
-export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr) {
+// stand: optional stand height multiplier (a coiled Leaper's crouch, WO12).
+export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand) {
   const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T);
   c.fit = halfWidth / c.halfWidth;
   c.space.scale.setScalar(c.fit);
   const f = c.fit;
   const r = (c.stand + c.H * c.S * 0.5) * f; // stand it so its feet are on the court
-  const pose = { x: x / f, y: 0, z: y / f, cx: x / f, cy: r / f, cz: y / f, r: r / f, vx: 0, vy: 0, vz: 0, heading: 0, grounded: true, expr };
+  const pose = { x: x / f, y: 0, z: y / f, cx: x / f, cy: r / f, cz: y / f, r: r / f, vx: 0, vy: 0, vz: 0, heading: 0, grounded: true, expr, stand };
   return { c, update: (dt, time, camera) => animate(c, pose, dt, time, camera) };
 }
 
@@ -98,7 +99,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const still = extras.frozen;
       const pp = pose(player, px, py, pz, pz + p.radius, p.radius, still ? 0 : p.vx, still ? 0 : p.vy, still ? 0 : p.vz,
         p.facing, p.grounded, picker.player(W));
-      pp.dash = p.phase === 'tackle' || p.phase === 'slide';
+      // (WO12) The air dash is a dive too: feet swept back.
+      pp.dash = p.phase === 'tackle' || p.phase === 'slide' || p.airDashLeft > 0;
       // (WO10) The momentum plant: the body leans back into the skid.
       pp.planting = p.planting;
       pp.sq = extras.squash;
@@ -142,6 +144,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         const dp = pose(c, dx, dy, dz - d.r, dz, d.r, still ? 0 : vx, still ? 0 : vy, still ? 0 : d.vz, heading, grounded, expr);
         if (d.dizzy > 0 && !d.latched) dp.tumble = q.set(-d.q[0], -d.q[2], -d.q[1], d.q[3]).clone();
         dp.dash = d.type === 'bumper' && d.st === 'charge';
+        // (WO12) A coiled Leaper crouches low on folded legs.
+        if (d.type === 'leaper' && d.st === 'coiled' && d.dizzy <= 0) dp.stand = T.stand.coilStand;
         if (d.type === 'bumper' && d.st === 'wind') {
           const sh = looks.windupShake / c.fit;
           dp.shake = [rng.range(-sh, sh), rng.range(-sh, sh)];

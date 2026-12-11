@@ -21,7 +21,8 @@ const EVENT_SOUNDS = {
   windup: () => ['wind'],
   hug: () => ['hug'],
   drop: () => ['drop'],
-  denied: () => ['denied'],
+  // (WO12) A move denied for lack of stamina sighs instead.
+  denied: (e) => [e.winded ? 'winded' : 'denied'],
   // The loop (WO8).
   tick: () => ['tick'],
   buzzer: () => ['buzzer'],
@@ -37,6 +38,11 @@ const EVENT_SOUNDS = {
   palSave: () => ['pal'],
   // (WO10)
   plant: () => ['plant'],
+  // (WO12)
+  airDash: () => ['airDash'],
+  coil: () => ['coil'],
+  leap: () => ['leap'],
+  swat: () => ['swat'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

@@ -6,11 +6,15 @@ import { exits, putBack } from '../loot.js';
 import { updateBumper } from './bumper.js';
 import { updateGrabber } from './grabber.js';
 import { updateClinging, updateHugger } from './hugger.js';
+import { updateLeaper } from './leaper.js';
 import { defenderSpeed, nearestExit, steer } from './common.js';
 import { trampolineUnder } from '../props.js';
 import { hasTwist } from '../owned.js';
 
-export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger'];
+export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger', 'leaper'];
+// The state each type starts in (and the one that counts as "idle" for leaving when the heat drops).
+const IDLE = { leaper: 'prowl' };
+const idleState = (type) => IDLE[type] ?? 'stalk';
 
 // kind: a type, or omitted for the next in rules.spawnOrder. at: optional [x, y]; otherwise a random exit.
 export function spawnDefender(W, kind, at) {
@@ -38,8 +42,10 @@ export function spawnDefender(W, kind, at) {
     vx: 0, vy: 0, vz: 0,
     q: [0, 0, 0, 1],
     yaw: 0,
-    st: 'stalk',
+    st: idleState(type),
     tm: 0,
+    // (WO12) Leaper: seconds left before a coiled Leaper leaps (-1: not triggered).
+    trigger: -1,
     cd: rng.range(r.firstCooldown[0], r.firstCooldown[1]),
     dizzy: 0,
     loot: null,
@@ -102,6 +108,7 @@ export function updateDefenders(W) {
     }
     if (d.type === 'bumper') updateBumper(W, d, ctx);
     else if (d.type === 'grabber') updateGrabber(W, d, ctx);
+    else if (d.type === 'leaper') updateLeaper(W, d, ctx);
     else updateHugger(W, d, ctx);
   }
 }
@@ -139,7 +146,7 @@ export function updateHeat(W, base) {
   if (active.length < want) {
     spawnDefender(W);
   } else if (active.length > want) {
-    const d = active.reverse().find((q) => q.loot === null && !q.latched && q.st === 'stalk' && q.dizzy <= 0);
+    const d = active.reverse().find((q) => q.loot === null && !q.latched && (q.st === 'stalk' || q.st === idleState(q.type)) && q.dizzy <= 0);
     if (d) d.leaving = true;
   }
 }

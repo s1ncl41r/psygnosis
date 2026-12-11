@@ -54,7 +54,7 @@ export const looks = {
   rimWidth: 0.4,
   courtCurveSegments: 96, // how smooth the round floor and rim are drawn
   // Court markings: a ring around the bank, dark exit pads on the rim (the rect court adds a centre line).
-  markRingRadius: 5,
+  markRingRadius: 6, // (WO12, was 5)
   markWidth: 0.1,
   exitRadius: 1,
   markLift: 0.01,
@@ -103,7 +103,11 @@ export const looks = {
     decoyGlow: 0x2a1650,
     pal: 0xe9a49a, // grey-box Pal: a pale version of the player's red
     holeTrack: 0xe9eaec,
+    leaper: 0x6fbfa6, // (WO12) grey-box Leaper: a muted version of its creature's teal (hue 165)
   },
+  // (WO12) The stamina ring round the player's feet: an arc showing what's left. White with enough for a jump,
+  // danger red without. Hidden once full for hideAfter seconds; flashes red for flashTime after a winded denial.
+  stamina: { radius: 0.8, width: 0.09, lift: 0.03, segments: 48, opacity: 0.8, hideAfter: 0.6, flashTime: 0.35 },
   // Default roughness for the library's solid materials, and the few that differ.
   roughness: {
     default: 0.85,
@@ -125,7 +129,7 @@ export const looks = {
   fillIntensity: 1.1,
 
   // Camera: distance from its target, tilt down from horizontal (degrees), vertical field of view (degrees).
-  camDistance: 17,
+  camDistance: 19, // (WO12, was 17) pulled back a little for the bigger court, not the full 20%
   camTiltDeg: 55,
   camFov: 45,
   camNear: 0.1,
@@ -266,6 +270,10 @@ export const looks = {
     palSave: { count: 8, mat: 'white', speed: 5, at: 0 },
     // (WO10) The momentum plant's skid dust, thrown backward from the direction of travel within spread (radians).
     plant: { count: 6, mat: 'white', speed: 4, at: 0.1, spread: 1.2 },
+    // (WO12) The air dash's puff, thrown backward (spread as the plant's); a Leaper's leap; a swat.
+    airDash: { count: 6, mat: 'white', speed: 3, at: 0, spread: 1.2 },
+    leap: { count: 6, mat: 'white', speed: 4, at: 0.1 },
+    swat: { count: 10, mat: 'white', speed: 6, at: 0.6 },
   },
 
   // Camera shake: amount per event, and how fast it fades (per second).
@@ -285,6 +293,7 @@ export const looks = {
     buzzer: 0.5, // (WO8)
     lost: 0.08,
     decoyPop: 0.15, // (WO9)
+    swat: 0.35, // (WO12)
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

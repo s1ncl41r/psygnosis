@@ -174,7 +174,8 @@ export function buildDefender(type, radius, looks, mats) {
     body = new THREE.Mesh(new THREE.ConeGeometry(radius, radius * looks.grabberLength, 16), mats.grabber);
     body.rotation.z = -Math.PI / 2;
   } else {
-    body = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), mats.hugger.clone());
+    // Hugger and Pal; (WO12) the Leaper is the same ball in its own colour.
+    body = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), (type === 'leaper' ? mats.leaper : mats.hugger).clone());
     for (const s of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(looks.huggerEye, 8, 8), mats.dark);
       eye.position.set(radius - looks.huggerEye * 0.66, looks.huggerEyeUp, s * looks.huggerEyeSpread);

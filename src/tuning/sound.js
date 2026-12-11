@@ -108,6 +108,26 @@ export const sound = {
       { tone: 330, d: 0.14, wave: 'sine', vol: 0.14, slide: 1.3 },
       { tone: 440, d: 0.18, wave: 'sine', vol: 0.12, slide: 1.3, delay: 0.08 },
     ],
+    // (WO12) The air dash: a quick airy whip.
+    airDash: [
+      { noise: 0.14, vol: 0.2, freq: 3000 },
+      { tone: 500, d: 0.1, wave: 'triangle', vol: 0.06, slide: 1.5 },
+    ],
+    // A move denied for lack of stamina: a tired low sigh.
+    winded: [
+      { tone: 140, d: 0.2, wave: 'sine', vol: 0.1, slide: 0.6 },
+      { noise: 0.1, vol: 0.06, freq: 500 },
+    ],
+    // The Leaper: coiling (a rising creak), leaping, and swatting the player down.
+    coil: [{ tone: 160, d: 0.3, wave: 'sine', vol: 0.08, slide: 1.6 }],
+    leap: [
+      { tone: 220, d: 0.22, wave: 'square', vol: 0.08, slide: 2.4 },
+      { noise: 0.06, vol: 0.12, freq: 1800 },
+    ],
+    swat: [
+      { noise: 0.12, vol: 0.35, freq: 1000 },
+      { tone: 300, d: 0.15, wave: 'square', vol: 0.12, slide: 0.4 },
+    ],
   },
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,

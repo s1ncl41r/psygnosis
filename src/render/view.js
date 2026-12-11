@@ -10,6 +10,7 @@ import { applyLabScene } from './labScene.js';
 import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
+import { createStaminaRing } from './staminaRing.js';
 import { createCreatureLayer } from './creatures/index.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
 import { exitSpots, makeCourt } from '../sim/court.js';
@@ -100,6 +101,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
   scene.add(player);
   const effects = createEffects(scene, mats, looks, wordsLayer);
   const stack = createStack(looks, rules);
+  const stamina = createStaminaRing(scene, looks, mats);
   const follow = createFollowCamera(looks, 1);
   const shakeV = new THREE.Vector3();
   let time = 0;
@@ -156,6 +158,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       const s = 1 + Math.sin(d.wob) * looks.huggerPulse;
       body.scale.set(s, 2 - s, s);
       body.material.color.setHex(d.type === 'pal' ? c.pal : d.latched ? c.huggerClinging : c.hugger);
+    } else if (d.type === 'leaper') {
+      // (WO12) Coiled: its tell, a red glow.
+      body.material.emissive.setHex(d.st === 'coiled' ? c.dangerGlow : 0);
     }
   }
 
@@ -179,6 +184,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       });
       effects.onEvents(shown, W);
       stack.onEvents(events, W);
+      stamina.onEvents(events);
       beings?.onEvents(events, W);
     },
     // W: the sim world. alpha: 0..1 blend between the previous and current step. dt: frame seconds.
@@ -190,15 +196,18 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       const y = lerp(p.prevY, p.y, alpha);
       const z = lerp(p.prevZ, p.z, alpha);
       placeAt(player, x, y, z);
+      stamina.update(W, x, y, z, dt);
       player.rotation.y = headingToYaw(p.facing);
-      setLean(player, p.phase === 'tackle' ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : 0);
+      // (WO12) The air dash leans forward like the tackle lunge.
+      const lunging = p.phase === 'tackle' || p.airDashLeft > 0;
+      setLean(player, lunging ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : 0);
       const shown = !(p.safe > 0 && p.phase !== 'tackle' && Math.sin(time * looks.safeBlinkRate) > 0);
       player.visible = shown && !art;
       if (art) {
         const PL = creatures.playerLean;
         beings.update(W, lerpPos(alpha), dt, time, follow.camera, {
           squash: effects.squash,
-          lean: p.phase === 'tackle' ? PL.tackle : p.phase === 'slide' ? PL.slide : 0,
+          lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : 0,
           visible: shown,
           // Between rounds (WO8) the court stands still, as when paused.
           frozen: W.paused || W.over || (W.run !== null && W.run.phase !== 'play'),
@@ -302,6 +311,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       props.clear();
       effects.clear();
       stack.reset();
+      stamina.reset();
     },
   };
 }
