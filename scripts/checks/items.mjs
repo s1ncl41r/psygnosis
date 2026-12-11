@@ -12,7 +12,9 @@ import { expect, openGame, runIfMain, settle } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function items(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  // (WO16) The timed loop is shelved: it buys these items at home, so it runs on #timed. The target loop applies
+  // the same items through the pick (target.mjs).
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;

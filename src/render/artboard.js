@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { createGiantMaterials, createMaterials } from './materials/index.js';
 import {
-  buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
+  buildBlock, buildCourt, buildDefender, buildFlatRing, buildGlassSphere, buildHole, buildHoleTrack, buildPickup, buildPlayer, buildProp, buildRing, buildStars, buildWall,
+  setLean, setSquash, setWall,
 } from './shapes.js';
 import { buildLabLights, buildLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
@@ -232,6 +233,53 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     setStaminaRing(ring, looks, frac, red);
     ring.position.set(-14 + k * 1.8, looks.stamina.lift, 6.4);
     scene.add(ring);
+  });
+
+  // (WO16) Glass loot (amber core, the violet decoy), the pick's orbs (violet mutation, red-pink heal), and every
+  // pickup over its soft ring, each with an effect ring of its colour.
+  const R16 = AB.wo16;
+  const glassRow = [
+    buildGlassSphere(looks, mats, rules.lootRadius, mats.lootCore),
+    buildGlassSphere(looks, mats, rules.lootRadius, mats.decoyCore),
+    buildGlassSphere(looks, mats, rules.pick.radius, mats.mutationCore),
+    buildGlassSphere(looks, mats, rules.pick.radius, mats.healCore),
+  ];
+  glassRow.forEach((m, k) => {
+    m.position.set(R16.x + k * R16.gap, k < 2 ? rules.lootRadius : rules.pick.height, R16.z);
+    scene.add(m);
+  });
+  const PL = looks.pickupLook;
+  Object.keys(looks.colors.pickup).forEach((kind, k) => {
+    const x = R16.x + (glassRow.length + k) * R16.gap;
+    const shape = buildPickup(kind, looks, mats, rules.pickups.radius);
+    shape.position.set(x, rules.pickups.float, R16.z);
+    shape.rotation.y = 0.5;
+    const ringMat = mats.pickupRing.clone();
+    ringMat.color.setHex(looks.colors.pickup[kind]);
+    ringMat.opacity = PL.ring.opacity;
+    const ring = buildFlatRing(PL.ring, ringMat, looks.rings.segments);
+    ring.position.set(x, PL.ring.lift, R16.z);
+    const effMat = ringMat.clone();
+    effMat.opacity = PL.effectRing.opacity;
+    const eff = buildFlatRing({ radius: PL.effectRing.first, width: PL.effectRing.width }, effMat, PL.effectRing.segments);
+    eff.scale.setScalar(0.6);
+    eff.position.set(x, PL.effectRing.lift, R16.z + R16.ringsDz);
+    scene.add(shape, ring, eff);
+  });
+  // (WO16) Freeze's icy shell, over a grey-box bumper.
+  const iced = buildDefender('bumper', rules.bumper.radius, looks, mats);
+  iced.position.set(R16.x + (glassRow.length + Object.keys(looks.colors.pickup).length) * R16.gap, rules.bumper.radius, R16.z);
+  const iceShell = new THREE.Mesh(new THREE.SphereGeometry(rules.bumper.radius * PL.iceShell.scale, PL.iceShell.segments, PL.iceShell.segments), mats.ice);
+  iced.add(iceShell);
+  scene.add(iced);
+  // (WO16) The pick's bursts and a shatter, frozen: the heal's red-pink, a mutation's violet, glass bits.
+  ['heal', 'mutation', 'glass'].forEach((name, k) => {
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(partGeo, mats[name]);
+      const a = (i / 8) * Math.PI * 2;
+      m.position.set(R16.x + k * R16.gap + Math.cos(a) * 0.5, 0.4 + (i % 3) * 0.25, R16.z + R16.burstsDz + Math.sin(a) * 0.5);
+      scene.add(m);
+    }
   });
 
   // (WO14) The giant, shrunk to fit: his eyes calm, delighted, furious and bored; the glove open and as a fist.

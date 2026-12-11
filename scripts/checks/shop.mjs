@@ -12,8 +12,9 @@ import { expect, openGame, runIfMain, settle } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 // The offers of a fresh run's first visit, then after two rerolls (for the same-seed comparison).
+// (WO16) The shop is the shelved timed loop's: these run on #timed.
 async function offersOnce(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
@@ -34,7 +35,7 @@ async function offersOnce(game) {
 }
 
 export default async function shop(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
@@ -160,7 +161,7 @@ export default async function shop(game) {
       const [mx, my] = [4, -5];
       psy.command({ type: 'teleport', x: mx, y: my });
       psy.advance(10);
-      for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [2.2, -2.2]]) psy.command({ type: 'addBlocks', at: [mx + dx, my + dy, rules.lootHalf + 0.01] });
+      for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [2.2, -2.2]]) psy.command({ type: 'addBlocks', at: [mx + dx, my + dy, rules.lootRadius + 0.01] });
       psy.advance(30);
       const dist = (st) => st.blocks.filter((b) => b.state !== 'carried').map((b) => Math.hypot(b.x - st.player.x, b.y - st.player.y));
       psy.clearEvents();

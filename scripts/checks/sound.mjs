@@ -17,6 +17,8 @@ const IDS = [
   'dashCharge',
   // WO14 (the giant: a nod hums, a laugh laughs, fury growls, a reach sweeps in)
   'giantHum', 'giantLaugh', 'giantGrowl', 'giantReach', 'giantGift', 'giantSlam',
+  // WO16 (the target, the pick, pickups: health, stamina and the four fun kinds each have their own)
+  'targetReached', 'orbsAppear', 'picked', 'pickGone', 'pickupHealth', 'pickupStamina', 'pickupFun', 'effectEnd', 'pickupGone',
 ];
 
 export default async function sound(game) {
@@ -41,6 +43,8 @@ export default async function sound(game) {
       psy.hearEvents(psy.soundEvents.map((type) => ({ type, n: 3, speed: 12 })).concat([
         { type: 'denied', winded: true },
         { type: 'giantReact', react: 'nod' }, { type: 'giantReact', react: 'laugh' }, { type: 'giantAct', kind: 'gift' },
+        // (WO16) a health and a stamina pickup (other kinds play pickupFun)
+        { type: 'pickupTaken', kind: 'health' }, { type: 'pickupTaken', kind: 'stamina' },
       ]));
       const fromEvents = psy.sounds();
       const missing = ids.filter((id) => !fromEvents.includes(id));
@@ -48,7 +52,7 @@ export default async function sound(game) {
       const noRecipe = ids.filter((id) => !recipes.includes(id));
       // Real play: a jump and its landing, and a pickup.
       psy.clearSounds();
-      const half = psy.tuning().rules.lootHalf;
+      const half = psy.tuning().rules.lootRadius; // (WO16) spheres
       const p = psy.state().player;
       psy.command({ type: 'addBlocks', at: [p.x + 1.6, p.y, half + 0.01] });
       psy.feed({ jump: true }, 20);

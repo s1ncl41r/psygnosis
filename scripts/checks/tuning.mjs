@@ -48,10 +48,13 @@ export default async function tuning(game) {
     }));
     const loop = await page.evaluate(() => {
       const r = globalThis.__psy.tuning().rules;
-      // WO8: round time, defenders per round, style values, prices; WO9: Patch up's step, draft size, reroll
-      // price and step, twist start and spacing.
-      return 2 + Object.keys(r.style.value).length + r.shop.items.length + 6;
+      // WO8: defenders per round and the style values; WO9: twist start and spacing. (WO16) The round time, the
+      // prices, Patch up's step, the draft size and the reroll are the shelved timed loop's: hidden.
+      return 1 + Object.keys(r.style.value).length + 2;
     });
+    // (WO16) Loot 1 (sphere size), Target 2, Pick 2, Pickups 4.
+    const wo16 = ['lootRadius', 'target.first', 'target.perRound', 'pick.mutations', 'pick.heal', 'pickups.every.0',
+      'pickups.every.1', 'pickups.max', 'pickups.life'];
 
     // (WO10) The Momentum movement checkbox: off sets feel.moveModel to 'grip', on back to 'momentum' (the default
     // since after WO15).
@@ -103,7 +106,12 @@ export default async function tuning(game) {
     // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
     // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
     // WO14: Camera tilt in View. (WO14's Giant group, 8 sliders and a checkbox, is hidden while he is shelved, WO15.)
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + loop, `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and ${loop} in Loop`);
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + loop + wo16.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt, ${loop} in Loop and ${wo16.length} from WO16`);
+    for (const key of wo16) expect(sliders.some((s) => s.name === 'rules.' + key), `no slider for rules.${key}`);
+    for (const key of ['round.time', 'shop.pal.price', 'shop.draft.offer']) {
+      expect(!sliders.some((s) => s.name === 'rules.' + key), `the timed loop's rules.${key} still shows in the target loop`);
+    }
     expect(sliders.some((s) => s.name === 'looks.camTiltDeg'), 'no View slider for looks.camTiltDeg');
     expect(giantControls === 0, `${giantControls} Giant controls in the panel while he is shelved, want none`);
     for (const key of ['time', 'keep']) {
@@ -117,8 +125,7 @@ export default async function tuning(game) {
     }
     // Momentum is the default now: the first click turns it off (grip), the second back on.
     expect(modelStart === 'momentum' && modelOn === 'grip' && modelOff === 'momentum', `momentum checkbox: ${modelStart} -> ${modelOn} -> ${modelOff}, want momentum -> grip -> momentum`);
-    for (const key of ['round.time', 'round.defendersPerRound', 'style.value.stompDunk', 'shop.magnetSlam.price',
-      'shop.pal.price', 'shop.patchUp.priceStep', 'shop.draft.offer', 'shop.draft.rerollPrice', 'shop.draft.rerollStep', 'twists.firstRound', 'twists.every']) {
+    for (const key of ['round.defendersPerRound', 'style.value.stompDunk', 'twists.firstRound', 'twists.every']) {
       expect(sliders.some((s) => s.name === 'rules.' + key), `no Loop slider for rules.${key}`);
     }
     for (const s of sliders) {

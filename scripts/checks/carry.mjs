@@ -9,7 +9,7 @@ export default async function carry(game) {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
       const { walkTo, pickUpRow } = eval(DRIVE);
-      const half = psy.tuning().rules.lootHalf;
+      const half = psy.tuning().rules.lootRadius; // (WO16) spheres rest with their centre at their radius
       const banks = () => psy.events().filter((e) => e.type === 'bank');
 
       // One block first: walking over it picks it up.

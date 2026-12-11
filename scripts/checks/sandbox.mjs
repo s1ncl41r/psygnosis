@@ -31,6 +31,9 @@ export default async function sandbox(game) {
     log.crates = await click('sandbox.crates');
     log.ramp = await click('sandbox.ramp');
     log.clearProps = await click('sandbox.clearProps');
+    // (WO16) Drop a pickup, twice: the first two kinds in rules.pickups.order.
+    await click('sandbox.pickup', 2);
+    log.pickups = await page.evaluate(() => ({ kinds: globalThis.__psy.state().pickups.map((q) => q.kind), order: globalThis.__psy.tuning().rules.pickups.order }));
     // Caps.
     log.capDefenders = await click('sandbox.bumper', caps.defenders + 3);
     log.capBlocks = await click('sandbox.blocks', Math.ceil(caps.blocks / 10) + 2);
@@ -59,12 +62,13 @@ export default async function sandbox(game) {
     expect(log.crates.props === 10 && log.crates.pKinds.crate === 9, 'Add crate stack did not add 9 crates');
     expect(log.ramp.props === 11 && log.ramp.pKinds.ramp === 1, 'Add ramp did not add one ramp');
     expect(log.clearProps.props === 0, `Remove props left ${log.clearProps.props}`);
+    expect(log.pickups.kinds.join() === log.pickups.order.slice(0, 2).join(), `Drop a pickup twice dropped ${log.pickups.kinds.join(', ')}, want ${log.pickups.order.slice(0, 2).join(', ')}`);
     expect(log.capDefenders.defenders === caps.defenders, `defenders reached ${log.capDefenders.defenders}, cap ${caps.defenders}`);
     expect(log.capBlocks.blocks === caps.blocks, `blocks reached ${log.capBlocks.blocks}, cap ${caps.blocks}`);
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
     expect(runMode === 'run', 'the mode button did not switch to the run');
     expect(inSandbox && !inRun && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, sandbox again ${backAgain}; want shown, hidden, shown`);
-    return `all 10 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
+    return `all 11 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
   } finally {
     await page.close();
   }

@@ -1,6 +1,8 @@
-// Loot blocks: spawning, the head stack, scatter, expiry, pickups and replacement.
+// Loot: spawning, carrying, scatter, expiry, pickups and replacement. (In code a piece of loot is still a
+// "block"; since WO16 it is a glass sphere, a ball of rules.lootRadius.)
 // A block is plain data; while on the court it also has a physics body. Carried and stolen blocks have none:
-// the stack is an ordered list of block ids (W.chain), and the renderer draws the swaying tower.
+// what's carried is an ordered list of block ids (W.chain). With rules.carryShow 'inside' (WO16) the carried
+// spheres are inside the player; 'stack' (shelved) drew them as a swaying tower on its head.
 //
 // Block states: 'ground' (on the court, pickable), 'loose' (scattered: briefly unpickable, may expire),
 // 'carried' (in W.chain), 'stolen' (held by a grabber).
@@ -16,14 +18,18 @@ export function findBlock(W, id) {
   return W.blocks.find((b) => b.id === id) ?? null;
 }
 
+// (WO16) The loot's half-height above the floor at rest: the sphere's radius (the shelved box's half-size).
+export const lootHalfHeight = (r) => r.lootRadius;
+
 function addBody(W, b, x, y, z, spin) {
   const r = W.rules;
-  b.body = W.physics.addBox({
+  // (WO16) A ball; the shelved box was addBox({ half: [lootHalf x 3], angDamping: lootDamping }).
+  b.body = W.physics.addBall({
     x, y, z,
-    half: [r.lootHalf, r.lootHalf, r.lootHalf],
+    r: r.lootRadius,
     mass: r.lootMass,
     damping: r.lootDamping,
-    angDamping: r.lootDamping,
+    angDamping: r.lootRollDamping,
     spin,
   });
   b.x = b.prevX = x;
@@ -83,11 +89,14 @@ export function spawnDecoy(W) {
   return b;
 }
 
-// Where the i-th block of the stack sits (it has no body while carried).
+// Where the i-th carried block is (it has no body while carried), so scatter, swats, steals and banks send it
+// out from there. (WO16) carryShow 'inside': the player's centre for every i. The shelved 'stack' put it on the
+// head tower: [p.x, p.y, p.z + p.radius + stackStart + i x stackStep].
 export function stackSpot(W, i) {
   const p = W.player;
   const r = W.rules;
-  return [p.x, p.y, p.z + p.radius + r.stackStart + i * r.stackStep];
+  if (r.carryShow === 'stack') return [p.x, p.y, p.z + p.radius + r.stackStart + i * r.stackStep];
+  return [p.x, p.y, p.z + p.radius];
 }
 
 // Throw a block back onto the court: outward and upward, briefly unpickable, maybe expiring.
@@ -97,7 +106,7 @@ export function loosen(W, b, speed, expires, from) {
   const [x, y, z] = from;
   removeBody(W, b);
   const s = r.scatterSpin;
-  addBody(W, b, x, y, Math.max(r.lootHalf + r.scatterMinLift, z), [rng.range(-s, s), rng.range(-s, s), rng.range(-s, s)]);
+  addBody(W, b, x, y, Math.max(lootHalfHeight(r) + r.scatterMinLift, z), [rng.range(-s, s), rng.range(-s, s), rng.range(-s, s)]);
   const a = rng.range(0, Math.PI * 2);
   const v = rng.range(speed * 0.4, speed);
   const up = rng.range(r.scatterUp[0], r.scatterUp[1]) * (0.4 + 0.6 * W.feel.chaos);
@@ -136,6 +145,22 @@ export function settleBlocks(W) {
   }
 }
 
+// (WO16) A sphere rolling on the floor loses rules.lootRollDrag speed per second and stops dead below it; its
+// spin is kept matched to its speed (rolling, not skidding), so floor friction doesn't spin it back up.
+function rollDrag(W, b) {
+  const r = W.rules;
+  if (b.z > r.lootRadius + r.lootRollContact) return;
+  const v = W.physics.read(b.body);
+  const vx = v.vx;
+  const vy = v.vy;
+  const vz = v.vz;
+  const speed = Math.hypot(vx, vy);
+  if (speed === 0) return;
+  const k = Math.max(0, speed - r.lootRollDrag * W.dt) / speed;
+  W.physics.setVel(b.body, vx * k, vy * k, vz);
+  W.physics.setSpin(b.body, (-vy * k) / r.lootRadius, (vx * k) / r.lootRadius, 0);
+}
+
 // Timers, things off the court, pickups, replacements.
 export function updateLoot(W) {
   const r = W.rules;
@@ -144,7 +169,10 @@ export function updateLoot(W) {
   const pcz = p.z + p.radius;
   for (let i = W.blocks.length - 1; i >= 0; i--) {
     const b = W.blocks[i];
-    if (b.body !== null) putBack(W, b);
+    if (b.body !== null) {
+      putBack(W, b);
+      rollDrag(W, b);
+    }
     if (b.state === 'loose') {
       b.noPick -= dt;
       b.ttl -= dt;

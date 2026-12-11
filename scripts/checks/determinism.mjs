@@ -29,7 +29,7 @@ async function runOnce(game) {
 // draws round 4's twist (seeded); and STEPS of round 4 with the twist in force. (Health is set high first, so the
 // run can't end early; the rounds after the first are ended by setting their time left.)
 async function runLoopOnce(game) {
-  const { page, errors } = await openGame(game, { scene: 'default', mode: 'run' });
+  const { page, errors } = await openGame(game, { scene: 'default', mode: 'run', hash: 'timed' });
   try {
     const out = await page.evaluate((steps) => {
       const psy = globalThis.__psy;

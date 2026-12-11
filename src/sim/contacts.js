@@ -2,7 +2,7 @@
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
 import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
-import { ownedCount, owns } from './owned.js';
+import { effectOn, ownedCount, owns } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -99,6 +99,16 @@ export function updateContacts(W, actions) {
     }
 
     if (pd < a.r + p.radius + r.touchReach) {
+      // (WO16) The bowling pickup: touching a defender that isn't charging knocks it dizzy and throws it, like a
+      // tackle hit (a charging bumper still hurts you, below).
+      if (effectOn(W, 'bowling') && a.st !== 'charge' && a.dizzy <= 0) {
+        W.stats.bowled++;
+        W.emit({ type: 'bowled', id: a.id, x: a.x, y: a.y, z: a.z });
+        daze(W, a, r.tackleDizzy, 'bowled');
+        fling(W, a, p.x, p.y, r.tackleThrow / Math.sqrt(a.mass) + r.tackleThrowMin, r.tackleUp);
+        hitStop(W, W.feel.hitStop.tackleHit);
+        continue;
+      }
       if (a.type === 'hugger' && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
         a.latched = true;
         W.physics.setGhost(a.body, true);

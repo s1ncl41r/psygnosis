@@ -19,6 +19,7 @@ import { STYLE_MOVES, updateStyle } from './style.js';
 import { makeHoles, updateHoles } from './holes.js';
 import { palContacts, settlePals, updatePals } from './pal.js';
 import { forceAct, newGiant, updateGiant } from './giant.js';
+import { PICKUP_KINDS, dropPickup, resetPickupClock, spawnPickup, updatePickups } from './pickups.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
 export const MODES = ['sandbox', 'run', 'endless'];
@@ -62,6 +63,13 @@ export function newStats(mode) {
     giantMeddles: 0,
     giantSlams: 0,
     giantSlammed: 0,
+    // (WO16) The target loop: the last round's target, the picks taken (item ids, 'heal' for the heal), heals
+    // taken; pickups taken by kind; defenders bowled over.
+    target: 0,
+    picks: [],
+    heals: 0,
+    pickups: Object.fromEntries(PICKUP_KINDS.map((k) => [k, 0])),
+    bowled: 0,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
@@ -85,7 +93,8 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     paused: false,
     over: false,
     mode,
-    options: { scene, respawn: scene !== 'empty' },
+    // pickups (WO16): whether pickups appear on their own (not on a check's empty court, unless a check asks).
+    options: { scene, respawn: scene !== 'empty', pickups: scene !== 'empty' },
     court,
     exits: exitSpots(court, rules),
     physics: createPhysics(feel, court),
@@ -98,6 +107,8 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     rngTwists: rng.fork('twists'),
     // (WO14) The giant's spots and gifts.
     rngGiant: rng.fork('giant'),
+    // (WO16) Pickups: where and which.
+    rngPickups: rng.fork('pickups'),
     // (WO14) The giant's mood and acts (src/sim/giant.js). On a check's empty court he doesn't act on his own.
     giant: { ...newGiant(), auto: scene !== 'empty' },
     nextId: 1,
@@ -110,6 +121,12 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     // (WO9) The holes the player banks in (src/sim/holes.js); made below.
     holes: [],
     props: [],
+    // (WO16) Pickups on the court, the seconds to the next, the sandbox button's place in the order, and the
+    // effects running (kind -> seconds left). See src/sim/pickups.js.
+    pickups: [],
+    pickupT: 0,
+    pickupSeq: 0,
+    effects: {},
     respawn: [],
     score: 0,
     mult: 1,
@@ -139,7 +156,11 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     for (const q of W.defenders) if (q.latched) q.tm -= rules.hugger.jumpShortens;
   };
   W.onTackleStart = () => throwOffClinging(W);
+  // (WO16) The pick and the next round put the player back at the start (src/sim/round.js).
+  W.resetPlayer = resetPlayer;
   W.holes = makeHoles(W);
+  resetPickupClock(W);
+  if (W.run?.target) W.stats.target = W.run.target;
 
   W.player = createPlayer(W, looks.playerRadius, rules.playerStart[0], rules.playerStart[1]);
   if (scene !== 'empty') {
@@ -199,6 +220,9 @@ function runCommands(W) {
       const b = W.blocks.find((q) => q.id === c.id);
       if (b && b.body !== null) W.physics.setVel(b.body, c.v[0], c.v[1], c.v[2]);
     }
+    // (WO16) The sandbox's "Drop a pickup" (the next kind in order); checks: a pickup of a kind, at a spot.
+    else if (c.type === 'dropPickup') dropPickup(W);
+    else if (c.type === 'addPickup') spawnPickup(W, c.kind, c.at);
     else if (c.type === 'buy') buy(W, c.item);
     else if (c.type === 'reroll') reroll(W);
     else if (c.type === 'nextRound') nextRound(W, resetPlayer);
@@ -207,7 +231,13 @@ function runCommands(W) {
       // round number, the twists in force or the one coming next.
       if (c.hp !== undefined) W.hp = c.hp;
       if (c.maxHp !== undefined) W.maxHp = c.maxHp;
+      // (WO16) Whether pickups appear on their own, and the seconds to the next.
+      if (c.pickups !== undefined) W.options.pickups = c.pickups;
+      if (c.pickupT !== undefined) W.pickupT = c.pickupT;
       if (W.run) {
+        // (WO16) The target loop: this round's target, and what's banked toward it.
+        if (c.target !== undefined) W.run.target = c.target;
+        if (c.banked !== undefined) W.run.banked = c.banked;
         if (c.loot !== undefined) W.run.wallet.loot = c.loot;
         if (c.style !== undefined) W.run.wallet.style = c.style;
         if (c.timeLeft !== undefined) W.run.timeLeft = c.timeLeft;
@@ -265,8 +295,9 @@ export function stepWorld(W, actions) {
   // (WO14) The giant hears every event of the step, from here on.
   const mark = W.events.length;
   runCommands(W);
-  // The loop between rounds: the buzzer pops the stack, then the home is open. Nothing on the court moves.
-  if (W.run && W.run.phase !== 'play') {
+  // The timed loop between rounds: the buzzer pops the stack, then the home is open. Nothing on the court moves.
+  // (WO16) The target loop's clear and pick step the court as normal (the player moves; the court is empty).
+  if (W.run && (W.run.phase === 'buzzer' || W.run.phase === 'home')) {
     holdStill(W);
     if (W.run.phase === 'buzzer') updateBuzzer(W);
     updateGiant(W, W.events.slice(mark), false);
@@ -299,8 +330,12 @@ export function stepWorld(W, actions) {
   updateLoot(W);
   updateBank(W);
   updateStreak(W);
+  // Only while a round is being played: not in the target loop's clear or pick (WO16).
+  const playing = !W.run || W.run.phase === 'play';
+  // (WO16) Pickups: new ones appear in the run's play and the sandbox (not endless, not the empty court).
+  updatePickups(W, playing && W.mode !== 'endless' && W.options.pickups);
   // Heat brings defenders in, except on a check's empty court (which gets only what it asks for).
-  if (hasHealth(W) && W.options.respawn) updateHeat(W, heatBase(W));
+  if (hasHealth(W) && W.options.respawn && playing) updateHeat(W, heatBase(W));
 
   const s = W.stats;
   s.time += W.dt;
@@ -363,6 +398,9 @@ export function snapshot(W) {
     })),
     pals: W.pals.map((q) => ({ ...pos(q), st: q.st, target: q.target, dizzy: q.dizzy, cd: q.cd })),
     holes: W.holes.map((h) => ({ ...h })),
+    // (WO16) Pickups on the court and the effects running.
+    pickups: W.pickups.map((q) => ({ ...q })),
+    effects: { ...W.effects },
     blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, decoy: b.decoy, q: b.q.slice() })),
     props: W.props.map((q) => ({ ...pos(q), kind: q.kind, build: !!q.build, q: q.q.slice() })),
     // (WO14) The giant's mood and the act in progress.

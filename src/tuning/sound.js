@@ -155,7 +155,27 @@ export const sound = {
       { tone: 40, d: 0.7, wave: 'sine', vol: 0.8, slide: 0.5 },
       { noise: 1.2, vol: 0.55, freq: 400 },
     ],
+    // (WO16) The target loop. targetReached and pickupFun are arpeggios: the event passes the note count.
+    targetReached: [{ arp: 10, gap: 0.04, d: 0.18, wave: 'triangle', vol: 0.16, tailD: 0.6, tailWave: 'sine', tailVol: 0.2 }],
+    orbsAppear: [{ tone: 260, d: 0.5, wave: 'sine', vol: 0.12, slide: 1.6 }],
+    picked: [
+      { note: 7, d: 0.15, wave: 'triangle', vol: 0.14 },
+      { note: 12, d: 0.35, wave: 'sine', vol: 0.16, delay: 0.08 },
+    ],
+    pickGone: [{ noise: 0.15, vol: 0.18, freq: 3500 }],
+    // (WO16) Pickups.
+    pickupHealth: [
+      { note: 4, d: 0.12, wave: 'sine', vol: 0.14 },
+      { note: 9, d: 0.25, wave: 'sine', vol: 0.14, delay: 0.08 },
+    ],
+    pickupStamina: [{ tone: 400, d: 0.2, wave: 'triangle', vol: 0.12, slide: 2 }],
+    pickupFun: [{ arp: 4, gap: 0.05, d: 0.12, wave: 'square', vol: 0.07 }], // magnet, moon, bowling, freeze
+    effectEnd: [{ tone: 500, d: 0.2, wave: 'triangle', vol: 0.08, slide: 0.5 }],
+    pickupGone: [{ noise: 0.06, vol: 0.06, freq: 2500 }],
   },
+  // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
+  targetArp: 10,
+  pickupArp: 4,
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,
   minFilter: 60,

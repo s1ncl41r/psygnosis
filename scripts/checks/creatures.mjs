@@ -93,12 +93,13 @@ export default async function creatures(game) {
     o = await step((h, drive) => drive.pickUpRow(3).chain.length);
     expect(o.r === 3, `picked up ${o.r} blocks, want 3`);
     see('player', 'carrying', P.carry, o.ex.player);
-    // Let the stack settle on the head (it chases in real time), then compare its base with the crown.
+    // (WO16) Carried spheres are inside the player (rules.carryShow 'inside'): after the absorb, every one is
+    // hidden. The crown is still measured (the shelved stack would start there).
     await page.waitForTimeout(900);
     stackAt = await page.evaluate(() => {
       const psy = globalThis.__psy;
       const s = psy.state();
-      return { crown: psy.creatures.crown(), bottom: psy.creatures.blockAt(s.chain[0]), p: s.player, start: psy.tuning().rules.stackStart };
+      return { crown: psy.creatures.crown(), carried: s.chain.map((id) => psy.creatures.blockAt(id)), p: s.player, show: psy.tuning().rules.carryShow };
     });
 
     o = await step(({ psy, until }) => {
@@ -266,11 +267,12 @@ export default async function creatures(game) {
   expect(gut.gut && Math.hypot(gut.at.x - gut.gut.x, gut.at.y - gut.gut.y, gut.at.z - gut.gut.z) < 1e-3, 'the stolen block is not drawn at the gut');
   expect(gd < gut.r, `the stolen block is drawn ${gd.toFixed(2)} from the grabber's centre, outside its body (radius ${gut.r})`);
 
-  // The stack starts on the crown.
+  // (WO16) Carried spheres are drawn inside the player: absorbed, so hidden. (The WO6 test, that the stack
+  // starts on the crown, applies only with the shelved carryShow 'stack'.)
   const s = stackAt;
-  const off = Math.hypot(s.bottom.x - s.crown.x, s.bottom.y - s.crown.y);
-  const dz = s.bottom.z - (s.crown.z + s.start);
-  expect(Math.abs(dz) < 0.12 && off < 0.3, `the stack's bottom block sits ${dz.toFixed(2)} above and ${off.toFixed(2)} beside crown + stackStart`);
+  expect(s.show === 'inside', `rules.carryShow is ${s.show}, want 'inside'`);
+  expect(s.carried.length === 3 && s.carried.every((b) => b && !b.visible),
+    `carried spheres drawn: ${JSON.stringify(s.carried.map((b) => b && b.visible))}, want all 3 hidden inside the player`);
   // The fog's near distance is beyond every point of the court and its rim (sampled round the rim's outer edge,
   // at the floor and at the rim's top; the farthest point of a disc from any camera is on its edge).
   for (const { fog, t } of fogs) {

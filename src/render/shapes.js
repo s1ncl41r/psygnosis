@@ -150,6 +150,92 @@ export function setLean(player, a) {
   player.getObjectByName('lean').rotation.z = -a;
 }
 
+// (WO16) A glass sphere: a clear shell (mats.glassLoot) round a small glowing core. Loot (amber core), decoys
+// (violet) and the pick's orbs (violet mutation, red-pink heal) are all one of these. Origin at the centre.
+// The children are named 'shell' and 'core'.
+export function buildGlassSphere(looks, mats, radius, coreMat) {
+  const G = looks.glassLoot;
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.SphereGeometry(radius * G.core, G.coreSegments, G.coreSegments), coreMat);
+  core.name = 'core';
+  core.castShadow = true;
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(radius, G.segments, G.segments), mats.glassLoot);
+  shell.name = 'shell';
+  shell.renderOrder = 2;
+  g.add(core, shell);
+  return g;
+}
+
+// (WO16) A flat outline extruded into a thin solid, centred on its origin, standing in the x-y plane.
+function extruded(shape, depth) {
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  geo.center();
+  return geo;
+}
+
+// (WO16) A pickup: each kind its own silhouette, never a sphere, in its own colour (mats.pickup_<kind>).
+// radius: rules.pickups.radius. Origin at the centre; it stands upright (spun about y as it floats).
+export function buildPickup(kind, looks, mats, radius) {
+  const L = looks.pickupLook;
+  const R = radius;
+  const mat = mats[`pickup_${kind}`];
+  const g = new THREE.Group();
+  g.name = kind;
+  const add = (geo) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  if (kind === 'health') {
+    // A plus.
+    const arm = 2 * R * L.plus.arm;
+    const t = R * L.plus.thick;
+    add(new THREE.BoxGeometry(arm, t, t));
+    add(new THREE.BoxGeometry(t, arm, t));
+  } else if (kind === 'stamina') {
+    // A ring.
+    add(new THREE.TorusGeometry(R * (1 - L.ring2.tube), R * L.ring2.tube, L.ring2.radial, L.ring2.round));
+  } else if (kind === 'magnet') {
+    // A horseshoe, open at the bottom.
+    const m = add(new THREE.TorusGeometry(R * (1 - L.horseshoe.tube), R * L.horseshoe.tube, L.ring2.radial, L.ring2.round, Math.PI * 2 * L.horseshoe.arc));
+    m.rotation.z = Math.PI / 2 - Math.PI * L.horseshoe.arc;
+  } else if (kind === 'moon') {
+    // A crescent: the disc of radius R minus the same disc moved `cut` x R to the right.
+    const d = R * L.crescent.cut;
+    const y = Math.sqrt(R * R - (d * d) / 4);
+    const a0 = Math.atan2(y, d / 2);
+    const s = new THREE.Shape();
+    s.absarc(0, 0, R, a0, Math.PI * 2 - a0, false);
+    s.absarc(d, 0, R, Math.atan2(-y, -d / 2), Math.atan2(y, -d / 2), true);
+    add(extruded(s, R * L.crescent.depth));
+  } else if (kind === 'bowling') {
+    // A squat cylinder.
+    add(new THREE.CylinderGeometry(R * L.cylinder.radius, R * L.cylinder.radius, R * L.cylinder.height, L.cylinder.segments));
+  } else {
+    // freeze: a six-pointed star.
+    const s = new THREE.Shape();
+    for (let i = 0; i < 12; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 6;
+      const r = i % 2 === 0 ? R : R * L.star.inner;
+      if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    s.closePath();
+    add(extruded(s, R * L.star.depth));
+  }
+  return g;
+}
+
+// (WO16) A thin flat ring on the court (under a pick orb or a pickup, or round the player's feet).
+// spec: { radius, width }. segments: its detail.
+export function buildFlatRing(spec, mat, segments) {
+  const ring = new THREE.Mesh(flatOn(new THREE.RingGeometry(spec.radius - spec.width, spec.radius, segments)), mat);
+  ring.renderOrder = 1;
+  return ring;
+}
+
+// (Shelved with rules.carryShow 'stack' and the WO3-WO15 box loot.) A loot block.
 export function buildBlock(looks, mats) {
   const s = looks.lootSize;
   const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mats.lootDim);

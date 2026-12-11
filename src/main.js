@@ -1,7 +1,8 @@
 // Boots the game: input, sim, renderer, sound, UI, and the fixed-timestep loop that ties them together.
 // Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
 // #momentum turns on the momentum movement test; #giant brings back the shelved giant with his lower camera;
-// hash words combine with '+' (#dev+momentum, #dev+giant);
+// #timed plays the shelved timed loop (WO8-WO9) instead of WO16's target rounds;
+// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed);
 // ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -34,6 +35,8 @@ const hashWords = new Set(globalThis.location.hash.slice(1).split('+').filter(Bo
 // #momentum: the momentum movement (WO10) from boot. (It is the default now, so this changes nothing unless
 // feel.moveModel is set back to 'grip'.)
 if (hashWords.has('momentum')) feel.moveModel = 'momentum';
+// #timed: the shelved timed loop (WO8-WO9: timer, buzzer, home panel, shop) in place of WO16's target rounds.
+if (hashWords.has('timed')) rules.loop = 'timed';
 // #giant: the shelved giant (WO14, shelved in WO15) back for a look, with the lower camera that shows him.
 if (hashWords.has('giant')) {
   rules.giant.shelved = false;
@@ -87,7 +90,7 @@ async function bootGame() {
   const soundLog = [];
   const audio = createAudio(sound, checking ? (id) => soundLog.push(id) : null);
   input.onFirstPress(() => audio.start());
-  const hud = createHud(stage);
+  const hud = createHud(stage, looks);
   const eventLog = [];
   let W = null;
 

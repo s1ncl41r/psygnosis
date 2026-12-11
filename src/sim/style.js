@@ -5,7 +5,8 @@
 //   dunk      a dunk
 //   slamDunk  a dunk while slamming, or with a slam press (WO12: the slam button) within rules.style.slamWindow after it
 //   stompDunk a dunk within rules.style.stompWindow of a stomp
-// Style earned = value x blocks banked, into the run's style wallet. Emits { type: 'style', move, value, n, earned }.
+// Style earned = value x blocks banked, into the run's style wallet; (WO16) each point also adds
+// rules.style.scorePer to the score. Emits { type: 'style', move, value, n, earned }.
 
 export const STYLE_MOVES = ['walkIn', 'dashIn', 'dunk', 'slamDunk', 'stompDunk'];
 
@@ -15,6 +16,8 @@ function award(W, move, n) {
   const run = W.run;
   run.wallet.style += earned;
   run.roundLog.style += earned;
+  // (WO16) Style no longer buys anything in the target loop; each point also scores.
+  if (run.loop === 'target') W.score += earned * W.rules.style.scorePer;
   W.stats.styleEarned += earned;
   W.stats.styleBanks[move]++;
   W.emit({ type: 'style', move, value, n, earned, x: W.player.x, y: W.player.y });

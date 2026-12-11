@@ -2,6 +2,10 @@
 // so they overshoot and slide.
 
 import { exits } from '../loot.js';
+import { effectOn } from '../owned.js';
+
+// (WO16) The freeze pickup: every defender moves, charges and leaps at this share of its speed (1 otherwise).
+export const freezeScale = (W) => (effectOn(W, 'freeze') ? W.rules.pickups.freeze.speed : 1);
 
 // Steer toward (tx, ty) at speed with grip (per second, linear like the greybox). Returns the flat distance.
 export function steer(W, d, tx, ty, speed, grip) {
@@ -30,7 +34,7 @@ export function nearestExit(W, d) {
   return best;
 }
 
-// The defender's speed right now: base defender speed plus heat from the carried stack.
+// The defender's speed right now: base defender speed plus heat from what's carried; (WO16) slowed by freeze.
 export function defenderSpeed(W) {
-  return W.rules.defenderSpeed * (1 + W.chain.length * W.rules.heatPerBlock);
+  return W.rules.defenderSpeed * (1 + W.chain.length * W.rules.heatPerBlock) * freezeScale(W);
 }

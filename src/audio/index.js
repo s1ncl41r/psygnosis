@@ -52,6 +52,15 @@ const EVENT_SOUNDS = {
   giantGift: () => ['giantGift'],
   giantDrop: () => ['drop'],
   giantSlam: () => ['giantSlam'],
+  // (WO16) The target loop: the round's target banked, the pick's orbs, the one taken and the others shattering.
+  targetReached: (e, s) => ['targetReached', s.targetArp],
+  orbsAppear: () => ['orbsAppear'],
+  picked: () => ['picked'],
+  pickGone: () => ['pickGone'],
+  // (WO16) Pickups: taken (health, stamina, or one of the fun ones), an effect running out, one vanishing.
+  pickupTaken: (e, s) => (e.kind === 'health' ? ['pickupHealth'] : e.kind === 'stamina' ? ['pickupStamina'] : ['pickupFun', s.pickupArp]),
+  effectEnd: () => ['effectEnd'],
+  pickupGone: () => ['pickupGone'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).
@@ -113,7 +122,8 @@ export function createAudio(sound, onPlay = null) {
       else if (L.arp !== undefined) {
         const k = Math.min(n, L.arp);
         for (let i = 0; i < k; i++) tone(note(i), L.d, L.wave, vol, 0, i * L.gap);
-        tone(note(k), L.tailD, L.tailWave, L.tailVol, 0, k * L.gap);
+        // (WO16) The held last note is optional: pickupFun's arp has none.
+        if (L.tailD !== undefined) tone(note(k), L.tailD, L.tailWave, L.tailVol, 0, k * L.gap);
       }
     }
   }

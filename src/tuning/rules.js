@@ -12,9 +12,20 @@ export const rules = {
 
   // --- Loot ---
   lootCount: 17, // (WO3: 14; WO12: 17 for the bigger court) blocks on the court at the start
-  lootHalf: 0.22, // half-size of a block (greybox box 0.44)
+  // (WO16) Loot is glass spheres of this radius. lootHalf is the shelved box size (WO3-WO15 blocks).
+  lootRadius: 0.25,
+  lootHalf: 0.22, // (shelved) half-size of a block (greybox box 0.44)
   lootMass: 0.15,
-  lootDamping: 0.25, // linear and angular damping
+  lootDamping: 0.25, // linear damping
+  lootRollDamping: 1.5, // (WO16) angular damping, so a sphere doesn't roll forever
+  // (WO16) Rolling drag: a sphere on the floor (centre within lootRollContact of its radius) loses this much
+  // speed per second, and stops dead below it. Damping alone only eases speed off: a sphere thrown at 6 u/s
+  // still rolled after 8 s and 10 units.
+  lootRollDrag: 2.5,
+  lootRollContact: 0.03,
+  // (WO16) How carried loot shows: 'inside' (the spheres vanish into the player; the HUD counts them).
+  // 'stack' (WO3-WO15: a swaying tower on the head) is shelved.
+  carryShow: 'inside',
   lootDropHeight: [2.5, 4.5], // a new block drops in from a height in this range
   lootSpin: 6, // a new block starts tumbling at up to this many radians per second on each axis
   lootEdgeMargin: 1.5, // new blocks keep this far from the court edge
@@ -28,7 +39,8 @@ export const rules = {
   jumpLossPerBlock: 0.02, // each carried block lowers jump power by this fraction
   minJumpFactor: 0.6, // never below 60%
   maxBlocks: 60, // (WO3) cap on blocks in the game
-  // The stack: the first block's centre sits this far above the top of the player, each next one this much higher.
+  // (Shelved with carryShow 'stack') The stack: the first block's centre sits this far above the top of the
+  // player, each next one this much higher.
   stackStart: 0.22,
   stackStep: 0.45,
 
@@ -271,7 +283,48 @@ export const rules = {
   hitDamage: 1,
   playerStart: [0, 3.4],
 
-  // --- The loop (WO8): rounds, style, currencies, the shop ---
+  // --- The loop ---
+  // (WO16) 'target': a round ends when you bank its target; between rounds you take one pick on the court (a
+  // heal or a mutation). 'timed' (WO8-WO9: the timer, buzzer, home panel, shop and reroll) is shelved, reachable
+  // with #timed.
+  loop: 'target',
+  // (WO16) A round's target: min(max, first + (round - 1) x perRound) spheres banked this round.
+  // clearPause: seconds from the target bank to the pick.
+  target: { first: 20, perRound: 6, max: 80, clearPause: 0.9 },
+  // (WO16) The pick between rounds, on the court: `mutations` orbs drawn (rngShop) from the mutation pool, plus one
+  // heal orb (heals `heal`, up to max). The orbs stand `ring` from the centre, spanning `spread` degrees round the
+  // far side from playerStart; the heal's slot is drawn. radius, height: orb size and hover. after: seconds
+  // from a pick to the next round.
+  pick: { mutations: 3, heal: 2, ring: 6.5, spread: 150, radius: 0.7, height: 1.1, after: 0.8 },
+  // (WO16) Pickups: things on the court you touch to take (never spheres). The first comes `first` seconds into
+  // a round, then one every `every` seconds (drawn), at most `max` at once; each lasts `life`, blinking for its
+  // last `blinkAt`. They float `float` above the court, `minFromPlayer` from the player, `edgeMargin` from the
+  // edge, and lootAvoidBank from the holes. Health isn't drawn while health is full. In the run's play and the
+  // sandbox; own seeded stream. dropAt: the sandbox button drops one this far in front of the player.
+  pickups: {
+    first: 8,
+    every: [10, 18],
+    max: 2,
+    life: 10,
+    blinkAt: 3,
+    radius: 0.6,
+    float: 0.9,
+    minFromPlayer: 4,
+    edgeMargin: 1.5,
+    placeTries: 40,
+    dropAt: 3,
+    weights: { health: 2, stamina: 3, magnet: 1, moon: 1, bowling: 1, freeze: 1 },
+    // Order the sandbox's "Drop a pickup" button goes through.
+    order: ['health', 'stamina', 'magnet', 'moon', 'bowling', 'freeze'],
+    health: { heal: 1 }, // +1 health, up to max
+    stamina: { free: 4 }, // stamina to max, and moves cost none for `free` seconds
+    magnet: { time: 8, range: 5, pull: 6 }, // ground and loose spheres within range pulled toward you
+    moon: { time: 8, gravity: 0.55 }, // your gravity times this
+    bowling: { time: 6 }, // touching a defender that isn't charging knocks it dizzy and throws it, like a tackle hit
+    freeze: { time: 5, speed: 0.35 }, // every defender moves, charges and leaps at this times its speed
+  },
+
+  // --- The timed loop (WO8, shelved in WO16): rounds, style, currencies, the shop ---
   round: {
     time: 60, // (WO8) seconds a round lasts (only counted during play: not in hit-stop or pause)
     defenders: 3, // (WO8) defenders at the start of round 1...
@@ -292,6 +345,7 @@ export const rules = {
     // A dunk drives the player straight down, so a slam can't start once the dunk has happened. A slam press
     // (WO12: the slam button) this many seconds after a dunk (or slamming as it happens) makes it a slam-dunk.
     slamWindow: 0.25,
+    scorePer: 10, // (WO16) each point of style also adds this to the score
   },
   // The home's shop. currency: 'loot' (blocks banked) or 'style'. limit: times it can be bought in a run
   // (null: no limit). priceStep: the price rises by this each time it is bought in a run (0 if absent).
@@ -302,6 +356,10 @@ export const rules = {
       // (WO9)
       'stackArmour', 'stickyStack', 'overtime', 'decoy', 'secondHole', 'springyStomp', 'pal',
     ],
+    // (WO16) Never offered as a pick (the target loop's mutation pool is `items` minus these): the trampoline and
+    // the wall (Sinclair's call), Overtime (no clock) and Patch up (the heal orb replaces it). Their code is kept;
+    // the shelved timed loop (#timed) still sells them.
+    shelved: ['trampoline', 'wall', 'overtime', 'patchUp'],
     // (WO9) The home offers a draft, not the catalogue: `offer` picks drawn (seeded, rngShop) from the items you
     // can still buy, plus `fixed` always on offer outside the draw. A reroll (style) draws a fresh set; its price
     // rises by rerollStep with each reroll in the same visit.
@@ -328,6 +386,8 @@ export const rules = {
     firstRound: 4,
     every: 3,
     pool: ['greedyGrabbers', 'movingHole', 'shortClock', 'bumperHerd'],
+    // (WO16) Shelved from the pool in the target loop (it has no clock).
+    targetShelved: ['shortClock'],
     greedyGrabbers: { speed: 1.25, steal: 2 }, // grabbers move this much faster and steal this many at a time
     movingHole: { radius: 3.6, period: 20 }, // (WO12: radius was 3) // the hole drifts round a circle this big, once every period seconds
     shortClock: { seconds: 15 }, // rounds are this much shorter

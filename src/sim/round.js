@@ -1,7 +1,13 @@
-// The loop (WO8, mode 'run'): timed rounds, the buzzer, a home between rounds, two currencies and the shop.
+// The loop (mode 'run'). rules.loop picks which:
 //
-// Phases: 'play' (the round runs and its timer counts down), 'buzzer' (time is up: the court stops and every
-// carried block pops off, one at a time), 'home' (the shop is open; nothing on the court moves).
+// 'target' (WO16): a round ends when the player banks its target (rules.target). Phases: 'play', 'clear' (the
+// target is banked: defenders, spheres and pickups vanish; the player still moves; rules.target.clearPause),
+// 'pick' (the pick on the court, src/sim/pick.js), then the next round. No timer. Death ends the run.
+//
+// 'timed' (WO8-WO9, shelved, #timed): timed rounds, the buzzer, a home between rounds, two currencies and the
+// shop. Phases: 'play' (the timer counts down), 'buzzer' (time is up: the court stops and every carried block
+// pops off, one at a time), 'home' (the shop is open; nothing on the court moves).
+//
 // Health carries over from round to round; loot and style are kept for the whole run.
 
 import { findBlock, removeBlock, spawnBlock, spawnDecoy, stackSpot } from './loot.js';
@@ -12,6 +18,9 @@ import { ownedCount, owns, priceOf, rerollPrice, roundTime } from './owned.js';
 import { makeHoles } from './holes.js';
 import { addPal, removePal } from './pal.js';
 import { giantNewRound } from './giant.js';
+import { hitStop } from './actions.js';
+import { openPick, updatePick } from './pick.js';
+import { clearPickups } from './pickups.js';
 
 export { owns };
 
@@ -21,11 +30,28 @@ export function startDefenders(rules, round) {
   return Math.min(R.maxStartDefenders, R.defenders + (round - 1) * R.defendersPerRound);
 }
 
+// (WO16) Round n's target: spheres to bank this round.
+export function targetFor(rules, n) {
+  const T = rules.target;
+  return Math.min(T.max, T.first + (n - 1) * T.perRound);
+}
+
 export function newRun(rules) {
+  const target = rules.loop === 'target';
   return {
+    // (WO16) Which loop this run plays: 'target' or the shelved 'timed'.
+    loop: target ? 'target' : 'timed',
     round: 1,
     phase: 'play',
-    timeLeft: rules.round.time,
+    // The timed loop's clock (null in the target loop).
+    timeLeft: target ? null : rules.round.time,
+    // (WO16) The target loop: this round's target and what's been banked toward it; the 'clear' pause; the
+    // pick's orbs ({ item, x, y, z }) and the pause after one is taken.
+    target: target ? targetFor(rules, 1) : null,
+    banked: 0,
+    clearT: 0,
+    orbs: [],
+    pickT: 0,
     // Seconds of play so far this round (the moving hole's clock).
     roundT: 0,
     wallet: { loot: 0, style: 0 },
@@ -48,9 +74,54 @@ export function newRun(rules) {
   };
 }
 
-// During play: the timer, the warning ticks, and the buzzer.
+// (WO16) The target loop, each step it runs (play, clear and pick all step the court).
+function updateTarget(W) {
+  const run = W.run;
+  if (run.phase === 'play') {
+    run.roundT += W.dt;
+    if (run.banked >= run.target) reachTarget(W);
+  } else if (run.phase === 'clear') {
+    run.clearT -= W.dt;
+    if (run.clearT > 0) return;
+    // A dunk's slam-dunk window closes before the pick.
+    updateStyle(W, true);
+    drawNextTwist(W);
+    W.resetPlayer(W);
+    openPick(W);
+  } else if (run.phase === 'pick') {
+    if (updatePick(W)) nextRound(W, W.resetPlayer);
+  }
+}
+
+// (WO16) The bank that reaches the target ends the round at once: everything on the court but the holes, the
+// props and Pal vanishes with a pop each, and after clearPause the pick opens.
+function reachTarget(W) {
+  const run = W.run;
+  W.emit({ type: 'targetReached', round: run.round, banked: run.banked, target: run.target, x: W.player.x, y: W.player.y });
+  run.phase = 'clear';
+  run.clearT = W.rules.target.clearPause;
+  for (const d of W.defenders.slice()) {
+    W.emit({ type: 'vanish', what: 'defender', x: d.x, y: d.y, z: d.z });
+    removeDefender(W, d);
+  }
+  for (const b of W.blocks.slice()) {
+    if (b.body !== null) W.emit({ type: 'vanish', what: 'sphere', x: b.x, y: b.y, z: b.z });
+    removeBlock(W, b);
+  }
+  W.chain.length = 0;
+  W.respawn.length = 0;
+  W.heatTimer = 0;
+  clearPickups(W);
+  hitStop(W, W.feel.hitStop.targetReached);
+}
+
+// During play: the timer, the warning ticks, and the buzzer. (WO16) The target loop has its own driver.
 export function updateRound(W) {
   const run = W.run;
+  if (run.loop === 'target') {
+    updateTarget(W);
+    return;
+  }
   const R = W.rules.round;
   const before = Math.ceil(run.timeLeft);
   run.roundT += W.dt;
@@ -121,16 +192,23 @@ function twistDue(rules, n) {
   return n >= T.firstRound && (n - T.firstRound) % T.every === 0;
 }
 
+// The twist coming next round, if one is due (seeded). (WO16) The target loop leaves out twists.targetShelved.
+function drawNextTwist(W) {
+  const run = W.run;
+  const T = W.rules.twists;
+  run.nextTwist = null;
+  if (!twistDue(W.rules, run.round + 1)) return;
+  const shelved = run.loop === 'target' ? T.targetShelved : [];
+  const left = T.pool.filter((id) => !run.twists.includes(id) && !shelved.includes(id));
+  if (left.length) run.nextTwist = left[W.rngTwists.int(left.length)];
+}
+
 function openHome(W) {
   const run = W.run;
   run.offer = drawOffer(W);
   run.taken = [];
   run.rerolls = 0;
-  run.nextTwist = null;
-  if (twistDue(W.rules, run.round + 1)) {
-    const left = W.rules.twists.pool.filter((id) => !run.twists.includes(id));
-    if (left.length) run.nextTwist = left[W.rngTwists.int(left.length)];
-  }
+  drawNextTwist(W);
 }
 
 // Picks on offer that weren't bought are gone: counted as skipped.
@@ -165,6 +243,8 @@ export function reroll(W) {
 // A loot bank adds to the wallet (the style comes from src/sim/style.js).
 export function lootOnBank(W, n) {
   if (!W.run) return;
+  // (WO16) Toward this round's target (the target loop checks it at the end of the step).
+  if (W.run.phase === 'play') W.run.banked += n;
   W.run.wallet.loot += n;
   W.run.roundLog.loot += n;
   W.run.roundLog.banks++;
@@ -206,10 +286,11 @@ export function buy(W, id) {
   return true;
 }
 
-// The 'nextRound' command (from the home): a fresh court. resetPlayer: puts the player back at the start.
+// The 'nextRound' command (from the home), or (WO16) the end of the pick: a fresh court. resetPlayer: puts the
+// player back at the start.
 export function nextRound(W, resetPlayer) {
   const run = W.run;
-  if (!run || run.phase !== 'home') {
+  if (!run || run.phase !== (run.loop === 'target' ? 'pick' : 'home')) {
     W.emit({ type: 'denied', action: 'nextRound' });
     return;
   }
@@ -226,7 +307,14 @@ export function nextRound(W, resetPlayer) {
   run.nextTwist = null;
   run.round++;
   run.phase = 'play';
-  run.timeLeft = roundTime(W);
+  if (run.loop === 'target') {
+    run.target = targetFor(W.rules, run.round);
+    W.stats.target = run.target;
+    run.banked = 0;
+    run.orbs = [];
+  } else run.timeLeft = roundTime(W);
+  // (WO16) Pickups start over each round (the target loop cleared them at its end).
+  clearPickups(W);
   run.roundT = 0;
   run.roundLog = { loot: 0, style: 0, lost: 0, banks: 0 };
   run.pendingStyle = null;
@@ -247,7 +335,7 @@ export function nextRound(W, resetPlayer) {
     for (let i = 0; i < W.rules.lootCount; i++) spawnBlock(W);
     for (let i = 0; i < startDefenders(W.rules, run.round); i++) spawnDefender(W);
   }
-  W.emit({ type: 'roundStart', round: run.round, twists: run.twists.slice(), time: run.timeLeft });
+  W.emit({ type: 'roundStart', round: run.round, twists: run.twists.slice(), time: run.timeLeft, target: run.target });
 }
 
 // The base the heat adds to: rules.baseDefenders in endless, this round's start in the loop.

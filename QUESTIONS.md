@@ -18,15 +18,10 @@
 - Stamina, the air dash and the Leaper in play (WO12): buttons.mjs, stamina.mjs and leaper.mjs prove the rules; only playing shows whether three jumps then a wait feels right, whether the air dash is useful without being too strong, and whether a coiled Leaper reads as "don't jump here" in time.
 - New sounds and effects (WO12): airDash, winded, coil, leap, swat; the air dash puff, the leap and swat bursts, "Swatted!", the stamina ring and its red flash. sound.mjs proves each plays; only a person can judge them. Rumble for airDash and swat needs a real pad.
 - The dash wind-up in play (WO13): only playing shows whether 0.12 s reads as a charge or as lag. Its sound, dust, crouch and lean-back are unjudged.
-- Checks after WO15 (giant shelved, camera back up), none run:
-  - giant.mjs now opens its page with #giant (unshelved, his camera) and checks that #giant did both.
-  - tell.mjs runs the bumper part on the game as played (giant shelved: no acts), and its giant part on a second #giant page, so it takes about twice as long.
-  - tuning.mjs expects no Giant controls in the panel (1 + 8 fewer) and keeps the Camera tilt slider.
-  - The check harness takes a hash (openGame's new `hash` option).
-- The shelved switch (WO15): with rules.giant.shelved on, the sim gives him no mood, acts or events; the view doesn't build him; the sandbox bar, tuning panel and run stats hide his parts; the art board still shows his row. Not looked at on screen.
-- #giant (WO15): sets shelved off and the WO14 camera (looks.camGiant: 35°, distance 22) at boot, and combines with other words (#dev+giant). Not tried in a browser.
-- Momentum movement on by default (after WO15, Sinclair's call): feel.moveModel is now 'momentum'. No checks ran. tuning.mjs was updated (the checkbox now starts ticked), not run. Every other check that moves the player on the ground (move, tackle, carry, dunk, steal, tackleHit, buttons, stamina, legs, creatures and more) was written and measured under grip and now runs under momentum: their ranges may need updating to the new behaviour. momentum.mjs sets the model itself, so it is unaffected. The bumper-aim question above (WO10) now applies to normal play.
-- The wind-up stat row (WO15): "Seconds winding up" should now show a number instead of "Seconds stats.state.windup: NaN s". Not looked at.
+- The target loop in play (WO16): target.mjs proves the rules; only playing shows whether 20 spheres (+6 a round) is a good round length, whether ending on the bank feels like a win, and whether a heal against a mutation is a real choice.
+- The pick on screen (WO16): the orbs sit on an arc on the court's far side, so from the follow camera the two far orbs sit near the top of the screen, under the round counter, and their labels (under each orb, wrapped at 150 px) nearly touch. A wider spread or a ring nearer the player would give them room: rules.pick.ring and spread.
+- Pickups in play (WO16): pickups.mjs proves each kind works; their shapes, colours, spin, blink, rings, words and HUD lines are unjudged by a person, and so are the nine new sounds (targetReached, orbsAppear, picked, pickGone, pickupHealth, pickupStamina, pickupFun, effectEnd, pickupGone). Rumble for targetReached, picked and pickupTaken needs a real pad.
+- Glass spheres and the carried count (WO16): the absorb, the bank stream into the hole, spheres bursting out on a hit, and the big carried number (pop, red shake, dim at 0) are only judged by eye.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -65,4 +60,14 @@
   - His eyes glow from their own texture instead of the study's point light, which would have lit the court too.
 - Giant reactions the sim decides (WO14): in the run a dunk's grin waits for its style move (a slam-dunk or stomp-dunk gives delight instead); outside the run a dunk grins at once. A hit by his own fist draws no wince or laugh. "Streak reaches 10" fires on the bank whose streak is exactly 10. A near miss is a charging bumper that came within 1 unit (surface to surface) and hit nothing.
 - Ramp grounding fix (WO14): the player was never grounded on a ramp. Climbing a 17° ramp rises about 2.8 units a second, and the "rising off the ground after a jump" test took that for a jump once the ramp's lip had bounced the player. Rising is now measured against the surface underneath, so on flat ground nothing changes. Found by buttons.mjs (a WO13 check that hadn't run). On a ramp the player now steers with ground grip, refills stamina and can jump and dash.
+- Sphere rolling drag (WO16): rules.lootRollDamping 1.5 alone never stopped a rolling sphere: one thrown at 6 u/s still rolled after 8 s and 10 units. I added rules.lootRollDrag 2.5 (speed lost per second on the floor, stopping dead below it); it now stops in 1.7 s. Tune by playing.
+- WO16 choices:
+  - The player keeps moving in the clear and the pick (so a slam-dunk can still be claimed, and you walk to an orb).
+  - An orb is taken by touching it from the ground or the air (measured flat); a pickup by touching it in 3D.
+  - Freeze slows the Leaper too: its leap takes longer and floats higher. Bowling uses the dash's hit numbers (thrown, dizzy 1.7 s). Freeze shows as an icy see-through shell over each defender.
+  - Style adds 10 points per style point to the score only in the target loop (the timed loop's score is as before).
+  - Mutations offered but not taken are counted in the run stats ("offered but not picked").
+  - Pickups don't appear on a check's empty court unless a check asks for them.
+  - The run-over and copied stats in the target loop show: rounds, last round's target, picks, heals, mutations skipped, twists, Pal saves, style; then pickups by kind and defenders bowled over. The timed loop's rows show under #timed. "Tallest stack" now reads "Most carried", and the sandbox's "Add 10 blocks" reads "Add 10 spheres".
+  - The Loop group in the target loop keeps defenders per round, the style values and when twists arrive; the round time and the prices show only under #timed.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

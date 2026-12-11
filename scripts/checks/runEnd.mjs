@@ -6,7 +6,8 @@ import { DRIVE } from '../lib/drive.mjs';
 const LOOP_ROWS = ['stats.rounds', 'stats.lootEarned', 'stats.styleEarned', 'stats.lostAtBuzzer', 'stats.bought'];
 
 export default async function runEnd(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  // (WO16) The timed loop's run-over (its stats rows) runs on #timed; target.mjs covers death in the target loop.
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     const copied = await catchClipboard(page);
     const r = await page.evaluate((DRIVE) => {

@@ -6,7 +6,8 @@ import { DRIVE } from '../lib/drive.mjs';
 
 export default async function round(game) {
   // A: an empty court, so nothing but the timer ends the round.
-  const a = await openGame(game, { mode: 'run' });
+  // (WO16) The timed loop is shelved: it runs on #timed.
+  const a = await openGame(game, { mode: 'run', hash: 'timed' });
   let A;
   try {
     A = await a.page.evaluate((DRIVE) => {
@@ -55,7 +56,7 @@ export default async function round(game) {
   }
 
   // B: the default court, to count defenders and loot round to round.
-  const b = await openGame(game, { mode: 'run', scene: 'default' });
+  const b = await openGame(game, { mode: 'run', scene: 'default', hash: 'timed' });
   let B;
   try {
     B = await b.page.evaluate((DRIVE) => {

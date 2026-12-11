@@ -1,6 +1,7 @@
 // The material library. Reuse an entry before adding one; every entry shows on the art board.
 // Effects that animate a colour or opacity clone an entry for themselves (still the library's material).
 import * as THREE from 'three';
+import { GLASS_FRAGMENT, GLASS_VERTEX } from './glsl/glassLoot.glsl.js';
 
 // The creature skins (WO6) are part of the library too: gummy() and fur(), in ./skins.js.
 export { createSkins, patchReport } from './skins.js';
@@ -12,7 +13,42 @@ export function createMaterials(looks) {
   const r = looks.roughness;
   const solid = (color, roughness = r.default, extra = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
+  // (WO16) A glowing core: unlit, so it reads as light inside the glass.
+  const glow = (color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(looks.glassLoot.coreGlow) });
+  const G = looks.glassLoot;
+  // (WO16) Every pickup's colour, as a lit solid (its shape, its burst) named pickup_<kind>.
+  const pickupMats = Object.fromEntries(Object.entries(c.pickup).map(([k, col]) =>
+    [`pickup_${k}`, solid(col, r.default, { emissive: new THREE.Color(col).multiplyScalar(looks.pickupLook.glow) })]));
   return {
+    ...pickupMats,
+    // (WO16) Glass loot: the clear shell (a fresnel fake; GLSL in ./glsl/glassLoot.glsl.js) over a glowing core.
+    // The same shell covers the decoy's and the pick orbs' cores.
+    glassLoot: new THREE.ShaderMaterial({
+      vertexShader: GLASS_VERTEX,
+      fragmentShader: GLASS_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uColor: { value: new THREE.Color(c.glass) },
+        uLight: { value: new THREE.Vector3(...G.light).normalize() },
+        uBase: { value: G.base },
+        uRim: { value: G.rim },
+        uRimPower: { value: G.rimPower },
+        uSpec: { value: G.spec },
+        uSpecPower: { value: G.specPower },
+      },
+    }),
+    lootCore: glow(c.loot),
+    decoyCore: glow(c.decoy),
+    mutationCore: glow(c.mutation),
+    healCore: glow(c.heal),
+    // (WO16) Burst colours: the pick's cores, and glass bits from a shattering orb.
+    mutation: solid(c.mutation, r.default, { emissive: c.mutation }),
+    heal: solid(c.heal, r.default, { emissive: c.heal }),
+    glass: solid(c.glass, r.default, { transparent: true, opacity: 0.6 }),
+    // (WO16) Freeze's icy shell over each defender, and the pickup rings on the court (each cloned to colour it).
+    ice: new THREE.MeshBasicMaterial({ color: c.ice, transparent: true, opacity: looks.pickupLook.iceShell.opacity, depthWrite: false }),
+    pickupRing: new THREE.MeshBasicMaterial({ color: c.white, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }),
     court: solid(c.court, r.court),
     rim: solid(c.rim),
     dark: solid(c.dark),

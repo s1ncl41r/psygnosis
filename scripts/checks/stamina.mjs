@@ -7,7 +7,8 @@ import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function stamina(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  // (WO16) It buys the trampoline at the timed loop's home: the trampoline is shelved from the pick, so #timed.
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     // A real key press the game doesn't use starts sound, so the winded sound can be heard.
     await page.keyboard.press('KeyQ');

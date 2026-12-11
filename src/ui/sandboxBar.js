@@ -12,6 +12,8 @@ const BUTTONS = [
   ['sandbox.crates', { type: 'addProp', kind: 'crates' }],
   ['sandbox.ramp', { type: 'addProp', kind: 'ramp' }],
   ['sandbox.clearProps', { type: 'clearProps' }],
+  // (WO16) The next pickup in order, in front of the player.
+  ['sandbox.pickup', { type: 'dropPickup' }],
   // (WO14) The giant: force an act now (still with its tell), or turn him on or off.
   ['sandbox.giantGift', { type: 'giantAct', kind: 'gift' }],
   ['sandbox.giantMeddle', { type: 'giantAct', kind: 'meddle' }],

@@ -25,11 +25,26 @@ const CSS = `
 #hudTwists span { border: 1px solid var(--danger); color: var(--danger); border-radius: 3px; padding: 1px 6px; font-size: 11px; }
 #hudWallet { margin-top: 4px; }
 #hudWallet b { color: var(--loot); }
+#hudTarget { font-size: 40px; line-height: 1; color: var(--ink); display: inline-block; }
+#hudTargetBar { width: 160px; height: 5px; background: var(--line); margin: 5px auto 0; }
+#hudTargetFill { height: 100%; width: 0; background: var(--loot); }
+#hudCarry { bottom: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+#hudCarryN { line-height: 1; color: var(--ink); display: inline-block; }
+#hudCarryN.dim { opacity: 0.35; }
+#hudCarryN.pop { animation: hudPop var(--pop) ease-out; }
+#hudCarryN.lose { animation: hudLose var(--shake) ease-out; color: var(--danger); }
+@keyframes hudPop { from { transform: scale(1.4); } to { transform: scale(1); } }
+@keyframes hudLose { 0% { transform: translateX(-6px); } 25% { transform: translateX(6px); } 50% { transform: translateX(-4px); } 75% { transform: translateX(3px); } 100% { transform: translateX(0); } }
+#hudEffects { margin-top: 4px; }
 `;
 
-export function createHud(stage) {
+// looks: src/tuning/looks.js (WO16: the carried count's size and its pop and shake times).
+export function createHud(stage, looks) {
+  const H = looks.hud;
   const style = document.createElement('style');
   style.textContent = CSS;
+  stage.style.setProperty('--pop', H.popMs + 'ms');
+  stage.style.setProperty('--shake', H.shakeMs + 'ms');
   document.head.appendChild(style);
   const el = (id, html) => {
     const d = document.createElement('div');
@@ -40,12 +55,26 @@ export function createHud(stage) {
     return d;
   };
   el('hudTL', `<div><div id="hudScore">0</div><span id="hudScoreLbl"></span></div><div><span id="hudStreak"></span><div id="hudBar"><div id="hudBarFill"></div></div></div>`);
-  el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span><div id="hudWallet"></div>`);
-  el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span><div id="hudTwists"></div>`);
+  el('hudTR', `<div id="hudPips"></div><span id="hudHealthLbl"></span><div id="hudEffects"></div><div id="hudWallet"></div>`);
+  el('hudTop', `<span id="hudRound"></span><br><span id="hudTimer"></span><span id="hudTarget"></span>` +
+    `<div id="hudTargetBar"><div id="hudTargetFill"></div></div><div id="hudTwists"></div>`);
   el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
+  // (WO16) What you carry: a big number at the bottom centre.
+  el('hudCarry', `<span id="hudCarryN"></span><br><span id="hudCarryLbl"></span>`);
   const $ = (id) => document.getElementById(id);
   $('hudScoreLbl').textContent = t('hud.score');
+  $('hudCarryLbl').textContent = t('hud.carrying');
+  const carryN = $('hudCarryN');
+  carryN.style.fontSize = H.carrySize + 'px';
+  let carried = 0;
+  let bankedSince = false;
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  const flash = (cls) => {
+    carryN.classList.remove('pop', 'lose');
+    void carryN.offsetWidth; // restart the animation
+    carryN.classList.add(cls);
+  };
   $('hudJump').innerHTML = `<b>${t('hud.jump')}</b> ${t('hud.jumpKeys')}`;
   let pips = -1;
   let last = '';
@@ -58,6 +87,8 @@ export function createHud(stage) {
   const timer = $('hudTimer');
   // The timer pops on each warning tick (sim event 'tick').
   function onEvents(events) {
+    // (WO16) A bank empties what's carried without it counting as a loss.
+    if (events.some((e) => e.type === 'bank' || e.type === 'dunk' || e.type === 'targetReached' || e.type === 'roundStart')) bankedSince = true;
     if (!events.some((e) => e.type === 'tick')) return;
     timer.classList.remove('tick');
     void timer.offsetWidth; // restart the animation
@@ -69,20 +100,46 @@ export function createHud(stage) {
     update(W) {
       const p = W.player;
       const run = W.run;
+      const effects = Object.keys(W.effects).filter((k) => W.effects[k] > 0);
       const key = [W.score, W.mult, W.chain.length, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
-        run ? [run.round, Math.ceil(run.timeLeft), run.phase, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
+        effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
+        run ? [run.round, Math.ceil(run.timeLeft ?? 0), run.phase, run.banked, run.target, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
       if (key === last) return;
       last = key;
-      // The loop (WO8): round and timer at the top, red in the warning seconds; both currencies under health.
+      // (WO16) The carried count: pops on a pickup, shakes red on a loss (not on a bank), dim at 0.
+      const n = W.chain.length;
+      if (n > carried) flash('pop');
+      else if (n < carried && !bankedSince) flash('lose');
+      carried = n;
+      bankedSince = false;
+      carryN.textContent = String(n);
+      carryN.classList.toggle('dim', n === 0);
+      // (WO16) Effects running, one line each under the health.
+      $('hudEffects').innerHTML = effects
+        .map((k) => `<div style="color:${hex(looks.colors.pickup[k])}">${t('hud.effect', { name: t(`pickup.${k}.name`), s: W.effects[k].toFixed(1) })}</div>`)
+        .join('');
+      // The loop: round and target (WO16) or round and timer (the timed loop, WO8) at the top; both currencies
+      // under health in the timed loop only.
+      const target = run?.loop === 'target';
       $('hudTop').hidden = !run;
-      $('hudWallet').hidden = !run;
-      if (run) {
+      $('hudWallet').hidden = !run || target;
+      timer.hidden = target;
+      $('hudTarget').hidden = !target;
+      $('hudTargetBar').hidden = !target;
+      if (run && target) {
+        $('hudRound').textContent = t('hud.round', { n: run.round });
+        const banked = Math.min(run.banked, run.target);
+        $('hudTarget').textContent = t('hud.target', { banked, target: run.target });
+        $('hudTargetFill').style.width = (100 * banked) / run.target + '%';
+      } else if (run) {
         $('hudRound').textContent = t('hud.round', { n: run.round });
         const left = Math.ceil(run.timeLeft);
         timer.textContent = run.phase === 'play' ? t('hud.timer', { s: left }) : t('hud.between');
         timer.classList.toggle('warn', run.phase !== 'play' || left <= W.rules.round.warnAt);
         $('hudWallet').innerHTML = `${t('hud.loot')} <b>${run.wallet.loot}</b> &nbsp; ${t('hud.style')} <b>${run.wallet.style}</b>`;
+      }
+      if (run) {
         // (WO9) The twists in force, as small labels under the timer.
         const tw = $('hudTwists');
         tw.innerHTML = '';
@@ -97,9 +154,8 @@ export function createHud(stage) {
       streak.textContent = t('hud.streak', { n: W.mult });
       streak.style.color = W.mult > 1 ? 'var(--loot)' : '';
       $('hudBarFill').style.width = (100 * W.streakLeft) / W.rules.streakWindow + '%';
-      $('hudCounts').innerHTML =
-        `${t('hud.carry')} <b>${W.chain.length}</b> &nbsp; ${t('hud.defenders')} <b>${W.defenders.length}</b> &nbsp; ` +
-        `${t('hud.banked')} <b>${W.banked}</b>`;
+      // (WO16) What you carry moved to the bottom centre.
+      $('hudCounts').innerHTML = `${t('hud.defenders')} <b>${W.defenders.length}</b> &nbsp; ${t('hud.banked')} <b>${W.banked}</b>`;
       const health = W.mode !== 'sandbox';
       const pipBox = $('hudPips');
       pipBox.style.visibility = health ? 'visible' : 'hidden';

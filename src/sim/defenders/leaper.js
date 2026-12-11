@@ -5,7 +5,8 @@
 // States: 'prowl' -> 'coiled' -> 'leap' -> 'recover' -> 'prowl'. Dizzy and stomped are shared (actions.js);
 // coming out of them (st 'stalk') it prowls.
 
-import { steer } from './common.js';
+import { freezeScale, steer } from './common.js';
+import { playerGravityScale } from '../owned.js';
 
 export const LEAPER_STATES = ['prowl', 'coiled', 'leap', 'recover'];
 
@@ -78,14 +79,16 @@ function giveUp(W, d) {
 
 // Aim at where the player will be in leapTime (their velocity, and gravity on their height), and launch:
 // horizontal = gap / leapTime; vertical = gap / leapTime + gravity x leapTime / 2; capped at leapMax.
+// (WO16) Freeze: a slow leap, leapTime / freezeScale long (still aimed; the player's own gravity counts the moon).
 function leap(W, d) {
   const L = W.rules.leaper;
   const p = W.player;
-  const T = L.leapTime;
+  const T = L.leapTime / freezeScale(W);
   const g = W.feel.gravity;
+  const pg = g * playerGravityScale(W);
   const tx = p.x + p.vx * T;
   const ty = p.y + p.vy * T;
-  const tz = Math.max(p.radius, p.z + p.radius + p.vz * T - (g * T * T) / 2);
+  const tz = Math.max(p.radius, p.z + p.radius + p.vz * T - (pg * T * T) / 2);
   let vx = (tx - d.x) / T;
   let vy = (ty - d.y) / T;
   let vz = (tz - d.z) / T + (g * T) / 2;

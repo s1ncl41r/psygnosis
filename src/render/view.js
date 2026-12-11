@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
 import { createGiantMaterials, createMaterials } from './materials/index.js';
-import { buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
+import { buildBlock, buildCourt, buildDefender, buildGlassSphere, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
+import { createPickLayer } from './pickLayer.js';
 import { createSkins } from './materials/skins.js';
 import { buildLabLights, buildLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
@@ -112,7 +113,15 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   let time = 0;
   const size = { width: 1, height: 1 };
 
-  const blocks = createPool(scene, () => buildBlock(looks, mats));
+  // (WO16) Loot is glass spheres; the shelved 'stack' look keeps the WO3 boxes.
+  const stackLook = rules.carryShow === 'stack';
+  const lootDiameter = stackLook ? looks.lootSize : rules.lootRadius * 2;
+  const blocks = createPool(scene, () => (stackLook ? buildBlock(looks, mats) : buildGlassSphere(looks, mats, rules.lootRadius, mats.lootCore)));
+  // (WO16) Spheres being absorbed into the player: id -> seconds since the pickup. And spheres streaming out of
+  // the player into the hole on a bank: { m, from, to, delay, age }.
+  const absorbing = new Map();
+  const streaming = [];
+  const pick = createPickLayer(scene, looks, rules, mats, wordsLayer);
   const defenders = createPool(scene, (d) => {
     const g = new THREE.Group();
     g.add(buildDefender(d.type, d.r, looks, mats));
@@ -188,7 +197,22 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         return m ? { ...e, x: m.position.x, y: m.position.z, z: m.position.y } : e;
       });
       effects.onEvents(shown, W);
-      stack.onEvents(events, W);
+      if (stackLook) stack.onEvents(events, W);
+      // (WO16) A pickup flies into the player; a bank streams its spheres out of the player into the hole.
+      const BS = looks.bankStream;
+      for (const e of events) {
+        if (e.type === 'pickup') absorbing.set(e.id, 0);
+        else if ((e.type === 'bank' || e.type === 'dunk') && !stackLook) {
+          const from = player.position;
+          for (let i = 0; i < e.n; i++) {
+            const m = buildGlassSphere(looks, mats, rules.lootRadius, mats.lootCore);
+            m.visible = false;
+            scene.add(m);
+            // From the player's centre (its drawn origin is its lowest point) to the hole's centre on the court.
+            streaming.push({ m, from: [from.x, from.y + W.player.radius, from.z], to: [e.hx ?? 0, 0, e.hy ?? 0], delay: i * BS.gap, age: 0 });
+          }
+        }
+      }
       stamina.onEvents(events);
       beings?.onEvents(events, W);
       giant?.onEvents(events);
@@ -217,8 +241,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
           squash: effects.squash,
           lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : winding ? PL.windup : 0,
           visible: shown,
-          // Between rounds (WO8) the court stands still, as when paused.
-          frozen: W.paused || W.over || (W.run !== null && W.run.phase !== 'play'),
+          // Between rounds of the timed loop (WO8) the court stands still, as when paused. (WO16: the target
+          // loop's clear and pick keep moving.)
+          frozen: W.paused || W.over || (W.run !== null && (W.run.phase === 'buzzer' || W.run.phase === 'home')),
           windupPulse,
         });
         // The skins light from the key light's direction, in view space.
@@ -228,12 +253,38 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         lab.update(dt, follow.camera);
       }
 
+      for (const [id, age] of absorbing) absorbing.set(id, age + dt);
+      const pcx = x;
+      const pcy = y;
+      const pcz = z + p.radius;
       blocks.sync(W.blocks, (b, m) => {
-        const bright = b.state !== 'ground';
-        m.material = b.decoy ? mats.decoy : bright ? mats.loot : mats.lootDim;
+        if (stackLook) {
+          const bright = b.state !== 'ground';
+          m.material = b.decoy ? mats.decoy : bright ? mats.loot : mats.lootDim;
+        } else {
+          // (WO16) The core says what it is: amber loot, a violet decoy.
+          m.children[0].material = b.decoy ? mats.decoyCore : mats.lootCore;
+        }
         m.visible = true;
         m.scale.setScalar(1);
-        if (b.state === 'carried') return; // the stack places it below
+        if (b.state === 'carried') {
+          if (stackLook) return; // the stack places it below
+          // (WO16) Carried spheres are inside the player: drawn only while flying in and shrinking to nothing.
+          const age = absorbing.get(b.id);
+          const k = age === undefined ? 1 : Math.min(1, age / looks.absorb.time);
+          if (k >= 1) {
+            absorbing.delete(b.id);
+            m.visible = false;
+            return;
+          }
+          // From where it is drawn now toward the player's centre, shrinking.
+          m.position.x += (pcx - m.position.x) * k;
+          m.position.y += (pcz - m.position.y) * k;
+          m.position.z += (pcy - m.position.z) * k;
+          m.scale.setScalar(1 - k);
+          return;
+        }
+        absorbing.delete(b.id);
         if (b.state === 'stolen') {
           const d = W.defenders.find((q) => q.id === b.holder);
           // With creature art the stolen block sits in the grabber's gut, where the nucleus is.
@@ -243,12 +294,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
           if (size) {
             m.position.copy(gut);
             m.position.y += up * size;
-            m.scale.setScalar(size / looks.lootSize);
+            m.scale.setScalar(size / lootDiameter);
             m.rotation.set(time * creatures.gutSpin[0], time * creatures.gutSpin[1], 0);
             return;
           }
           if (d) {
-            placeAt(m, d.x, d.y, d.z + d.r + rules.grabber.carryLift + up * looks.lootSize);
+            placeAt(m, d.x, d.y, d.z + d.r + rules.grabber.carryLift + up * lootDiameter);
             m.rotation.set(0, time * looks.stolenSpin, 0);
           }
           return;
@@ -260,9 +311,32 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
           m.visible = !(Math.sin(b.ttl * (b.ttl < k.fastBelow ? k.fast : k.slow)) > 0);
         }
       });
-      // The stack starts on the creature's crown (sim axes); grey-box: on top of the ball.
-      const base = art ? beings.crown(crown) : null;
-      stack.update(dt, W, base ? base.x : x, base ? base.z : y, base ? base.y : z + p.radius * 2, (id) => blocks.get(id));
+      // (Shelved 'stack' look) The stack starts on the creature's crown (sim axes); grey-box: on top of the ball.
+      if (stackLook) {
+        const base = art ? beings.crown(crown) : null;
+        stack.update(dt, W, base ? base.x : x, base ? base.z : y, base ? base.y : z + p.radius * 2, (id) => blocks.get(id));
+      }
+      // (WO16) A bank's spheres streaming into the hole, one after another, on a low arc, shrinking as they land.
+      const BS = looks.bankStream;
+      for (let i = streaming.length - 1; i >= 0; i--) {
+        const s = streaming[i];
+        s.age += dt;
+        const k = (s.age - s.delay) / BS.time;
+        s.m.visible = k >= 0 && k < 1;
+        if (k >= 1) {
+          scene.remove(s.m);
+          streaming.splice(i, 1);
+          continue;
+        }
+        if (k < 0) continue;
+        s.m.position.set(
+          s.from[0] + (s.to[0] - s.from[0]) * k,
+          s.from[1] + (s.to[1] - s.from[1]) * k + Math.sin(k * Math.PI) * BS.arc,
+          s.from[2] + (s.to[2] - s.from[2]) * k,
+        );
+        s.m.scale.setScalar(1 - k * k);
+      }
+      pick.update(W, dt, follow.camera, size, lerpPos(alpha), [x, y, z]);
       defenders.sync(W.defenders.concat(W.pals), (d, g) => drawDefender(d, g, alpha));
       props.sync(W.props, (q, m) => {
         placeAt(m, lerp(q.prevX, q.x, alpha), lerp(q.prevY, q.y, alpha), lerp(q.prevZ, q.z, alpha));
@@ -307,7 +381,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       // Where block id is drawn (sim axes), or null.
       blockAt: (id) => {
         const m = blocks.get(id);
-        return m ? { x: m.position.x, y: m.position.z, z: m.position.y, scale: m.scale.x } : null;
+        return m ? { x: m.position.x, y: m.position.z, z: m.position.y, scale: m.scale.x, visible: m.visible } : null;
       },
       glow: () => beings.glow(),
       legs: () => beings.legs(),
@@ -326,6 +400,10 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       props.clear();
       effects.clear();
       stack.reset();
+      pick.reset();
+      absorbing.clear();
+      for (const s of streaming) scene.remove(s.m);
+      streaming.length = 0;
       stamina.reset();
     },
   };

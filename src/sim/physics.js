@@ -146,6 +146,11 @@ export function createPhysics(feel, court) {
     setDamping(id, linear) {
       get(id).body.setLinearDamping(linear);
     },
+    // (WO16) This body's share of gravity (the moon pickup: 1 is normal).
+    setGravityScale(id, scale) {
+      const b = get(id).body;
+      if (b.gravityScale() !== scale) b.setGravityScale(scale, true);
+    },
     // A ghost moves through everything (a hugger clinging on).
     setGhost(id, ghost) {
       get(id).collider.setSensor(ghost);

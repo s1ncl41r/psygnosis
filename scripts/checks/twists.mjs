@@ -10,7 +10,8 @@ import { expect, openGame, runIfMain, settle } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function twists(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  // (WO16) Twists are drawn at the timed loop's home here (shortClock included): #timed.
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
   try {
     // Arrival: play through rounds by ending each at once; at each home, note the warning.
     const arrive = [];

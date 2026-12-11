@@ -17,6 +17,12 @@ export function rerollPrice(W) {
   return D.rerollPrice + D.rerollStep * W.run.rerolls;
 }
 
+// (WO16) Whether a pickup's effect is running (W.effects: kind -> seconds left; src/sim/pickups.js).
+export const effectOn = (W, kind) => (W.effects?.[kind] ?? 0) > 0;
+
+// (WO16) The player's share of gravity: the moon pickup lowers it.
+export const playerGravityScale = (W) => (effectOn(W, 'moon') ? W.rules.pickups.moon.gravity : 1);
+
 // Whether twist id is in force this round.
 export const hasTwist = (W, id) => !!W.run?.twists.includes(id);
 

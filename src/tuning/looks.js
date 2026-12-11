@@ -44,6 +44,10 @@ export const looks = {
     grid: { z: -8.7, row: 1.45, col: 1.35 },
     skinSwatches: { x: -11.5, z: -5.2, gap: 1.2, radius: 0.4, segments: [32, 16] },
     maxFrame: 0.1, // the board's animation ignores frame time beyond this
+    // (WO16) A row of the glass loot (amber, decoy), the pick's orbs (mutation, heal) and every pickup, between
+    // the skin swatches and the defenders: where it starts (x, z), the gap between items; the effect rings sit
+    // ringsDz in front of it, the frozen pick bursts burstsDz behind.
+    wo16: { x: -14.6, z: -2.6, gap: 1.1, ringsDz: 1.2, burstsDz: -1.3 },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
@@ -109,6 +113,59 @@ export const looks = {
     holeTrack: 0xe9eaec,
     leaper: 0x6fbfa6, // (WO12) grey-box Leaper: a muted version of its creature's teal (hue 165)
     giantShadow: 0x000000, // (WO14) the giant's hand's shadow on the court
+    // (WO16) The pick's orb cores: a mutation's violet, the heal's red-pink.
+    mutation: 0x9b6bff,
+    heal: 0xff5c8a,
+    // (WO16) Glass: the loot spheres' rim and highlight, the bits a shattering orb breaks into.
+    glass: 0xdff3ff,
+    // (WO16) Freeze's icy tint over the defenders.
+    ice: 0x9fe4ff,
+    // (WO16) Each pickup's colour (its shape, burst, ring and HUD line).
+    pickup: {
+      health: 0xff5c8a,
+      stamina: 0x7dff9b,
+      magnet: 0xff6b3d,
+      moon: 0xd9dcff,
+      bowling: 0xffd23f,
+      freeze: 0x9fe4ff,
+    },
+  },
+  // (WO16) Glass loot: a fresnel fake (no real transmission). rim: fresnel strength and power; base: opacity in
+  // the middle; spec: the highlight's strength and sharpness. core: the glowing core's radius (of the sphere)
+  // and glow. segments: the sphere's detail. light: where the highlight's light comes from, in view space
+  // (x right, y up, z toward the camera): up and to the left, like the key light.
+  glassLoot: {
+    rim: 1.1, rimPower: 2.4, base: 0.12, spec: 1.4, specPower: 48, light: [-0.45, 0.75, 0.5],
+    core: 0.45, coreGlow: 1.6,
+    segments: 20, coreSegments: 12,
+  },
+  // (WO16) A picked-up sphere flies into the player's centre and shrinks to nothing over `time` seconds.
+  absorb: { time: 0.12 },
+  // (WO16) A bank: the spheres stream out of the player into the hole, `gap` seconds apart, each flying `time`.
+  bankStream: { gap: 0.03, time: 0.22, arc: 1.2 },
+  // (WO16) The pick's orbs: bob height and rate, spin, the thin ring under each, the labels (px), hung under the
+  // orb's ring, `below` units toward the camera from the orb; the twist label over the hole.
+  pickOrb: {
+    bob: 0.12, bobRate: 2.2, spin: 0.8, segments: 28,
+    ring: { radius: 0.95, width: 0.05, opacity: 0.6, lift: 0.03 },
+    label: { below: 1, width: 150, nameSize: 15, descSize: 11, nameColor: '#ffffff', descColor: '#c8ccd2' },
+    twist: { at: 3.2, size: 14 },
+  },
+  // (WO16) Pickups: spin and bob, the soft ring under each, the blink rate in their last seconds, their shapes'
+  // sizes (of rules.pickups.radius), and the effect rings round the player's feet (outside the stamina ring).
+  pickupLook: {
+    spin: 2.2, bob: 0.1, bobRate: 3,
+    ring: { radius: 0.75, width: 0.06, opacity: 0.35, lift: 0.025 },
+    blinkRate: 14,
+    glow: 0.6,
+    plus: { arm: 0.9, thick: 0.32 },
+    horseshoe: { tube: 0.2, arc: 0.72 },
+    ring2: { tube: 0.18, radial: 10, round: 28 }, // torus detail (also the horseshoe's)
+    crescent: { cut: 0.55, depth: 0.3 },
+    cylinder: { radius: 0.85, height: 0.6, segments: 24 },
+    star: { inner: 0.45, depth: 0.3 },
+    effectRing: { first: 1.0, gap: 0.14, width: 0.06, opacity: 0.75, lift: 0.035, segments: 40 },
+    iceShell: { scale: 1.25, opacity: 0.35, segments: 14 },
   },
   // (WO14) The giant's marks on the court: the hand's shadow and the fist's red warning ring, at full strength.
   giantMarks: { shadow: 0.5, warn: 0.8 },
@@ -170,6 +227,8 @@ export const looks = {
     tackleKick: -4,
     stompKick: 4,
     trampolineKick: 7, // (WO8) launched off the trampoline
+    absorbKick: 2, // (WO16) a sphere absorbed (squash: the kick pushes s down)
+    pickedKick: 4, // (WO16) touching a pick orb
     // Limits on s.
     min: 0.55,
     max: 1.4,
@@ -294,7 +353,17 @@ export const looks = {
     giantGift: { count: 10, mat: 'loot', speed: 4, at: 0.5 },
     giantDrop: { count: 6, mat: 'rim', speed: 3, at: 0.3 },
     giantSlam: { count: 24, mat: 'rim', speed: 12, at: 0.3 },
+    // (WO16) The target reached: each defender and sphere left vanishes with a small pop (the bank's burst, small).
+    vanish: { count: 4, mat: 'loot', speed: 4, at: 0.3 },
+    // (WO16) The pick: the taken orb bursts in its core's colour; the others shatter into glass bits.
+    pickedMutation: { count: 18, mat: 'mutation', speed: 8, at: 1.1 },
+    pickedHeal: { count: 18, mat: 'heal', speed: 8, at: 1.1 },
+    shatter: { count: 10, mat: 'glass', speed: 5, at: 1.1 },
+    // (WO16) A pickup taken: a burst in its colour (mat: the pickup's own, set at use).
+    pickup: { count: 10, speed: 5, at: 0.9 },
   },
+  // (WO16) The HUD's carried count (px), its pop on a pickup and its shake on a loss (milliseconds).
+  hud: { carrySize: 40, popMs: 160, shakeMs: 380 },
 
   // Camera shake: amount per event, and how fast it fades (per second).
   shake: {
@@ -315,6 +384,8 @@ export const looks = {
     decoyPop: 0.15, // (WO9)
     swat: 0.35, // (WO12)
     giantSlam: 0.9, // (WO14)
+    targetReached: 0.5, // (WO16)
+    picked: 0.25,
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).
@@ -328,5 +399,9 @@ export const looks = {
     dunk: { color: '#ffffff', size: 40, ttl: 1.4, at: 5.6 },
     // (WO8) A style bank: grows perValue px per point of the move's style value.
     style: { color: '#8fd3ff', size: 16, perValue: 4, ttl: 1.4, at: 6.8 },
+    // (WO16) A pickup's name as you take it.
+    pickup: { color: '#e9eaec', size: 18, ttl: 1, up: 1.6 },
+    // (WO16) The round's target reached.
+    target: { color: '#f2b63c', size: 36, ttl: 1.4, at: 4 },
   },
 };

@@ -6,6 +6,7 @@
 import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
+import { effectOn, playerGravityScale } from './owned.js';
 
 // windup (WO13): the short charge between the dash press and the tackle.
 export const PHASE = Object.freeze({ none: 'none', windup: 'windup', tackle: 'tackle', slide: 'slide' });
@@ -64,6 +65,8 @@ export function createPlayer(W, radius, x, y) {
 
 // (WO12) Spend stamina on a move. Too little left: the move doesn't happen ('denied', winded) and false.
 function spend(W, p, action, cost) {
+  // (WO16) The stamina pickup: moves cost nothing while it runs.
+  if (effectOn(W, 'stamina')) return true;
   if (p.stamina < cost) {
     W.stats.winded++;
     W.emit({ type: 'denied', action, winded: true, x: p.x, y: p.y });
@@ -237,7 +240,7 @@ function steer(W, p, move, speedFactor, dt) {
     p.vx = p.airDashDir[0] * A.speed;
     p.vy = p.airDashDir[1] * A.speed;
     // Physics takes a step of gravity off before moving; adding it back holds airDashVz exactly.
-    p.vz = p.airDashVz + feel.gravity * dt;
+    p.vz = p.airDashVz + feel.gravity * playerGravityScale(W) * dt;
     return;
   }
   if (momentum) {
@@ -350,7 +353,10 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   if (p.phase === PHASE.none && !p.slamming && !p.planting && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
-  p.fallSpeed = -(p.vz - feel.gravity * dt);
+  // (WO16) The moon pickup: the player's body falls with less gravity.
+  const gScale = playerGravityScale(W);
+  W.physics.setGravityScale(p.body, gScale);
+  p.fallSpeed = -(p.vz - feel.gravity * gScale * dt);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
 }
 

@@ -150,6 +150,7 @@ export const feel = {
     dunk: 0.16,
     swat: 0.06, // (WO12) a Leaper swats the player down
     giantSlam: 0.1, // (WO14) the giant's fist hits the court
+    targetReached: 0.12, // (WO16) the bank that reaches a round's target
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -180,5 +181,9 @@ export const feel = {
     // (WO14) The giant.
     giantSlam: { strong: 1, weak: 1, ms: 420 },
     giantGift: { strong: 0.1, weak: 0.35, ms: 120 },
+    // (WO16) The target loop: the round's target banked, a pick taken, a pickup taken.
+    targetReached: { strong: 0.5, weak: 0.8, ms: 300 },
+    picked: { strong: 0.2, weak: 0.5, ms: 140 },
+    pickupTaken: { strong: 0.1, weak: 0.3, ms: 80 },
   },
 };

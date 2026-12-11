@@ -60,6 +60,24 @@ const GROUPS = [
     ['tune.streakWindow', 'rules', 'streakWindow', 3, 20, 1],
     ['tune.weightPerBlock', 'rules', 'weightPerBlock', 0, 0.06, 0.005],
   ]],
+  // (WO16) Loot spheres' size; the target loop's targets and pick; pickups.
+  ['tune.loot', [
+    ['tune.lootRadius', 'rules', 'lootRadius', 0.15, 0.4, 0.01],
+  ]],
+  ['tune.target', [
+    ['tune.targetFirst', 'rules', 'target.first', 5, 60, 1],
+    ['tune.targetPerRound', 'rules', 'target.perRound', 0, 20, 1],
+  ]],
+  ['tune.pick', [
+    ['tune.pickMutations', 'rules', 'pick.mutations', 1, 4, 1],
+    ['tune.pickHeal', 'rules', 'pick.heal', 1, 5, 1],
+  ]],
+  ['tune.pickups', [
+    ['tune.pickupsEveryMin', 'rules', 'pickups.every.0', 3, 40, 1],
+    ['tune.pickupsEveryMax', 'rules', 'pickups.every.1', 3, 40, 1],
+    ['tune.pickupsMax', 'rules', 'pickups.max', 0, 5, 1],
+    ['tune.pickupsLife', 'rules', 'pickups.life', 3, 30, 1],
+  ]],
   ['tune.view', [
     ['tune.camDistance', 'looks', 'camDistance', 8, 36, 1],
     ['tune.camTilt', 'looks', 'camTiltDeg', 20, 70, 1], // (WO14)
@@ -81,21 +99,28 @@ const GROUPS = [
 
 // WO8: round time, defenders per round, every style value and every shop price, from the rules table itself.
 // A key may be a path into a nested table ('round.time'). Label: an id, or [id, vars].
-const loopGroup = (rules) => ['tune.loop', [
-  ['tune.roundTime', 'rules', 'round.time', 15, 180, 5],
-  ['tune.defendersPerRound', 'rules', 'round.defendersPerRound', 0, 4, 1],
-  ...Object.keys(rules.style.value).map((m) =>
-    [['tune.styleValue', { move: ['style.' + m] }], 'rules', 'style.value.' + m, 0, 10, 1]),
-  ...rules.shop.items.map((id) =>
-    [['tune.price', { item: [`shop.${id}.name`] }], 'rules', `shop.${id}.price`, 0, 40, 1]),
-  // (WO9) Patch up's rising price, the draft and its reroll, and when twists arrive.
-  ['tune.patchUpStep', 'rules', 'shop.patchUp.priceStep', 0, 12, 1],
-  ['tune.draftSize', 'rules', 'shop.draft.offer', 1, 6, 1],
-  ['tune.rerollPrice', 'rules', 'shop.draft.rerollPrice', 0, 20, 1],
-  ['tune.rerollStep', 'rules', 'shop.draft.rerollStep', 0, 10, 1],
-  ['tune.twistFirst', 'rules', 'twists.firstRound', 2, 12, 1],
-  ['tune.twistEvery', 'rules', 'twists.every', 1, 6, 1],
-]];
+// (WO16) In the target loop (rules.loop 'target') the round time and every price are hidden: no clock, no shop.
+const loopGroup = (rules) => {
+  const timed = rules.loop === 'timed';
+  return ['tune.loop', [
+    ...(timed ? [['tune.roundTime', 'rules', 'round.time', 15, 180, 5]] : []),
+    ['tune.defendersPerRound', 'rules', 'round.defendersPerRound', 0, 4, 1],
+    ...Object.keys(rules.style.value).map((m) =>
+      [['tune.styleValue', { move: ['style.' + m] }], 'rules', 'style.value.' + m, 0, 10, 1]),
+    ...(timed ? [
+      ...rules.shop.items.map((id) =>
+        [['tune.price', { item: [`shop.${id}.name`] }], 'rules', `shop.${id}.price`, 0, 40, 1]),
+      // (WO9) Patch up's rising price, the draft and its reroll.
+      ['tune.patchUpStep', 'rules', 'shop.patchUp.priceStep', 0, 12, 1],
+      ['tune.draftSize', 'rules', 'shop.draft.offer', 1, 6, 1],
+      ['tune.rerollPrice', 'rules', 'shop.draft.rerollPrice', 0, 20, 1],
+      ['tune.rerollStep', 'rules', 'shop.draft.rerollStep', 0, 10, 1],
+    ] : []),
+    // (WO9) When twists arrive.
+    ['tune.twistFirst', 'rules', 'twists.firstRound', 2, 12, 1],
+    ['tune.twistEvery', 'rules', 'twists.every', 1, 6, 1],
+  ]];
+};
 
 // A tuning value by path ('round.time'), and setting it.
 const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);

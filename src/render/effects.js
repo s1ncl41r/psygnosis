@@ -31,6 +31,9 @@ const WORDS = {
   // (WO14) The giant.
   giantGift: () => ['word.giantGift', 'plain'],
   giantSlam: () => ['word.giantSlam', 'danger'],
+  // (WO16) The target loop and pickups.
+  targetReached: () => ['word.target', 'target'],
+  pickupTaken: (e) => ['word.pickup.' + e.kind, 'pickup'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -233,6 +236,35 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             ring(R.giantSlam, e.x, e.y);
             burst(B.giantSlam, e.x, e.y, 0);
             addShake(S.giantSlam);
+            break;
+          // (WO16) A sphere picked up: the player gives a little as it is absorbed.
+          case 'pickup':
+            sv -= sq.absorbKick;
+            break;
+          // (WO16) The round's target banked: a ring and a shake; then everything left pops.
+          case 'targetReached':
+            ring(R.bank, e.x, e.y);
+            addShake(S.targetReached);
+            break;
+          case 'vanish':
+            burst(B.vanish, e.x, e.y, e.z);
+            break;
+          // (WO16) The pick: the taken orb bursts in its core's colour and the player squashes; the others shatter.
+          case 'picked':
+            burst(e.item === 'heal' ? B.pickedHeal : B.pickedMutation, e.x, e.y, 0);
+            sv -= sq.pickedKick;
+            addShake(S.picked);
+            break;
+          case 'pickGone':
+            burst(B.shatter, e.x, e.y, 0);
+            break;
+          // (WO16) A pickup taken: a burst in its colour.
+          case 'pickupTaken':
+            burst({ ...B.pickup, mat: `pickup_${e.kind}` }, e.x, e.y, 0);
+            break;
+          case 'bowled':
+            burst(B.tackleHit, e.x, e.y, e.z);
+            addShake(S.tackleHit);
             break;
           default:
             break;

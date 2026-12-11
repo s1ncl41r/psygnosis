@@ -29,7 +29,7 @@ export default async function court(game) {
       // A block thrown outward at speed from near the centre, on a diagonal (between two wall pieces' centres).
       psy.command({ type: 'teleport', x: 0, y: 6 });
       psy.advance(2);
-      const half = psy.tuning().rules.lootHalf;
+      const half = psy.tuning().rules.lootRadius; // (WO16) spheres
       psy.command({ type: 'addBlocks', at: [1, 1, half + 0.3] });
       psy.advance(1);
       const id = psy.state().blocks[0].id;

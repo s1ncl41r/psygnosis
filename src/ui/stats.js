@@ -11,23 +11,42 @@ export function statRows(W) {
   const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
   // The loop (WO8): rounds, both currencies, style banks by move, the buzzer's losses, what was bought.
-  if (s.mode === 'run') {
+  const names = (ids) => (ids.length ? ids.map((id) => (id === 'heal' ? t('pick.heal.name') : t(`shop.${id}.name`))).join(', ') : t('stats.boughtNone'));
+  const twists = () => (W.run?.twists.length ? W.run.twists.map((id) => t(`twist.${id}.name`)).join(', ') : t('stats.boughtNone'));
+  // (WO16) The target loop: the round reached and its target, the picks, heals and twists.
+  if (s.mode === 'run' && W.run?.loop === 'target') {
+    rows.push(
+      [t('stats.rounds'), s.rounds],
+      [t('stats.target'), s.target],
+      [t('stats.picks'), names(s.picks)],
+      [t('stats.heals'), s.heals],
+      [t('stats.pickSkipped'), names(s.skipped)],
+      [t('stats.twists'), twists()],
+      [t('stats.palSaves'), s.palSaves],
+      [t('stats.styleEarned'), s.styleEarned],
+    );
+    for (const [move, n] of Object.entries(s.styleBanks)) rows.push([t('stats.styleBanks', { move: t('style.' + move) }), n]);
+  } else if (s.mode === 'run') {
     rows.push(
       [t('stats.rounds'), s.rounds],
       [t('stats.lootEarned'), s.lootEarned],
       [t('stats.styleEarned'), s.styleEarned],
     );
     for (const [move, n] of Object.entries(s.styleBanks)) rows.push([t('stats.styleBanks', { move: t('style.' + move) }), n]);
-    const names = (ids) => (ids.length ? ids.map((id) => t(`shop.${id}.name`)).join(', ') : t('stats.boughtNone'));
     rows.push(
       [t('stats.lostAtBuzzer'), s.lostAtBuzzer],
       [t('stats.bought'), names(s.bought)],
       // (WO9) The draft: rerolls, and every pick offered but not bought; the twists met; Pal's rescues.
       [t('stats.rerolls'), s.rerolls],
       [t('stats.skipped'), names(s.skipped)],
-      [t('stats.twists'), W.run?.twists.length ? W.run.twists.map((id) => t(`twist.${id}.name`)).join(', ') : t('stats.boughtNone')],
+      [t('stats.twists'), twists()],
       [t('stats.palSaves'), s.palSaves],
     );
+  }
+  // (WO16) Pickups taken, by kind (the run and the sandbox), and defenders bowled over.
+  if (s.mode !== 'endless') {
+    const taken = Object.entries(s.pickups).filter(([, n]) => n > 0).map(([k, n]) => `${t(`pickup.${k}.name`)} ${n}`);
+    rows.push([t('stats.pickups'), taken.length ? taken.join(', ') : t('stats.boughtNone')], [t('stats.bowled'), s.bowled]);
   }
   rows.push(
     [t('stats.score'), W.score],
