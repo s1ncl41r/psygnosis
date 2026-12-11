@@ -12,6 +12,9 @@ export default async function tackleHit(game) {
       const id = psy.state().defenders[0].id;
       psy.clearEvents();
       psy.feed({ stick: [1, 0], tackle: true }, 1);
+      psy.advance(1);
+      // (WO13) The tackle aims when the wind-up ends: hold the stick right until then.
+      psy.feed({ stick: [1, 0] }, Math.ceil(psy.tuning().feel.dashWindup.time * psy.stepsPerSecond) + 1);
       let dizzyAfterHit = null;
       for (let i = 0; i < 60; i++) {
         const s = psy.advance(1);

@@ -203,6 +203,10 @@ export function createEffects(scene, mats, looks, wordsLayer) {
           case 'plant':
             burst(B.plant, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
             break;
+          // (WO13) The dash wind-up's dust at the feet.
+          case 'dashCharge':
+            burst(B.dashCharge, e.x, e.y, 0);
+            break;
           // (WO12) The air dash's puff, thrown backward; a Leaper's leap; a swat.
           case 'airDash':
             sv += sq.jumpKick;
@@ -226,7 +230,7 @@ export function createEffects(scene, mats, looks, wordsLayer) {
     update(realDt, W, playerObj, camera, view) {
       const p = W.player;
       const P = looks.particles;
-      const rest = p.phase === 'none' ? sq.rest : sq.tackleRest;
+      const rest = p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
       // Semi-implicit spring, in small steps so a long frame can't blow it up.
       let left = Math.min(realDt, sq.maxFrame);
       while (left > 0) {

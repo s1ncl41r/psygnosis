@@ -113,6 +113,11 @@ export const sound = {
       { noise: 0.14, vol: 0.2, freq: 3000 },
       { tone: 500, d: 0.1, wave: 'triangle', vol: 0.06, slide: 1.5 },
     ],
+    // (WO13) The dash wind-up: a short rising whir that the tackle's whoosh follows.
+    dashCharge: [
+      { tone: 200, d: 0.12, wave: 'square', vol: 0.06, slide: 1.8 },
+      { noise: 0.06, vol: 0.08, freq: 1500 },
+    ],
     // A move denied for lack of stamina: a tired low sigh.
     winded: [
       { tone: 140, d: 0.2, wave: 'sine', vol: 0.1, slide: 0.6 },

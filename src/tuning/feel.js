@@ -72,6 +72,18 @@ export const feel = {
   // Seconds after the slide ends before the next tackle.
   tackleCooldown: 0.75,
 
+  // (WO13) Dash wind-up: a short charge between the dash press (ground only) and the tackle. The player is
+  // exposed while it lasts (the tackle's safe window starts with the lunge). The tackle aims where the stick
+  // points when it ends. Leaving the ground, a charge hit, a swat or a hugger latching on ends it with no tackle.
+  dashWindup: {
+    // Seconds from the press to the tackle; 0 gives the instant dash from before.
+    time: 0.12,
+    // Share of the stick's target speed the player brakes toward while winding up (they dig in, not stop dead).
+    keep: 0.3,
+    // How fast they brake to it (like groundGrip).
+    grip: 18,
+  },
+
   // (WO12) Air dash: the dash button in the air. A short flat burst, movement only (it hits nothing).
   airDash: {
     // Horizontal speed of the burst (units/s), toward the stick, or facing with the stick at rest.
@@ -161,6 +173,7 @@ export const feel = {
     plant: { strong: 0, weak: 0.25, ms: 80 },
     // (WO12)
     airDash: { strong: 0, weak: 0.3, ms: 60 },
+    dashCharge: { strong: 0, weak: 0.15, ms: 60 },
     swat: { strong: 0.6, weak: 0.5, ms: 180 },
   },
 };

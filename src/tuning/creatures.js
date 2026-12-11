@@ -115,7 +115,8 @@ export const creatures = {
   fitBy: 'width',
   // Extra forward lean (radians) on the player creature's body during the tackle lunge and the belly slide, on
   // top of the lunge expression's own lean (the WO2 lean, re-tuned for a creature rather than a ball).
-  playerLean: { tackle: 0.35, slide: 0.8 },
+  // windup (WO13): leaning back (negative) while the dash winds up.
+  playerLean: { tackle: 0.35, slide: 0.8, windup: -0.25 },
   groundedBelow: 0.06, // a defender whose collision shape is this close to the floor (game units) counts as on it
   // While dizzy, the drawn body follows the physics rotation; when the sim stands it upright again the drawing
   // turns back upright over this many seconds and the feet step back down from where they flailed to.

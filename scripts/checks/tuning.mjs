@@ -98,8 +98,11 @@ export default async function tuning(game) {
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
     // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
-    // WO12's Stamina group: 7 sliders.
-    expect(sliders.length === 22 + 7 + 10 + loop, `${sliders.length} sliders, want the 22 WO3 named, 7 in Stamina, 10 in Momentum and ${loop} in Loop`);
+    // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
+    expect(sliders.length === 22 + 2 + 7 + 10 + loop, `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum and ${loop} in Loop`);
+    for (const key of ['time', 'keep']) {
+      expect(sliders.some((s) => s.name === 'feel.dashWindup.' + key), `no Feel slider for feel.dashWindup.${key}`);
+    }
     for (const key of ['max', 'jump', 'doubleJump', 'dash', 'airDash', 'regen', 'regenDelay']) {
       expect(sliders.some((s) => s.name === 'feel.stamina.' + key), `no Stamina slider for feel.stamina.${key}`);
     }

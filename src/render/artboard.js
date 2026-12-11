@@ -208,8 +208,9 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     scene.add(m);
   }
 
-  // (WO12) The air dash's puff (thrown back, here toward -x), a leap and a swat, as frozen bursts.
-  [[looks.bursts.airDash, 5.2, true], [looks.bursts.leap, 3.8, false], [looks.bursts.swat, 2.2, false]].forEach(([spec, bx, fan]) => {
+  // (WO12) The air dash's puff (thrown back, here toward -x), a leap and a swat, as frozen bursts; (WO13) the
+  // dash wind-up's dust.
+  [[looks.bursts.airDash, 5.2, true], [looks.bursts.leap, 3.8, false], [looks.bursts.swat, 2.2, false], [looks.bursts.dashCharge, 0.8, false]].forEach(([spec, bx, fan]) => {
     for (let i = 0; i < spec.count; i++) {
       const m = new THREE.Mesh(partGeo, mats[spec.mat]);
       const a = fan ? Math.PI + (i / (spec.count - 1) - 0.5) * spec.spread : (i / spec.count) * Math.PI * 2;

@@ -1,6 +1,7 @@
 // Stamina (WO12): jumping and dashing use it.
 // - Four jumps in a row from full (each pressed as the last lands): the 4th is denied, and the winded sound plays.
 // - Stamina doesn't refill in the air; on the ground it refills after regenDelay.
+// - A dash spends its stamina at the press, as its wind-up starts (WO13).
 // - A new round starts with full stamina; trampoline bounces cost nothing.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
@@ -54,6 +55,15 @@ export default async function stamina(game) {
       for (let i = 0; i < sps / 2; i++) s = psy.advance(1);
       out.ground.later = s.player.stamina;
 
+      // (WO13) A dash spends its stamina at the press, before the wind-up ends.
+      psy.advance(2 * sps);
+      s = psy.state();
+      const beforeDash = s.player.stamina;
+      psy.feed({ tackle: true }, 1);
+      s = psy.advance(1);
+      out.dash = { before: beforeDash, after: s.player.stamina, phase: s.player.phase };
+      while (s.player.phase !== 'none') s = psy.advance(1);
+
       // Spend some, then end the round and buy the trampoline: the next round starts full, with it on the court.
       psy.feed({ jump: true }, 1);
       s = psy.advance(1);
@@ -100,6 +110,7 @@ export default async function stamina(game) {
     for (const [k, a] of r.air.entries()) expect(a.min === a.max, `jump ${k + 1}: stamina changed in the air (${f(a.min)} to ${f(a.max)})`);
     expect(r.ground.afterDelay === r.ground.landed, `on the ground stamina went ${f(r.ground.landed)} -> ${f(r.ground.afterDelay)} within the ${F.regenDelay} s delay`);
     expect(r.ground.later > r.ground.afterDelay, `on the ground stamina did not refill after the delay (${f(r.ground.afterDelay)} -> ${f(r.ground.later)})`);
+    expect(r.dash.phase === 'windup' && Math.abs(r.dash.before - F.dash - r.dash.after) < 1e-9, `a dash press: phase ${r.dash.phase}, stamina ${f(r.dash.before)} -> ${f(r.dash.after)}; want the wind-up, ${F.dash} spent at the press`);
     expect(r.spentBeforeRound < F.max && r.roundStart === F.max, `next round started with ${f(r.roundStart)} stamina (spent to ${f(r.spentBeforeRound)} before), want ${F.max}`);
     expect(r.tramp.launches >= 2, `the trampoline launched ${r.tramp.launches} times, want at least 2`);
     expect(r.tramp.start < F.max && r.tramp.low >= r.tramp.start, `trampoline bounces took stamina from ${f(r.tramp.start)} to ${f(r.tramp.low)}`);

@@ -1,5 +1,6 @@
 // Dash and slam on separate buttons (WO12).
-// - The dash button on the ground tackles; in the air it air dashes once, and a second press in the same jump
+// - The dash button on the ground winds up, then tackles dashWindup.time later (WO13); running off a ramp
+//   during the wind-up cancels it. In the air it air dashes once, and a second press in the same jump
 //   is denied.
 // - The slam button in the air slams; on the ground it's denied.
 // - A dunk then a slam press within rules.style.slamWindow is a slam-dunk; a dash press there is not.
@@ -29,10 +30,43 @@ export default async function buttons(game) {
       psy.command({ type: 'teleport', x: -6, y: 4 });
       rest();
 
-      // Dash on the ground: a tackle.
+      // Dash on the ground: a wind-up (WO13), then a tackle dashWindup.time after the press.
+      const W13 = psy.tuning().feel.dashWindup;
       psy.feed({ tackle: true }, 1);
-      let s = psy.advance(2);
-      out.ground = { tackles: evs('tackle').length, airDashes: evs('airDash').length, phase: s.player.phase };
+      let s = psy.advance(1);
+      const pressTick = s.tick;
+      const windup = { phase: s.player.phase, charges: evs('dashCharge').length, tacklesAtPress: evs('tackle').length };
+      for (let i = 0; i < sps && !evs('tackle').length; i++) s = psy.advance(1);
+      const t = evs('tackle')[0];
+      out.ground = { windup, delay: t ? (t.tick - pressTick) / sps : null, windupTime: W13.time, step: 1 / sps, tackles: evs('tackle').length, airDashes: evs('airDash').length, phase: s.player.phase };
+      rest();
+
+      // (WO13) Running off the top of a ramp during the wind-up cancels it: no tackle, stamina not refunded.
+      const R = psy.tuning().rules.ramp;
+      const rampX = -6;
+      const rampY = -4;
+      psy.command({ type: 'addProp', kind: 'ramp', at: [rampX, rampY] });
+      psy.command({ type: 'teleport', x: rampX - 4.5, y: rampY });
+      rest();
+      const edge = rampX + R.half[0] * Math.cos(R.tilt);
+      psy.feed({ stick: [1, 0] });
+      let pressed = null;
+      for (let i = 0; i < 3 * sps && pressed === null; i++) {
+        s = psy.advance(1);
+        if (s.player.grounded && s.player.z > R.height && s.player.x > edge - 0.4) {
+          pressed = { stamina: s.player.stamina };
+          psy.feed({ stick: [1, 0], tackle: true }, 1);
+          s = psy.advance(1);
+          pressed.phase = s.player.phase;
+          pressed.staminaAfter = s.player.stamina;
+          psy.feed({ stick: [1, 0] });
+        }
+      }
+      for (let i = 0; i < sps / 2; i++) s = psy.advance(1);
+      psy.feed({});
+      out.ramp = { pressed, cancels: evs('dashCancel').length, tackles: evs('tackle').length, cost: psy.tuning().feel.stamina.dash };
+      psy.command({ type: 'clearProps' });
+      psy.command({ type: 'teleport', x: -6, y: 4 });
       rest();
 
       // Dash in the air: one air dash, then a second press in the same jump is denied.
@@ -104,7 +138,13 @@ export default async function buttons(game) {
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     const g = r.ground;
+    expect(g.windup.phase === 'windup' && g.windup.charges === 1 && g.windup.tacklesAtPress === 0, `dash on the ground: phase ${g.windup.phase} after the press, ${g.windup.charges} dashCharge events, ${g.windup.tacklesAtPress} tackles; want a wind-up first`);
     expect(g.tackles === 1 && g.airDashes === 0 && g.phase === 'tackle', `dash on the ground: ${g.tackles} tackles, ${g.airDashes} air dashes, phase ${g.phase}; want a tackle`);
+    expect(g.delay !== null && Math.abs(g.delay - g.windupTime) <= g.step + 1e-9, `the tackle started ${g.delay?.toFixed(3)} s after the press, want dashWindup.time ${g.windupTime} (within a step)`);
+    const rp = r.ramp;
+    expect(rp.pressed, 'never reached the top of the ramp on the ground to press dash');
+    expect(rp.pressed.phase === 'windup' && rp.pressed.staminaAfter === rp.pressed.stamina - rp.cost, `dash near the ramp's top: phase ${rp.pressed.phase}, stamina ${rp.pressed.stamina} -> ${rp.pressed.staminaAfter}; want a wind-up costing ${rp.cost}`);
+    expect(rp.cancels === 1 && rp.tackles === 0, `running off the ramp during the wind-up: ${rp.cancels} cancels, ${rp.tackles} tackles; want it cancelled with no tackle`);
     const a = r.air;
     expect(a.first.airDashes === 1 && a.first.dashing && a.first.tackles === 0, `dash in the air: ${a.first.airDashes} air dashes (dashing ${a.first.dashing}), ${a.first.tackles} tackles; want one air dash`);
     expect(!a.grounded, 'the player had landed before the second air dash press');
@@ -116,7 +156,7 @@ export default async function buttons(game) {
     expect(sg.grounded && sg.slams === 0 && sg.denied === 1, `slam on the ground: ${sg.slams} slams, ${sg.denied} slam denials; want denied`);
     expect(dunks.slam.dunks === 1 && dunks.slam.style.length === 1 && dunks.slam.style[0] === 'slamDunk', `a dunk then a slam press: ${dunks.slam.dunks} dunks, style ${dunks.slam.style.join(', ')}; want slamDunk`);
     expect(dunks.dash.dunks === 1 && dunks.dash.style.length === 1 && dunks.dash.style[0] === 'dunk', `a dunk then a dash press: ${dunks.dash.dunks} dunks, style ${dunks.dash.style.join(', ')}; want a plain dunk`);
-    return `ground dash tackles; air dash once (at z ${a.first.z.toFixed(2)}), second press denied; slam in the air, denied on the ground; ` +
+    return `ground dash winds up, tackles ${g.delay.toFixed(3)} s later; running off a ramp cancels the wind-up; air dash once (at z ${a.first.z.toFixed(2)}), second press denied; slam in the air, denied on the ground; ` +
       `dunk + slam press within ${dunks.window} s = slamDunk, + dash press = dunk`;
   } finally {
     await page.close();

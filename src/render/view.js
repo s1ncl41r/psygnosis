@@ -200,14 +200,16 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       player.rotation.y = headingToYaw(p.facing);
       // (WO12) The air dash leans forward like the tackle lunge.
       const lunging = p.phase === 'tackle' || p.airDashLeft > 0;
-      setLean(player, lunging ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : 0);
+      // (WO13) The dash wind-up leans back.
+      const winding = p.phase === 'windup';
+      setLean(player, lunging ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : winding ? looks.windupLean : 0);
       const shown = !(p.safe > 0 && p.phase !== 'tackle' && Math.sin(time * looks.safeBlinkRate) > 0);
       player.visible = shown && !art;
       if (art) {
         const PL = creatures.playerLean;
         beings.update(W, lerpPos(alpha), dt, time, follow.camera, {
           squash: effects.squash,
-          lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : 0,
+          lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : winding ? PL.windup : 0,
           visible: shown,
           // Between rounds (WO8) the court stands still, as when paused.
           frozen: W.paused || W.over || (W.run !== null && W.run.phase !== 'play'),

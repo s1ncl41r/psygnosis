@@ -12,6 +12,8 @@ const GROUPS = [
     ['tune.gravity', 'feel', 'gravity', 10, 50, 1],
     ['tune.tackleSpeed', 'feel', 'tackleSpeed', 10, 36, 1],
     ['tune.tackleTime', 'feel', 'tackleTime', 0.1, 0.5, 0.02],
+    ['tune.dashWindup', 'feel', 'dashWindup.time', 0, 0.4, 0.02],
+    ['tune.dashWindupKeep', 'feel', 'dashWindup.keep', 0, 1, 0.05],
     ['tune.slideTime', 'feel', 'slideTime', 0, 1, 0.02],
     ['tune.slideGrip', 'feel', 'slideGrip', 0, 12, 0.5],
   ]],

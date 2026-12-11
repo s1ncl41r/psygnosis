@@ -24,6 +24,15 @@ export function scatter(W, n) {
   return k;
 }
 
+// (WO13) Anything that knocks the player about ends a dash wind-up early: no tackle, no stamina back.
+export function cancelDashWindup(W) {
+  const p = W.player;
+  if (p.phase !== 'windup') return;
+  p.phase = 'none';
+  p.phaseLeft = 0;
+  W.emit({ type: 'dashCancel', x: p.x, y: p.y });
+}
+
 export function findDefender(W, id) {
   return W.defenders.find((d) => d.id === id) ?? null;
 }
@@ -155,6 +164,7 @@ export function hurt(W, d) {
   p.grounded = false;
   p.planting = false;
   p.airDashLeft = 0;
+  cancelDashWindup(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
   if (counts && W.hp <= 0) W.endRun('charged', carried);
@@ -175,6 +185,7 @@ export function swat(W, d) {
   p.airDashLeft = 0;
   p.swatted = true;
   p.leaperSafe = L.swatSafe;
+  cancelDashWindup(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   const blocks = scatter(W, L.swatBlocks);
   W.stats.swatted++;

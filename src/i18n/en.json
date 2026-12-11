@@ -228,6 +228,8 @@
   "tune.gravity": { "text": "Gravity", "where": "Tuning slider", "note": "" },
   "tune.tackleSpeed": { "text": "Dash speed", "where": "Tuning slider", "note": "WO12: players call the ground move dash (tackle in code)." },
   "tune.tackleTime": { "text": "Dash lunge, seconds", "where": "Tuning slider", "note": "WO12: players call the ground move dash (tackle in code)." },
+  "tune.dashWindup": { "text": "Dash wind-up (seconds, 0 = instant)", "where": "Tuning slider", "note": "WO13: the charge between the dash press and the lunge, in the Feel group." },
+  "tune.dashWindupKeep": { "text": "Speed kept winding up", "where": "Tuning slider", "note": "WO13: share of running speed the player keeps while the dash winds up (0 stops dead, 1 keeps full speed)." },
   "tune.slideTime": { "text": "Slide, seconds", "where": "Tuning slider", "note": "" },
   "tune.slideGrip": { "text": "Slide grip", "where": "Tuning slider", "note": "" },
   "tune.stamina": { "text": "Stamina", "where": "Tuning panel group heading (WO12)", "note": "Jumping and dashing use stamina." },

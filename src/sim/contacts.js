@@ -1,7 +1,7 @@
 // Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
-import { daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
+import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
 import { ownedCount, owns } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -104,6 +104,7 @@ export function updateContacts(W, actions) {
         W.physics.setGhost(a.body, true);
         a.tm = r.hugger.clingTime;
         a.popT = r.hugger.firstShake;
+        cancelDashWindup(W);
         W.emit({ type: 'hug', id: a.id, x: p.x, y: p.y });
         continue;
       }

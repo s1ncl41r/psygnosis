@@ -13,6 +13,8 @@ const IDS = [
   'plant',
   // WO12 ('winded' plays for a move denied for lack of stamina)
   'airDash', 'winded', 'coil', 'leap', 'swat',
+  // WO13
+  'dashCharge',
 ];
 
 export default async function sound(game) {

@@ -3,11 +3,12 @@
 // ramps and crates come from physics. Court axes: x across, y along (toward the camera is +), z up.
 // The player's z is the height of the ball's lowest point (0 standing on the court).
 
-import { scatter, wave } from './actions.js';
+import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
 
-export const PHASE = Object.freeze({ none: 'none', tackle: 'tackle', slide: 'slide' });
+// windup (WO13): the short charge between the dash press and the tackle.
+export const PHASE = Object.freeze({ none: 'none', windup: 'windup', tackle: 'tackle', slide: 'slide' });
 
 export function createPlayer(W, radius, x, y) {
   const body = W.physics.addBall({
@@ -105,6 +106,16 @@ function startTackle(W, p, move) {
   toolCost(W);
 }
 
+// (WO13) The dash wind-up: the player digs in and slows; the tackle goes when it ends, aimed by the stick then.
+function startDashWindup(W, p, move) {
+  const mag = Math.hypot(move[0], move[1]);
+  const dir = mag > 0 ? [move[0] / mag, move[1] / mag] : [Math.cos(p.facing), Math.sin(p.facing)];
+  p.phase = PHASE.windup;
+  p.phaseLeft = W.feel.dashWindup.time;
+  p.planting = false;
+  W.emit({ type: 'dashCharge', x: p.x, y: p.y, dirX: dir[0], dirY: dir[1] });
+}
+
 function startSlam(W, p) {
   const { feel } = W;
   p.slamming = true;
@@ -144,7 +155,11 @@ function pressDash(W, p, move) {
     W.emit({ type: 'denied', action: 'tackle' });
   } else if (p.grounded) {
     if (p.tackleCooldown > 0) W.emit({ type: 'denied', action: 'tackle' });
-    else if (spend(W, p, 'tackle', S.dash)) startTackle(W, p, move);
+    else if (spend(W, p, 'tackle', S.dash)) {
+      // (WO13) Stamina is spent at the press; a wind-up of 0 gives the old instant dash.
+      if (W.feel.dashWindup.time > 0) startDashWindup(W, p, move);
+      else startTackle(W, p, move);
+    }
   } else if (p.slamming || p.airDashLeft > 0 || p.airDashes <= 0 || p.swatted) {
     W.emit({ type: 'denied', action: 'airDash' });
   } else if (spend(W, p, 'airDash', S.airDash)) {
@@ -235,21 +250,26 @@ function steer(W, p, move, speedFactor, dt) {
     return;
   }
   if (p.slamming) return; // no steering until landing
-  const tx = move[0] * feel.playerSpeed * speedFactor;
-  const ty = move[1] * feel.playerSpeed * speedFactor;
+  // (WO13) Winding up: brake toward a share of the stick's target speed, digging in rather than stopping dead.
+  const keep = p.phase === PHASE.windup ? feel.dashWindup.keep : 1;
+  const tx = move[0] * feel.playerSpeed * speedFactor * keep;
+  const ty = move[1] * feel.playerSpeed * speedFactor * keep;
   let grip;
-  if (p.phase === PHASE.slide) grip = feel.slideGrip;
+  if (p.phase === PHASE.windup) grip = feel.dashWindup.grip;
+  else if (p.phase === PHASE.slide) grip = feel.slideGrip;
   else if (p.grounded) grip = feel.groundGrip;
   else grip = feel.airControl;
   p.vx = approach(p.vx, tx, grip, dt);
   p.vy = approach(p.vy, ty, grip, dt);
 }
 
-function advancePhase(W, p, dt) {
+function advancePhase(W, p, move, dt) {
   if (p.phase === PHASE.none) return;
   p.phaseLeft -= dt;
   if (p.phaseLeft > 0) return;
-  if (p.phase === PHASE.tackle) {
+  if (p.phase === PHASE.windup) {
+    startTackle(W, p, move);
+  } else if (p.phase === PHASE.tackle) {
     p.phase = PHASE.slide;
     p.phaseLeft = W.feel.slideTime;
     W.emit({ type: 'slide' });
@@ -314,13 +334,15 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
   if (!p.grounded) p.sinceGrounded += dt;
   refill(W, p, dt);
+  // (WO13) Leaving the ground (a ramp, a hit, a trampoline) ends a wind-up with no tackle.
+  if (!p.grounded) cancelDashWindup(W);
 
   // (WO12) Dash and slam are separate buttons. A slam press just after a dunk makes it a slam-dunk (WO8)
   // instead of slamming.
   if (actions.tacklePressed) pressDash(W, p, actions.move);
   if (actions.slamPressed && !claimSlamDunk(W)) pressSlam(W, p);
   steer(W, p, actions.move, speedFactor, dt);
-  advancePhase(W, p, dt);
+  advancePhase(W, p, actions.move, dt);
   if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
   tryJump(W, p, jumpFactor, actions.jumpPressed);
 

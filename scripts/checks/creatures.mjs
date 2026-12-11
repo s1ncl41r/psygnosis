@@ -102,8 +102,13 @@ export default async function creatures(game) {
     });
 
     o = await step(({ psy, until }) => {
+      // (WO13) A wind-up comes first; the stick stays right so the tackle aims right when it ends.
       psy.feed({ stick: [1, 0], tackle: true }, 1);
-      return until((s) => s.player.phase === 'tackle', 5)?.player.phase;
+      psy.advance(1);
+      psy.feed({ stick: [1, 0] });
+      const s = until((q) => q.player.phase === 'tackle', 30);
+      psy.feed({});
+      return s?.player.phase;
     });
     see('player', 'tackle', P.tackle, o.ex.player);
     o = await step(({ until }) => until((s) => s.player.phase === 'slide', 40)?.player.phase);
@@ -166,7 +171,10 @@ export default async function creatures(game) {
       const b = def(s, id);
       psy.command({ type: 'teleport', x: b.x - 2.4, y: b.y });
       psy.advance(1);
+      // (WO13) Hold the stick through the wind-up so the tackle aims at the bumper.
       psy.feed({ stick: [1, 0], tackle: true }, 1);
+      psy.advance(1);
+      psy.feed({ stick: [1, 0] }, Math.ceil(psy.tuning().feel.dashWindup.time * psy.stepsPerSecond) + 1);
       const hit = until((s2) => def(s2, id).dizzy > 0, 60);
       return hit && !psy.events().some((e) => e.type === 'stomp');
     }, id);
@@ -231,7 +239,10 @@ export default async function creatures(game) {
       const g = def(s, id);
       psy.command({ type: 'teleport', x: g.x - 2.4, y: g.y });
       psy.advance(1);
+      // (WO13) Hold the stick through the wind-up so the tackle aims at the hugger.
       psy.feed({ stick: [1, 0], tackle: true }, 1);
+      psy.advance(1);
+      psy.feed({ stick: [1, 0] }, Math.ceil(psy.tuning().feel.dashWindup.time * psy.stepsPerSecond) + 1);
       return until((s2) => def(s2, id).dizzy > 0, 60)?.defenders.length;
     }, id);
     expect(o.r, 'the tackle never left the hugger dizzy');

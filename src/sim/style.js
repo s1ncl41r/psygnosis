@@ -27,7 +27,8 @@ export function styleOnBank(W, dunk, n) {
   const S = W.rules.style;
   const v = S.value;
   const applies = ['walkIn'];
-  if (!dunk && p.phase !== 'none') applies.push('dashIn');
+  // A dash-in is the lunge or its slide; the wind-up before it (WO13) is not.
+  if (!dunk && (p.phase === 'tackle' || p.phase === 'slide')) applies.push('dashIn');
   if (dunk) {
     applies.push('dunk');
     if (p.slamming) applies.push('slamDunk');

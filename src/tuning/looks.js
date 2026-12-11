@@ -68,6 +68,8 @@ export const looks = {
   // Forward lean (radians) during the tackle lunge and the slide (greybox).
   tackleLean: 1.1,
   slideLean: 0.6,
+  // (WO13) Leaning back (negative) during the dash wind-up, grey-box ball.
+  windupLean: -0.25,
   // After a hit the player blinks this many times a second while it can't be hit again.
   safeBlinkRate: 40,
 
@@ -150,6 +152,8 @@ export const looks = {
     // Rest value on the ground and in the air, and during tackle and slide (flattened).
     rest: 1,
     tackleRest: 0.72,
+    // (WO13) During the dash wind-up: crouched, ready to spring.
+    windupRest: 0.82,
     // Kicks to the spring's speed: stretch on jump; squash on landing, per unit of impact speed.
     jumpKick: 5,
     landKickPerSpeed: 0.55,
@@ -272,6 +276,8 @@ export const looks = {
     plant: { count: 6, mat: 'white', speed: 4, at: 0.1, spread: 1.2 },
     // (WO12) The air dash's puff, thrown backward (spread as the plant's); a Leaper's leap; a swat.
     airDash: { count: 6, mat: 'white', speed: 3, at: 0, spread: 1.2 },
+    // (WO13) The dash wind-up: a little dust at the feet as the player digs in.
+    dashCharge: { count: 3, mat: 'white', speed: 2, at: 0 },
     leap: { count: 6, mat: 'white', speed: 4, at: 0.1 },
     swat: { count: 10, mat: 'white', speed: 6, at: 0.6 },
   },

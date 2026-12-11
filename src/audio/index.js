@@ -40,6 +40,7 @@ const EVENT_SOUNDS = {
   plant: () => ['plant'],
   // (WO12)
   airDash: () => ['airDash'],
+  dashCharge: () => ['dashCharge'],
   coil: () => ['coil'],
   leap: () => ['leap'],
   swat: () => ['swat'],
