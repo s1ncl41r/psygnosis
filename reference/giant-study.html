@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psygnosis giant study</title>
+<meta name="claude:search" content="A throwaway 3D look study for a vast giant who runs a tiny arena game. Beyond a round court his face hangs just out of sight in the dark, a dim silhouette with amber eyes set in shadowed sockets, and one black velvet glove with long fingers comes in when he acts; you sweep his mood from delighted to furious, set how far he comes out of the dark, and trigger reactions like reaching in to drop a creature or slamming his fist. Dark three.js viewer with a control panel; character look development.">
+<style>
+/* VOICE: a dark stage; the giant is two eyes and a glove, nothing else.
+   IDEA: eyes in the dark beyond a tiny table, like something watching from the back of a room.
+   PICTURE: full-window 3D scene; the panel floats on the left.
+   COLOUR and TYPE: near-black, the eyes the only brightness; cyan accent in the UI only; system sans.
+   LAYOUT: canvas full bleed, panel left (bottom sheet on narrow screens). */
+:root{--bg:#030305;--panel:rgba(14,12,18,.9);--line:rgba(255,255,255,.09);--text:#e9e4f2;--dim:#a39bb6;--accent:#4ee6f2;--chip:rgba(255,255,255,.07)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#fail{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--dim)}
+#caption{position:fixed;right:14px;bottom:14px;max-width:min(420px,46vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;z-index:2}
+#caption b{color:var(--accent);font-weight:600}
+</style>
+<canvas id="view" aria-label="3D view: a pair of huge eyes in the dark beyond the court. Drag to turn the camera, scroll to zoom."></canvas>
+<div id="fail">This page needs WebGL, and it isn't available in this browser.</div>
+<div id="caption" role="status"><b>Watching.</b> Two eyes in the dark. Drag to turn, scroll to zoom.</div>
+
+<style>
+#panel{position:fixed;left:12px;top:12px;bottom:12px;width:300px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 18px;overflow-y:auto;z-index:3;backdrop-filter:blur(8px)}
+#panel h1{font-size:15px;margin:0 0 2px;font-weight:650}
+#panel .sub{color:var(--dim);font-size:12px;margin:0 0 10px}
+#panel h2{font-size:12px;color:var(--dim);margin:16px 0 7px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--chip);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:34px}
+.chips button:hover{background:rgba(255,255,255,.13)}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#06262a;font-weight:600}
+.row{display:grid;grid-template-columns:104px minmax(0,1fr) 34px;align-items:center;gap:8px;margin:7px 0}
+.row label{color:var(--dim);font-size:13px}
+.row output{font-size:12px;color:var(--dim);text-align:right}
+.row input{width:100%;accent-color:var(--accent);min-height:28px}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin:-4px 0 4px}
+@media (max-width:720px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:44vh}#caption{left:8px;right:8px;bottom:calc(44vh + 16px);max-width:none}}
+</style>
+<aside id="panel" aria-label="Giant controls">
+  <h1>The giant: look study 9</h1>
+  <p class="sub">Detailed eyes with cartoon timing; the face only a blur; a black velvet glove. A throwaway page for judging the look. Not game code.</p>
+
+  <h2>Camera</h2>
+  <div class="chips" data-group="view" role="group" aria-label="Camera">
+    <button data-v="play" aria-pressed="true">Over the court</button>
+    <button data-v="eyes" aria-pressed="false">Eye to eye</button>
+    <button data-v="game" aria-pressed="false">Today's game camera</button>
+  </div>
+  <div class="row"><label for="tilt">Camera tilt</label><input id="tilt" type="range" min="0" max="70" step="1" value="18"><output id="tiltO">18°</output></div>
+
+  <h2>Mood</h2>
+  <div class="row"><label for="mood">Temper</label><input id="mood" type="range" min="-1" max="1" step="0.01" value="0"><output id="moodO">0.00</output></div>
+  <div class="ends"><span>Delighted</span><span>Calm</span><span>Furious</span></div>
+  <div class="chips" data-group="bored" role="group" aria-label="Bored">
+    <button data-v="off" aria-pressed="true">Engaged</button><button data-v="on" aria-pressed="false">Bored</button>
+  </div>
+  <div class="row"><label for="pres">Out of the dark</label><input id="pres" type="range" min="0" max="1" step="0.01" value="0.5"><output id="presO">0.50</output></div>
+  <div class="ends"><span>Far, dim</span><span>Mood decides</span><span>Close, bright</span></div>
+
+  <h2>Make him react</h2>
+  <div class="chips" id="acts">
+    <button data-a="lean">Lean in (tall stack)</button>
+    <button data-a="nod">Nod (bank)</button>
+    <button data-a="grin">Smile (dunk)</button>
+    <button data-a="delight">Delight (stomp-dunk)</button>
+    <button data-a="wince">Player hit</button>
+    <button data-a="reach">Reach in (spawn)</button>
+    <button data-a="slam">Fist slam</button>
+    <button data-a="drum">Drum fingers</button>
+  </div>
+  <h2>Eye acting</h2>
+  <div class="chips" id="acts2">
+    <button data-a="skeptic">Skeptical</button>
+    <button data-a="doubletake">Double take</button>
+    <button data-a="scheme">Scheming</button>
+    <button data-a="awe">Awe (huge streak)</button>
+    <button data-a="fear">Fear</button>
+    <button data-a="sad">Sad (run over)</button>
+  </div>
+
+  <h2>Look</h2>
+  <div class="row"><label for="eye">Eye size</label><input id="eye" type="range" min="0.6" max="1.5" step="0.01" value="1"><output id="eyeO">1.00</output></div>
+  <div class="row"><label for="gap">Eye spacing</label><input id="gap" type="range" min="0.6" max="1.5" step="0.01" value="1"><output id="gapO">1.00</output></div>
+  <div class="row"><label for="iris">Iris colour</label><input id="iris" type="range" min="0" max="359" step="1" value="40"><output id="irisO">40</output></div>
+  <div class="row"><label for="lid">Skin tint</label><input id="lid" type="range" min="0" max="359" step="1" value="24"><output id="lidO">24</output></div>
+  <div class="row"><label for="glove">Glove colour</label><input id="glove" type="range" min="0" max="359" step="1" value="38"><output id="gloveO">38</output></div>
+  <div class="row"><label for="gloveL">Glove shade</label><input id="gloveL" type="range" min="0.02" max="0.6" step="0.01" value="0.08"><output id="gloveLO">0.08</output></div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const canvas=document.getElementById('view');
+let renderer=null;
+if(window.THREE){try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});}catch(e){renderer=null;}}
+if(!renderer){document.getElementById('fail').style.display='flex';}
+else{
+const PI=Math.PI,TAU=PI*2;
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a,b)=>x<a?a:x>b?b:x, sm=t=>t*t*(3-2*t);
+const C=h=>new THREE.Color(h).convertSRGBToLinear();
+const HSL=(h,s,l)=>new THREE.Color().setHSL(((h%1)+1)%1,s,l).convertSRGBToLinear();
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rand=rng(11);
+
+/* ---------- scene ---------- */
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+const BG=0x030305;
+const scene=new THREE.Scene();scene.background=new THREE.Color(BG);
+scene.fog=new THREE.Fog(BG,60,230);
+const camera=new THREE.PerspectiveCamera(45,1,.1,400);
+const key=new THREE.DirectionalLight(0xfff1dc,.9);key.position.set(-7,11,6);scene.add(key);
+scene.add(new THREE.HemisphereLight(0x2b2542,0x050408,.3));
+const under=new THREE.PointLight(0x8f7fe0,1,60,1.4);under.position.set(0,1.5,-10);scene.add(under);
+// a cool light in front of the eyes, set by how far he comes out of the dark
+(function(){const es=new THREE.Scene();es.background=new THREE.Color(0x020203);
+  const panel=(col,k,x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m);};
+  panel(0xfff1dc,3.2,-7,9,6,9,6);panel(0x6fa8ff,1.4,5,4,-9,7,9);panel(0x241d33,1,0,-6,0,40,40);
+  try{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(es,.04).texture;pm.dispose();}catch(e){}
+})();
+
+/* ---------- the court ---------- */
+const R=16.8;
+const slab=new THREE.Mesh(new THREE.CylinderGeometry(R,R,1.2,96),new THREE.MeshStandardMaterial({color:C(0x1d1829),roughness:.72,envMapIntensity:.25}));
+slab.position.y=-.6;scene.add(slab);
+const rimT=new THREE.Mesh(new THREE.TorusGeometry(R,.28,12,128),new THREE.MeshStandardMaterial({color:C(0x2a2440),roughness:.6}));rimT.rotation.x=PI/2;rimT.position.y=.1;scene.add(rimT);
+const ring=new THREE.Mesh(new THREE.RingGeometry(5.95,6.05,96),new THREE.MeshBasicMaterial({color:0x3a3350}));ring.rotation.x=-PI/2;ring.position.y=.01;scene.add(ring);
+const hole=new THREE.Mesh(new THREE.TorusGeometry(1.6,.09,10,64),new THREE.MeshStandardMaterial({color:C(0x6b9d7a),emissive:C(0x6b9d7a),emissiveIntensity:.4}));hole.rotation.x=PI/2;hole.position.y=.1;scene.add(hole);
+const snowN=300,snowPos=new Float32Array(snowN*3);
+for(let i=0;i<snowN;i++){snowPos[i*3]=(rand()-.5)*90;snowPos[i*3+1]=rand()*30;snowPos[i*3+2]=(rand()-.5)*90-20;}
+const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+scene.add(new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0x8f86b8,size:.07,transparent:true,opacity:.45,depthWrite:false})));
+
+const unit=new THREE.SphereGeometry(1,48,36);
+const player=new THREE.Group();scene.add(player);
+const pBody=new THREE.Mesh(unit,new THREE.MeshStandardMaterial({color:HSL(5/360,.88,.56),roughness:.4}));pBody.scale.set(.5,.62,.5);pBody.position.y=.62;player.add(pBody);
+const eyeW=new THREE.MeshStandardMaterial({color:C(0xefe7d8),roughness:.2}),eyeK=new THREE.MeshStandardMaterial({color:C(0x050507),roughness:.2});
+for(const s of[-1,1]){const e=new THREE.Mesh(unit,eyeW);e.scale.setScalar(.13);e.position.set(s*.17,.86,.42);player.add(e);const p=new THREE.Mesh(unit,eyeK);p.scale.setScalar(.065);p.position.set(s*.17,.86,.53);player.add(p);}
+const pv={x:0,z:0,hop:0};
+
+/* ---------- textures drawn in code ---------- */
+const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];};
+const tex=(c)=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;};
+// iris: fibres, crypts, a collarette ring, flecks, a dark limbal ring
+function irisTexture(hue){
+  const N=1024,[cv,g]=cvs(N,N),r=rng(7),c=(l,a,s)=>`hsla(${hue},${s==null?70:s}%,${l}%,${a})`;
+  const base=g.createRadialGradient(N/2,N/2,N*.08,N/2,N/2,N/2);
+  base.addColorStop(0,c(16,1));base.addColorStop(.3,c(40,1));base.addColorStop(.55,c(50,1));base.addColorStop(.8,c(34,1));base.addColorStop(1,c(10,1));
+  g.fillStyle=base;g.fillRect(0,0,N,N);
+  for(let i=0;i<2600;i++){const a=r()*TAU,r0=N*(.1+r()*.1),r1=N*(.28+r()*.2),w=a+(r()-.5)*.05;
+    g.strokeStyle=r()<.55?c(62+r()*22,.12+r()*.25):c(10+r()*12,.15+r()*.3);g.lineWidth=.5+r()*1.6;
+    g.beginPath();g.moveTo(N/2+Math.cos(a)*r0,N/2+Math.sin(a)*r0);g.quadraticCurveTo(N/2+Math.cos(a+.03)*(r0+r1)/2,N/2+Math.sin(a+.03)*(r0+r1)/2,N/2+Math.cos(w)*r1,N/2+Math.sin(w)*r1);g.stroke();}
+  for(let i=0;i<70;i++){const a=r()*TAU,rr=N*(.2+r()*.24);g.fillStyle=c(8,.35+r()*.3);g.beginPath();g.ellipse(N/2+Math.cos(a)*rr,N/2+Math.sin(a)*rr,4+r()*10,2+r()*4,a,0,TAU);g.fill();}
+  g.strokeStyle=c(70,.35);g.lineWidth=6;g.beginPath();for(let k=0;k<=120;k++){const a=k/120*TAU,rr=N*(.2+Math.sin(a*9)*.012+Math.sin(a*23)*.006);k?g.lineTo(N/2+Math.cos(a)*rr,N/2+Math.sin(a)*rr):g.moveTo(N/2+Math.cos(a)*rr,N/2+Math.sin(a)*rr);}g.stroke();
+  for(let i=0;i<40;i++){const a=r()*TAU,rr=N*(.15+r()*.3);g.fillStyle=c(75,.5,40);g.beginPath();g.arc(N/2+Math.cos(a)*rr,N/2+Math.sin(a)*rr,1+r()*2.5,0,TAU);g.fill();}
+  const limb=g.createRadialGradient(N/2,N/2,N*.38,N/2,N/2,N/2);limb.addColorStop(0,'rgba(0,0,0,0)');limb.addColorStop(.7,'rgba(0,0,0,.6)');limb.addColorStop(1,'rgba(0,0,0,.95)');g.fillStyle=limb;g.fillRect(0,0,N,N);
+  const pup=g.createRadialGradient(N/2,N/2,N*.06,N/2,N/2,N*.16);pup.addColorStop(0,'rgba(0,0,0,.7)');pup.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=pup;g.fillRect(0,0,N,N);
+  return tex(cv);
+}
+// sclera on the sphere's own UVs (the front of the eye is at u .25): veins creeping in from the edges, warmer and
+// darker towards the lids, shadowed top and bottom where the lids sit
+function scleraTexture(){
+  const W=2048,H=1024,[cv,g]=cvs(W,H),r=rng(3),cx=W*.25,cy=H/2,ir=H*(.55/PI);
+  g.fillStyle='#e6e1d6';g.fillRect(0,0,W,H);
+  const edge=g.createRadialGradient(cx,cy,ir*1.1,cx,cy,H*.55);edge.addColorStop(0,'rgba(0,0,0,0)');edge.addColorStop(1,'rgba(150,105,80,.55)');g.fillStyle=edge;g.fillRect(0,0,W,H);
+  const top=g.createLinearGradient(0,cy-H*.32,0,cy+H*.32);top.addColorStop(0,'rgba(40,20,20,.75)');top.addColorStop(.28,'rgba(40,20,20,0)');top.addColorStop(.75,'rgba(40,20,20,0)');top.addColorStop(1,'rgba(40,20,20,.55)');g.fillStyle=top;g.fillRect(0,0,W,H);
+  for(let i=0;i<150;i++){let a=r()*TAU,rr=ir*(2+r()*1.4),x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+    g.strokeStyle=`rgba(${150+r()*60|0},${20+r()*30|0},${25+r()*25|0},${.15+r()*.35})`;let w=.6+r()*1.8;
+    g.beginPath();g.moveTo(x,y);const steps=10+r()*14|0;
+    for(let k=0;k<steps;k++){a+=(r()-.5)*.6;const towards=Math.atan2(cy-y,cx-x);a=a*.6+towards*.4;x+=Math.cos(a)*9;y+=Math.sin(a)*9;if(Math.hypot(x-cx,y-cy)<ir*1.15)break;g.lineTo(x,y);}
+    g.lineWidth=w;g.stroke();}
+  return tex(cv);
+}
+// a soft round blot: solid out to `core`, fading to nothing at the edge
+function soft(core){const N=256,[cv,g]=cvs(N,N),gr=g.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(core,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,N,N);return new THREE.CanvasTexture(cv);}
+const SOFT=soft(.15),SOFTCORE=soft(.62);
+
+/* ---------- the face: never solid, only blurred light and shadow round the eyes ---------- */
+const head=new THREE.Group();scene.add(head);
+const sprite=(texr,color,x,y,z,sx,sy,op)=>{const m=new THREE.SpriteMaterial({map:texr,color,transparent:true,opacity:op,depthWrite:false});const sp=new THREE.Sprite(m);sp.position.set(x,y,z);sp.scale.set(sx,sy,1);head.add(sp);return sp;};
+let faceH=24;
+const warm=()=>HSL(faceH/360,.35,.42);
+const faceGlow=sprite(SOFT,warm(),0,-6,-22,92,104,.2);       // the mass of a head, barely there
+const nose=sprite(SOFT,warm(),0,-9,-6,9,26,.12);              // a hint of a nose bridge
+const sockets=[],browsL=[],browsO=[],cheeksL=[],cheeksO=[];
+for(const s of[-1,1]){
+  sockets.push(sprite(SOFT,new THREE.Color(0x000000),s*13,0,-8,30,24,.85));   // shadow round each eye
+  browsL.push(sprite(SOFT,warm(),s*13,10,-6,30,9,.22));                    // the brow catching light
+  cheeksL.push(sprite(SOFT,warm(),s*13,-11,-6,28,11,.16));                 // the cheek catching light
+}
+const faceLight=new THREE.PointLight(0xffe2cc,1,60,1.6);scene.add(faceLight);
+
+/* ---------- the eyes ---------- */
+// Each eye is cut by an opening that belongs to the face, not to the eyeball: an upper edge and a lower edge,
+// measured in eye radii in front of the eye. Outside it nothing is drawn, so the blurred face shows through.
+// The upper edge droops (heavy lids), slants (anger), squeezes; the lower edge arches up in a smile.
+const EYE=6.2;
+let irisH=40;
+const sclTex=scleraTexture(),irisTex=irisTexture(irisH);
+function aperture(m,U,kind){
+  const prev=m.onBeforeCompile;
+  m.onBeforeCompile=s=>{if(prev)prev(s);
+    s.uniforms.uAp=U.ap;s.uniforms.uTop=U.top;s.uniforms.uBot=U.bot;s.uniforms.uK=U.k;s.uniforms.uArch=U.arch;s.uniforms.uDroop=U.droop;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform mat4 uAp;uniform float uTop;uniform float uBot;uniform float uK;uniform float uArch;uniform float uDroop;varying vec3 vWP;\nfloat apY(out float yU,out float yL){vec3 q=(uAp*vec4(vWP,1.)).xyz;float x=q.x;yU=uTop*(1.-.62*x*x)-.1*x*x+uK*x-uDroop*x*x*.2;yL=uBot*(1.-.55*x*x)+.08*x*x+uArch*(1.-x*x);return q.y;}')
+      .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nfloat yU,yL;float py=apY(yU,yL);float apM=smoothstep(yU+.05,yU-.04,py)*smoothstep(yL-.05,yL+.04,py);if(apM<.02)discard;')
+      .replace('#include <tonemapping_fragment>','gl_FragColor.rgb*=apM*(1.-.62*smoothstep(yU-.42,yU,py))*(1.-.3*smoothstep(yL+.25,yL,py));\n#include <tonemapping_fragment>');};
+  m.customProgramCacheKey=()=>'ap-'+kind;return m;
+}
+const corneaGeo=new THREE.SphereGeometry(1,64,48),sclGeo=new THREE.SphereGeometry(1,96,64);
+function capGeo(r,theta,flatUV){
+  const g=new THREE.SphereGeometry(r,96,24,0,TAU,0,theta);
+  if(flatUV){const p=g.attributes.position,uv=g.attributes.uv,m=r*Math.sin(theta);for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)/m+1)/2,(p.getZ(i)/m+1)/2);}
+  g.rotateX(PI/2);return g;
+}
+const irisGeo=capGeo(1.004,.55,true),pupGeo=capGeo(1.008,.2,false);
+const glintM=new THREE.MeshBasicMaterial({color:0xfff6e8,transparent:true});
+const eyes=[];
+for(const s of[-1,1]){
+  const U={ap:{value:new THREE.Matrix4()},top:{value:.7},bot:{value:-.85},k:{value:0},arch:{value:0},droop:{value:0}};
+  const sclM=aperture(new THREE.MeshPhysicalMaterial({map:sclTex,roughness:.25,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1}),U,'scl');
+  const irisM=aperture(new THREE.MeshStandardMaterial({map:irisTex,emissiveMap:irisTex,emissive:0xffffff,emissiveIntensity:.2,roughness:.4}),U,'iris');
+  const pupM=aperture(new THREE.MeshBasicMaterial({color:0x010102}),U,'pup');
+  const corM=aperture(new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.1,roughness:0,clearcoat:1,clearcoatRoughness:0,envMapIntensity:2.6,depthWrite:false}),U,'cor');
+  const g=new THREE.Group();head.add(g);
+  const scale=new THREE.Group();scale.scale.setScalar(EYE);g.add(scale);
+  const look=new THREE.Group();scale.add(look);
+  look.add(new THREE.Mesh(sclGeo,sclM));look.add(new THREE.Mesh(irisGeo,irisM));
+  const pup=new THREE.Mesh(pupGeo,pupM);look.add(pup);
+  const cornea=new THREE.Mesh(corneaGeo,corM);cornea.scale.set(.58,.58,.22);cornea.position.z=.9;look.add(cornea);
+  const gl=new THREE.Mesh(unit,glintM);gl.scale.setScalar(.05);gl.position.set(-.2,.24,.975);scale.add(gl);
+  const gl2=new THREE.Mesh(unit,glintM);gl2.scale.setScalar(.02);gl2.position.set(.22,-.18,.975);scale.add(gl2);
+  eyes.push({s,g,scale,look,pup,gl,gl2,U,sclM,irisM});
+}
+
+/* ---------- the glove: one piece of black velvet ---------- */
+// The hand is one continuous surface: a signed distance field (palm, wrist, sleeve and five tapered fingers,
+// blended with a smooth union so there are no joins), traced per pixel inside a box that follows the hand.
+// Velvet shading: near-black, with a soft sheen where the surface turns away from the eye. The sleeve fades into the dark.
+let gloveC=HSL(38/360,.18,.03);
+const GU={uCam:{value:new THREE.Vector3()},uJ:{value:Array.from({length:20},()=>new THREE.Vector3())},uR:{value:[.112,.12,.117,.104,.13]},
+  uSheen:{value:.6},uCol:{value:new THREE.Color()},uLight:{value:new THREE.Vector3(0,1,0)},uM:{value:new THREE.Matrix4()},uPV:{value:new THREE.Matrix4()},uE:{value:new THREE.Vector3(0,0,-6)},uS:{value:new THREE.Vector3(0,0,-12)},uBoxC:{value:new THREE.Vector3()},uBoxS:{value:new THREE.Vector3(1,1,1)},uMaxT:{value:10}};
+const gloveVS=`uniform vec3 uBoxC;uniform vec3 uBoxS;varying vec3 vL;void main(){vL=position*uBoxS+uBoxC;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const gloveFS=`uniform mat4 uM;uniform mat4 uPV;uniform vec3 uE;uniform vec3 uS;uniform float uMaxT;uniform vec3 uCam;uniform vec3 uJ[20];uniform float uR[5];uniform float uSheen;uniform vec3 uCol;uniform vec3 uLight;varying vec3 vL;
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float sdCap(vec3 p,vec3 a,vec3 b,float ra,float rb){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(ra,rb,h);}
+float sdRB(vec3 p,vec3 b,float r){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+float map(vec3 p){
+  float d=sdRB(p-vec3(0.,0.,.08),vec3(.33,.02,.3),.24);
+  // the arm runs back to his body: wrist to elbow, elbow to shoulder (solved each frame)
+  d=smin(d,sdCap(p,vec3(0.,0.,-.25),uE,.44,.78),.2);
+  d=smin(d,sdCap(p,uE,uS,.78,1.),.3);
+  // fingers join each other with a hard min (so they stay apart), then melt into the palm with a smooth one
+  float fd=1e5;
+  for(int f=0;f<5;f++){float r=uR[f];
+    for(int k=0;k<3;k++){float t0=float(k)/3.,t1=float(k+1)/3.;fd=min(fd,sdCap(p,uJ[f*4+k],uJ[f*4+k+1],r*(1.-.24*t0),r*(1.-.24*t1)));}}
+  return smin(d,fd,.12);}
+vec3 nrm(vec3 p){vec2 e=vec2(.0015,-.0015);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
+void main(){
+  vec3 rd=normalize(vL-uCam);float t0=length(vL-uCam),t=t0;bool hit=false;
+  for(int i=0;i<160;i++){float d=map(uCam+rd*t);if(d<.0015){hit=true;break;}t+=d;if(t>t0+uMaxT)break;}
+  if(!hit)discard;
+  vec3 p=uCam+rd*t,n=nrm(p);
+  float ndv=clamp(dot(n,-rd),0.,1.),fr=pow(1.-ndv,2.4);
+  float fuzz=.8+.4*fract(sin(dot(floor(p*260.),vec3(12.9898,78.233,37.719)))*43758.5453);
+  vec3 col=uCol*(.35+.8*max(dot(n,uLight),0.))+vec3(.2,.185,.25)*fr*uSheen*fuzz;
+  col*=1.-smoothstep(.6,4.2,length(p-vec3(0.,0.,-.25)));
+  vec4 cp=uPV*uM*vec4(p,1.);gl_FragDepthEXT=(cp.z/cp.w)*.5+.5;
+  gl_FragColor=linearToOutputTexel(vec4(col,1.));}`;
+const gloveM=new THREE.ShaderMaterial({uniforms:GU,vertexShader:gloveVS,fragmentShader:gloveFS,extensions:{fragDepth:true}});
+const hand={root:new THREE.Group(),fingers:[]};
+scene.add(hand.root);hand.root.scale.setScalar(5.6);
+// the box the glove is traced in: refitted each frame round the hand and the visible stretch of arm
+const gloveBox=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),gloveM);gloveBox.frustumCulled=false;hand.root.add(gloveBox);
+// long fingers: base, sideways splay, three lengths; the thumb last (two lengths)
+[[-.45,.16,[.5,.4,.3]],[-.15,.05,[.58,.44,.33]],[.15,-.05,[.55,.42,.32]],[.45,-.16,[.44,.34,.26]]].forEach(([x,yaw,lens],i)=>hand.fingers.push({i,base:new THREE.Vector3(x,0,.42),yaw,lens}));
+hand.thumb={base:new THREE.Vector3(-.44,-.05,.15),yaw:.6,lens:[.42,.32]};
+// joint points of one finger, bending down by the given curls; written into the uniform array at slot*4
+function fingerJoints(F,curls,slot){
+  const d=a=>v2.set(Math.sin(F.yaw)*Math.cos(a),-Math.sin(a),Math.cos(F.yaw)*Math.cos(a));
+  let a=0,p=F.base.clone();GU.uJ.value[slot*4].copy(p);
+  for(let k=0;k<3;k++){if(k<F.lens.length){a+=curls[k];p.addScaledVector(d(a),F.lens[k]);}GU.uJ.value[slot*4+k+1].copy(p);}
+}
+// his right hand lives low on his right, behind the far rim, below the court's edge; his shoulder is further back and lower
+const HAND_HOME=new THREE.Vector3(17,-5,-26);
+const UPPER=46,FORE=46;
+
+/* ---------- effects ---------- */
+const shadowM=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false});
+const handShadow=new THREE.Mesh(new THREE.CircleGeometry(1,48),shadowM);handShadow.rotation.x=-PI/2;handShadow.position.y=.02;scene.add(handShadow);
+const warnM=new THREE.MeshBasicMaterial({color:0xef5350,transparent:true,opacity:0,depthWrite:false});
+const warn=new THREE.Mesh(new THREE.RingGeometry(.92,1,64),warnM);warn.rotation.x=-PI/2;warn.position.y=.03;scene.add(warn);
+const waveM=new THREE.MeshBasicMaterial({color:0xe9eaec,transparent:true,opacity:0,depthWrite:false});
+const wave=new THREE.Mesh(new THREE.RingGeometry(.9,1,96),waveM);wave.rotation.x=-PI/2;wave.position.y=.04;scene.add(wave);
+const drops=[];
+function dropCreature(x,z){
+  if(drops.length>5){const o=drops.shift();scene.remove(o.m);}
+  const hue=[212,96,322,165][Math.floor(rand()*4)]/360;
+  const m=new THREE.Mesh(unit,new THREE.MeshStandardMaterial({color:HSL(hue,.85,.55),roughness:.4}));m.scale.set(.55,.5,.55);m.position.set(x,3,z);scene.add(m);
+  drops.push({m,vy:0});
+}
+
+/* ---------- moods ---------- */
+// lidU/lidL: closure 0..1; slant: + angry (inner corners down), - worried; pupil: scale; bright: how much light the eyes catch;
+// pres: how close he comes; red: bloodshot; away: gaze drifts off the player.
+// z: bulge toward the camera; size: both eyes grow or shrink; trem: tremble; dart: shifty pupils; heavy: slow blinks; sag: droop
+const BASE={sx:1,sy:1,bounce:0,dip:0,sway:0,squeeze:0,wob:0,presAdd:0,z:0,size:1,trem:0,dart:0,heavy:0,sag:0};
+const MOODS={
+  calm:     {lidU:.3, lidL:.1, slant:0,   browY:0,   cheek:0,   pupil:1,   bright:.55,pres:.4, red:0,away:0,tilt:0,   ...BASE},
+  delighted:{lidU:.16,lidL:.16,slant:-.25,browY:.7,  cheek:.95, pupil:1.9, bright:.95,pres:.65,red:0,away:0,tilt:.07, ...BASE,sy:1.08,sx:1.02},
+  furious:  {lidU:.34,lidL:.3, slant:1.1, browY:-.7, cheek:.35, pupil:.25, bright:1,  pres:1,  red:1,away:0,tilt:0,   ...BASE,sy:.84,sx:1.08,trem:.6},
+  bored:    {lidU:.5, lidL:.12,slant:-.3, browY:-.35,cheek:0,   pupil:1,   bright:.25,pres:.1, red:0,away:1,tilt:-.06,...BASE,sy:.76,sx:1.14,heavy:1}
+};
+const KEYS=Object.keys(MOODS.calm);
+let temper=0,bored=false,boredT=0,presBias=.5;
+const cur={...MOODS.calm},vel={};for(const k in cur)vel[k]=0;
+function moodTarget(){const o={};const A=temper<0?MOODS.delighted:MOODS.furious,t=Math.abs(temper);
+  for(const k of KEYS){o[k]=lerp(MOODS.calm[k],A[k],t);o[k]=lerp(o[k],MOODS.bored[k],boredT);}
+  o.dart+=sm(clamp((temper-.2)/.15,0,1))*(1-sm(clamp((temper-.6)/.15,0,1)));return o;}
+function moodName(){
+  if(boredT>.5)return['Bored.','He sinks back into the dark, brows sagging, lids heavy, eyes drifting away. Soon he meddles.'];
+  const t=temper;
+  if(t<-.6)return['Delighted.','He comes forward. His cheeks push up into his eyes and his brows lift: a smile you can\'t see.'];
+  if(t<-.2)return['Pleased.','A little closer, a little softer.'];
+  if(t<.25)return['Watching.','A face in the dark, just out of sight. His eyes follow his favourite.'];
+  if(t<.6)return['Turning.','The tell: he comes forward, his brows come down and in, his pupils shrink, the whites go red.'];
+  return['Furious.','Too close and too bright. A fist slam is coming: watch for the glove\'s shadow.'];
+}
+const REACT={
+  lean:{dur:2.6,text:['Leaning in.','Your stack is getting tall. The eyes stretch tall and come closer, pupils opening.']},
+  nod:{dur:1.6,text:['A nod.','A bank. A slow, content blink and a dip.']},
+  grin:{dur:1.8,text:['A smile.','A dunk. The eyes squash, then pop into crescents with a jiggle.']},
+  delight:{dur:2.4,text:['Delight!','A stomp-dunk. A big take: the eyes bulge at you, pupils huge, then crescents, flutter blinks and a bounce.']},
+  wince:{dur:1.9,text:['A wince.','You were hit. Both eyes squeeze shut, then one peeks. With his temper up, he laughs instead.']},
+  reach:{dur:3.2,text:['Reaching in.','The spawn tell: the glove comes out of the dark, hovers, its shadow grows, then a creature drops.']},
+  slam:{dur:3,text:['Fist slam.','The glove rises over you as a fist, a red ring marks where it lands, then the shockwave.']},
+  drum:{dur:2.8,text:['Drumming.','Bored. The glove taps on the rim.']},
+  skeptic:{dur:2,text:['Skeptical.','One eye squints, the other goes wide. A cheeky play.']},
+  doubletake:{dur:1.6,text:['Double take.','He looks away, snaps back, and the eyes stretch and bulge. An impossible save.']},
+  scheme:{dur:2.4,text:['Scheming.','Half-lidded, pupils darting. He\'s about to do something.']},
+  awe:{dur:2.4,text:['Awe.','Both eyes swell, pupils huge. A huge streak.']},
+  fear:{dur:2.1,text:['Fear.','The eyes shrink and tremble, pupils to pinpoints.']},
+  sad:{dur:3.2,text:['Sad.','The eyes sag into teardrops, heavy blinks, looking down. The run is over.']}
+};
+const active=[];
+const HANDS=['reach','slam','drum'];
+function react(name){
+  for(let i=active.length-1;i>=0;i--){const n=active[i].name;if(n===name||(HANDS.includes(name)&&HANDS.includes(n)))active.splice(i,1);}
+  active.push({name,t:0,dur:REACT[name].dur,tx:name==='slam'?pv.x:(rand()-.5)*12,tz:name==='slam'?pv.z:-3-rand()*6,laugh:temper>.4,done:false});
+  setCaption(name==='wince'&&temper>.4?['A laugh.','You were hit, and he\'s in a temper. The eyes crease and shake.']:REACT[name].text);captionHold=REACT[name].dur;
+}
+const env=(t,a,b,c,d)=>t<a?0:t<b?sm((t-a)/(b-a)):t<c?1:t<d?1-sm((t-c)/(d-c)):0;
+
+/* ---------- camera ---------- */
+const VIEWS={
+  play:{tilt:18,dist:38,tx:0,ty:6,tz:-10,yaw:0},
+  eyes:{tilt:3,dist:40,tx:0,ty:14,tz:-40,yaw:0},
+  game:{tilt:55,dist:19,tx:0,ty:0,tz:0,yaw:0,follow:true}
+};
+let view='play';const cam={...VIEWS.play};let goal={...VIEWS.play};let shake=0;
+function setView(v){view=v;goal={...VIEWS[v]};document.getElementById('tilt').value=goal.tilt;document.getElementById('tiltO').textContent=goal.tilt+'°';press('view',v);}
+
+/* ---------- UI ---------- */
+const capEl=document.getElementById('caption');let captionHold=0,lastMood='';
+function setCaption(t){capEl.textContent='';const b=document.createElement('b');b.textContent=t[0]+' ';capEl.append(b,document.createTextNode(t[1]));}
+function group(n){return document.querySelector('[data-group="'+n+'"]');}
+function press(n,v){for(const b of group(n).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)));}
+function onGroup(n,fn){group(n).addEventListener('click',e=>{const b=e.target.closest('button');if(b){press(n,b.dataset.v);fn(b.dataset.v);}});}
+onGroup('view',setView);
+onGroup('bored',v=>{bored=v==='on';});
+for(const id of['acts','acts2'])document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)react(b.dataset.a);});
+function slider(id,fn,fmt){const el=document.getElementById(id),o=document.getElementById(id+'O');const f=()=>{const v=parseFloat(el.value);o.textContent=fmt?fmt(v):v.toFixed(2);fn(v);};el.addEventListener('input',f);f();}
+slider('tilt',v=>{goal.tilt=v;},v=>v+'°');
+slider('mood',v=>{temper=v;});
+slider('pres',v=>{presBias=v;});
+let eyeScale=1,eyeGap=1,gH=38,gL=.08,irisTimer=0;
+slider('eye',v=>{eyeScale=v;});
+slider('gap',v=>{eyeGap=v;});
+slider('iris',v=>{irisH=v;irisTimer=.2;},v=>String(v));
+slider('lid',v=>{faceH=v;},v=>String(v));
+function regl(){gloveC=HSL(gH/360,.18,gL);}
+slider('glove',v=>{gH=v;regl();},v=>String(v));
+slider('gloveL',v=>{gL=v;regl();});
+
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;goal.yaw-=(e.clientX-drag.x)*.005;goal.tilt=clamp(goal.tilt+(e.clientY-drag.y)*.15,0,80);drag={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointerup',()=>{drag=null;canvas.style.cursor='grab';});
+canvas.addEventListener('wheel',e=>{e.preventDefault();goal.dist=clamp(goal.dist*Math.exp(e.deltaY*.001),10,120);},{passive:false});
+
+/* ---------- frame ---------- */
+const v1=new THREE.Vector3(),v2=new THREE.Vector3();
+const PE=[0,1].map(()=>{const c={lidU:0,lidL:0,sx:0,sy:0,pupil:0},v={};for(const k in c)v[k]=0;return {c,v};});
+const blinks=[];const addBlink=(at,dur)=>blinks.push({at,dur});let dartAt=0;const dartOff=new THREE.Vector3();
+let blink=0,nextBlink=3,time=0,prev=performance.now(),pres=.4,handVis=0;
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);resize();
+
+function frame(now){
+  const dt=Math.min(.05,(now-prev)/1000);prev=now;time+=dt;
+  if(irisTimer>0){irisTimer-=dt;if(irisTimer<=0){const tx=irisTexture(irisH);for(const E of eyes){const old=E.irisM.map;E.irisM.map=tx;E.irisM.emissiveMap=tx;E.irisM.needsUpdate=true;}}}
+  pv.x=8*Math.sin(time*.31);pv.z=1+5.5*Math.sin(time*.47+.6);pv.hop=Math.max(0,pv.hop-dt*9);
+  player.position.set(pv.x,pv.hop>0?Math.sin(pv.hop)*1.2:0,pv.z);
+  player.rotation.y=Math.atan2(8*.31*Math.cos(time*.31),5.5*.47*Math.cos(time*.47+.6));
+  boredT=lerp(boredT,bored?1:0,1-Math.exp(-dt*1.8));
+  // targets: the mood, plus each reaction's curve (with a little anticipation before the big moves)
+  const T=moodTarget();
+  const P=[{lidU:0,lidL:0,sx:0,sy:0,pupil:0},{lidU:0,lidL:0,sx:0,sy:0,pupil:0}];
+  let look=null; // a gaze override this frame
+  const once=(a,key,fn)=>{if(!a[key]){a[key]=1;fn();}};
+  for(let i=active.length-1;i>=0;i--){const a=active[i];a.t+=dt;const t=a.t;
+    switch(a.name){
+      case 'lean':{const e=env(t,0,.4,1.9,2.6);T.sy+=.32*e;T.sx-=.12*e;T.pupil+=.45*e;T.z+=.25*e;T.presAdd+=.45*e;T.lidU-=.2*e;break;}
+      case 'nod':{const e=env(t,0,.1,1.2,1.5);T.dip+=Math.max(0,Math.sin(t*8))*1.4*e;once(a,'b',()=>addBlink(time,.6));break;}
+      case 'grin':{const q=env(t,0,.07,.12,.2),e=env(t,.14,.26,1.4,1.8);T.sy-=.22*q;T.sx+=.12*q;T.cheek+=1.55*e;T.sx+=.1*e;T.bounce+=.6*e;T.presAdd+=.1*e;break;}
+      case 'delight':{const q=env(t,0,.1,.16,.24),p=env(t,.2,.26,.5,.78),e=env(t,.6,.74,1.9,2.4);
+        T.size-=.14*q;T.sy-=.22*q;T.bounce-=.8*q;
+        T.z+=1.3*p;T.size+=.38*p;T.sy+=.3*p;T.pupil+=1*p;
+        T.cheek+=1.7*e;T.bounce+=(.6+Math.sin(t*13)*.9)*e;T.sway+=Math.sin(t*7)*1.2*e;T.presAdd+=.35*e;T.bright+=.3*e;
+        if(t>.6)once(a,'f',()=>{for(let k=0;k<4;k++)addBlink(time+.9+k*.12,.1);});break;}
+      case 'wince':{if(a.laugh){const e=env(t,0,.12,1.3,1.9);T.cheek+=1.5*e;T.bounce+=Math.sin(t*20)*.8*e;T.wob+=e;T.presAdd+=.2*e;}
+        else{const shut=env(t,0,.04,1.3,1.7),peek=env(t,.65,.8,1.3,1.6);T.sy-=.18*shut;T.sx+=.12*shut;T.presAdd-=.3*shut;
+          for(const q of P){q.lidU+=1.2*shut;q.lidL+=1*shut;}P[1].lidU-=.85*peek;P[1].lidL-=.75*peek;P[1].pupil-=.4*peek;}break;}
+      case 'slam':{const e=env(t,.2,.5,1.28,1.36),p=env(t,1.33,1.38,1.5,1.95);T.presAdd+=.25*env(t,0,.5,2.2,2.9);
+        T.pupil-=.7*e;T.trem+=1.2*e;T.lidU+=.12*e;T.slant+=.4*e;T.z+=1.1*p;T.size+=.25*p;T.sy+=.35*p;T.lidU-=.35*p;break;}
+      case 'reach':T.presAdd+=.15*env(t,0,.5,2.2,2.9);break;
+      case 'drum':T.away=Math.max(T.away,env(t,0,.3,2.4,2.8)*.6);break;
+      case 'skeptic':{const e=env(t,0,.2,1.6,2);P[0].lidU+=.5*e;P[0].lidL+=.4*e;P[0].sy-=.18*e;P[1].lidU-=.3*e;P[1].sy+=.22*e;P[1].sx-=.06*e;P[1].pupil-=.25*e;T.tilt+=.1*e;break;}
+      case 'doubletake':{const away=env(t,.05,.1,.38,.44),p=env(t,.48,.53,.9,1.3);if(away>0)look={x:pv.x-45,y:6,z:pv.z-10,w:away};
+        once(a,'b',()=>addBlink(time+.44,.08));T.sy+=.4*p;T.sx-=.12*p;T.z+=.9*p;T.pupil-=.35*p;T.size+=.12*p;break;}
+      case 'scheme':{const e=env(t,0,.3,2,2.4);T.dart+=1.2*e;T.lidU+=.28*e;T.slant+=.25*e;break;}
+      case 'awe':{const e=env(t,0,.6,1.8,2.4);T.size+=.4*e;T.pupil+=.9*e;T.presAdd+=.3*e;T.lidU-=.25*e;T.sy+=.1*e;break;}
+      case 'fear':{const e=env(t,0,.12,1.6,2.1);T.size-=.36*e;T.pupil-=.7*e;T.trem+=.7*e;T.presAdd-=.35*e;T.sy+=.12*e;T.lidU-=.2*e;break;}
+      case 'sad':{const e=env(t,0,.7,2.6,3.2);T.sag+=1.1*e;T.sy+=.14*e;T.sx-=.08*e;T.lidU+=.18*e;T.presAdd-=.2*e;T.slant-=.35*e;
+        once(a,'b',()=>{addBlink(time+.8,.7);addBlink(time+2.1,.7);});break;}
+    }
+    if(t>=a.dur)active.splice(i,1);
+  }
+  // springs: everything overshoots and settles, like a cartoon
+  {const KS=170,DS=11,n=4,h=dt/n;for(const k of KEYS)for(let j=0;j<n;j++){vel[k]+=((T[k]-cur[k])*KS-vel[k]*DS)*h;cur[k]+=vel[k]*h;}}
+  PE.forEach((E,i)=>{for(const k in E.c)for(let j=0;j<4;j++){const h=dt/4;E.v[k]+=((P[i][k]-E.c[k])*220-E.v[k]*14)*h;E.c[k]+=E.v[k]*h;}});
+  const M=cur;const dip=M.dip,sway=M.sway,squeeze=Math.max(0,M.squeeze),presAdd=M.presAdd,wobble=Math.max(0,M.wob);
+  const pT=clamp(M.pres+(presBias-.5)*1.1+presAdd,0,1);pres=lerp(pres,pT,1-Math.exp(-dt*2));
+  if(time>nextBlink){addBlink(time,M.heavy>.5?.62:.18);nextBlink=time+(M.heavy>.5?2.2:3)+rand()*4;}
+  let bl=0;for(let i=blinks.length-1;i>=0;i--){const b=blinks[i],u=(time-b.at)/b.dur;if(u>1){blinks.splice(i,1);continue;}if(u>0)bl=Math.max(bl,Math.sin(u*PI));}
+  // the whole head moves: eyes, brows and cheeks together
+  head.position.set(Math.sin(time*.11)*1.2+(rand()-.5)*Math.max(0,temper-.6)*.3,lerp(17,12,pres)+Math.sin(time*TAU*.08)*.4+M.bounce*1.7-dip*.9,lerp(-108,-66,pres));
+  head.rotation.set(dip*.09+Math.sin(time*.07)*.015,Math.sin(time*.05)*.03+(wobble?Math.sin(time*22)*.02*wobble:0),M.tilt+sway*.05+Math.sin(time*.09)*.01);
+  const glow=clamp(M.bright*lerp(.3,1.1,pres),0,1.4),gl1=Math.min(1,glow);
+  head.updateMatrixWorld();faceLight.position.copy(head.localToWorld(v1.set(0,-4,30)));faceLight.intensity=lerp(.3,3,glow);
+  const red=clamp(M.red,0,1);
+  for(const E of eyes){E.sclM.color.setRGB(1,1,1).lerp(HSL(.0,.6,.62),red*.45).multiplyScalar(lerp(.3,1,gl1));E.irisM.emissiveIntensity=lerp(.06,.3,gl1);}
+  glintM.opacity=lerp(.35,1,gl1);
+  // the blurred face: brighter as he comes forward, warmer and redder with temper
+  const wc=warm().lerp(HSL(.0,.55,.4),red*.6);
+  faceGlow.material.color.copy(wc);faceGlow.material.opacity=lerp(.04,.22,pres);
+  nose.material.color.copy(wc);nose.material.opacity=lerp(.02,.12,pres)*gl1;
+  const c=clamp(M.cheek,0,1.8);
+  eyes.forEach((E,i)=>{
+    const sx=E.s*13*eyeGap;
+    sockets[i].position.x=sx;sockets[i].material.opacity=lerp(.6,.9,pres);
+    browsL[i].material.color.copy(wc);browsL[i].position.set(sx,10+M.browY*3-Math.max(0,M.slant)*1.5,-6);browsL[i].material.rotation=E.s*M.slant*.35;browsL[i].material.opacity=lerp(.05,.3,gl1);
+    cheeksL[i].material.color.copy(wc);cheeksL[i].position.set(sx,-11+c*3,-6);cheeksL[i].material.opacity=lerp(.04,.18,gl1)+c*.12;
+  });
+  const tw=v2.set(pv.x,.8,pv.z);
+  if(M.away>.01)tw.lerp(v1.set(-60+Math.sin(time*.3)*20,30,-30),M.away);
+  {const ha=active.find(a=>a.name==='reach'||a.name==='slam');if(ha)tw.lerp(v1.set(ha.tx,1,ha.tz),env(ha.t,0,.4,ha.dur-.6,ha.dur));}
+  if(M.dart>.3){if(time>dartAt){dartAt=time+.16+rand()*.22;dartOff.set((rand()-.5)*30,(rand()-.5)*8,(rand()-.5)*12);}tw.addScaledVector(dartOff,Math.min(1,M.dart));}
+  if(look)tw.lerp(v1.set(look.x,look.y,look.z),look.w);
+  tw.y-=M.sag*22;
+  eyes.forEach((E,i)=>{const pe=PE[i].c,tr=Math.max(0,M.trem);
+    const es=EYE*eyeScale*Math.max(.3,M.size);
+    E.g.position.set(E.s*13*eyeGap+(rand()-.5)*tr*.6,-M.sag*EYE*.28+(rand()-.5)*tr*.6,M.z*EYE*1.3);
+    E.scale.scale.set(es*Math.max(.3,M.sx+pe.sx),es*Math.max(.3,M.sy+pe.sy),es);
+    const lp=E.g.worldToLocal(tw.clone());E.look.rotation.set(clamp(-Math.atan2(lp.y,Math.hypot(lp.x,lp.z)),-.45,.45),clamp(Math.atan2(lp.x,lp.z),-.5,.5),0);
+    const pu=clamp(M.pupil+pe.pupil,.2,2.3);E.pup.scale.set(pu,pu,1);
+    E.gl.scale.setScalar(.05*(1+.6*Math.min(1.5,c)));
+    // the opening: heavy lids, blinks, squeezes, per-eye squints; slant for anger; droop for sadness; crescents for joy
+    const lu=clamp(M.lidU+pe.lidU+bl+squeeze*.45,0,1),ll=clamp(M.lidL+pe.lidL+bl*.3+squeeze*.25,0,1);
+    E.U.top.value=lerp(1.02,-.05,lu)-Math.min(1.6,c)*.1;E.U.bot.value=lerp(-1.02,.05,ll);
+    E.U.k.value=E.s*M.slant*.42;E.U.droop.value=Math.max(0,-M.slant)*.6+Math.max(0,M.sag)*1.1;
+    E.U.arch.value=Math.min(1.7,c)*.62;
+    E.scale.updateMatrixWorld();E.U.ap.value.copy(E.scale.matrixWorld).invert();
+  });
+  // the glove
+  let busy=null;for(const a of active)if(HANDS.includes(a.name))busy=a;
+  const pos=HAND_HOME.clone();let curl=.9,open=0,vis=0,pitch=.3;
+  if(busy){const a=busy,t=a.t;
+    if(a.name==='reach'){const up=env(t,0,.8,2.5,3.2),go=env(t,.2,1.1,2.3,3.1),down=env(t,1.6,1.95,2.05,2.5);
+      vis=env(t,0,.6,2.6,3.2);pos.lerp(v1.set(a.tx,8,a.tz),go);pos.y+=up*4-down*6;open=env(t,1.75,1.95,2.2,2.6);curl=.7;pitch=lerp(.3,.9,go);
+      const sh=env(t,.9,1.6,2.05,2.4);handShadow.position.set(a.tx,.02,a.tz);handShadow.scale.setScalar(1+sh*2.6);shadowM.opacity=sh*.5;
+      if(t>2&&!a.done){a.done=true;dropCreature(a.tx,a.tz);}}
+    if(a.name==='slam'){const go=env(t,0,.8,2.1,3),up=env(t,0,.6,1.25,1.4),hit=t>1.33&&t<2.1;
+      vis=env(t,0,.5,2.4,3);pos.lerp(v1.set(a.tx,2,a.tz),go);pos.y+=up*12+(hit?-1.4:0);curl=1.6;pitch=lerp(.3,.1,go);
+      const sh=env(t,.5,1.25,1.4,1.8);handShadow.position.set(a.tx,.02,a.tz);handShadow.scale.setScalar(1.5+sh*2);shadowM.opacity=sh*.55;
+      warn.position.set(a.tx,.03,a.tz);warn.scale.setScalar(3.6);warnM.opacity=env(t,.5,.7,1.3,1.4)*(.55+.45*Math.sin(t*30));
+      if(t>1.35&&!a.done){a.done=true;shake=1.2;wave.position.set(a.tx,.04,a.tz);wave.userData.t=0;if(Math.hypot(pv.x-a.tx,pv.z-a.tz)<7)pv.hop=PI;}}
+    if(a.name==='drum'){vis=env(t,0,.5,2.3,2.8);pos.lerp(v1.set(7,1.2,-R-1.5),vis);pitch=.15;curl=.5;}
+  }
+  handVis=lerp(handVis,vis,1-Math.exp(-dt*8));
+  hand.root.visible=handVis>.01;
+  // the arm: shoulder (his body), elbow (solved), wrist (the hand). The hand points along the forearm,
+  // tipping down towards the court as it reaches.
+  {const S=head.localToWorld(new THREE.Vector3(27,-26,-6)),H=pos,d=H.clone().sub(S);let L=d.length();const dir=d.clone().normalize();L=Math.min(L,UPPER+FORE-.01);
+    const a=(UPPER*UPPER-FORE*FORE+L*L)/(2*L),h=Math.sqrt(Math.max(0,UPPER*UPPER-a*a));
+    const pole=new THREE.Vector3(.45,-1,.15).normalize();pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+    const E=S.clone().addScaledVector(dir,a).addScaledVector(pole,h);
+    const fore=H.clone().sub(E).normalize();
+    const z=fore.clone().multiplyScalar(1-pitch*.85).add(new THREE.Vector3(0,-pitch*.85,0)).normalize();
+    let y0=new THREE.Vector3(0,1,0);if(Math.abs(z.dot(y0))>.95)y0=new THREE.Vector3(fore.x,0,fore.z).normalize().negate();
+    const x=new THREE.Vector3().crossVectors(y0,z).normalize(),y=new THREE.Vector3().crossVectors(z,x);
+    hand.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));hand.root.position.copy(H);hand.root.updateMatrixWorld();
+    const El=hand.root.worldToLocal(E.clone()),Sl=hand.root.worldToLocal(S.clone());GU.uE.value.copy(El);GU.uS.value.copy(Sl);
+    // fit the trace box: the hand, plus the first 6 units of arm towards the elbow
+    const W=new THREE.Vector3(0,0,-.25),far=W.clone().addScaledVector(El.clone().sub(W).normalize(),Math.min(6,El.distanceTo(W)));
+    const mn=new THREE.Vector3(-1.05,-2,-.6),mx=new THREE.Vector3(1.05,.8,2.2);mn.min(far.clone().subScalar(1.1));mx.max(far.clone().addScalar(1.1));
+    const sz=mx.clone().sub(mn),c=mn.clone().add(mx).multiplyScalar(.5);gloveBox.position.copy(c);gloveBox.scale.copy(sz);GU.uBoxC.value.copy(c);GU.uBoxS.value.copy(sz);GU.uMaxT.value=sz.length();}
+  if(hand.root.visible){
+    for(const F of hand.fingers){let c=curl;
+      if(busy&&busy.name==='drum')c-=Math.max(0,Math.sin(busy.t*11-F.i*.9))*.9;
+      c=lerp(c,.12,open);fingerJoints(F,[c*.5,c*.8,c*.95],F.i);}
+    fingerJoints(hand.thumb,[.35+lerp(curl,.1,open)*.4,.3+lerp(curl,0,open)*.6],4);
+  }
+  const nearCourt=1-sm(clamp((Math.hypot(pos.x,pos.z)-14)/14,0,1));
+  hand.root.updateMatrixWorld();GU.uCam.value.copy(camera.position);hand.root.worldToLocal(GU.uCam.value);
+  GU.uSheen.value=lerp(.2,1,nearCourt);GU.uCol.value.copy(gloveC).multiplyScalar(lerp(.3,1,nearCourt));
+  {const q=hand.root.getWorldQuaternion(new THREE.Quaternion()).invert();GU.uLight.value.copy(key.position).normalize().applyQuaternion(q);}
+  if(!busy||busy.name==='drum'){shadowM.opacity=Math.max(0,shadowM.opacity-dt*2);warnM.opacity=0;}
+  if(wave.userData.t!=null){wave.userData.t+=dt;const t=wave.userData.t;wave.scale.setScalar(1+t*26);waveM.opacity=Math.max(0,.8-t*1.3);if(t>.75)wave.userData.t=null;}
+  for(const d of drops){if(d.m.position.y>.5||d.vy>0){d.vy-=26*dt;d.m.position.y+=d.vy*dt;if(d.m.position.y<.5){d.m.position.y=.5;d.vy=Math.abs(d.vy)>3?-d.vy*.35:0;}}}
+  if(captionHold>0)captionHold-=dt;else{const mn=moodName();if(mn[0]!==lastMood){lastMood=mn[0];setCaption(mn);}}
+  const g=goal,k=1-Math.exp(-dt*4);
+  if(VIEWS[view].follow){g.tx=pv.x;g.tz=pv.z;}
+  for(const q of['tilt','dist','yaw','tx','ty','tz'])cam[q]=lerp(cam[q],g[q],k);
+  shake=Math.max(0,shake-dt*2.2);
+  const tl=cam.tilt*PI/180;
+  camera.position.set(cam.tx+Math.sin(cam.yaw)*Math.cos(tl)*cam.dist+(rand()-.5)*shake,cam.ty+Math.sin(tl)*cam.dist+(rand()-.5)*shake,cam.tz+Math.cos(cam.yaw)*Math.cos(tl)*cam.dist);
+  camera.lookAt(cam.tx,cam.ty,cam.tz);
+  camera.updateMatrixWorld();hand.root.updateMatrixWorld();
+  GU.uCam.value.copy(camera.position);hand.root.worldToLocal(GU.uCam.value);
+  GU.uM.value.copy(hand.root.matrixWorld);GU.uPV.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>

@@ -15,3 +15,13 @@ The "Psygnosis creature lab" page, as Sinclair approved it on Dec 9, 2026 ("this
 - Lighting and scene: the top of the script (key, rim, hemisphere, soft-box reflections, tone mapping, fog, blob shadows, drifting specks).
 - It loads three.js r128 from a CDN. The game uses a much newer three.js, so shader chunk names and colour handling may differ.
 - Its creatures wander on their own. In the game, the sim decides where they go and what state they are in.
+
+## giant-study.html
+The "Psygnosis giant study" page, study 9 (Dec 10, 2026), which Sinclair asked to bring into the game. The look and acting spec for WO14.
+- The giant is a pair of huge eyes in the dark, a blur of a face behind them, and one black velvet glove on an arm that runs back to his body. There is no head geometry.
+- Eyes: `scleraTexture()` and `irisTexture()` draw the textures in code; `aperture()` cuts the eye opening into the eye's own surface (upper and lower edges, slant, droop, smile arch); the eye loop at the end of `frame()` drives it.
+- Face blur: the `sprite(...)` calls under "the face": soft light and shadow shapes, never solid forms.
+- Acting: `MOODS` (calm, delighted, furious, bored), the reaction switch in `frame()` (each reaction's curves), the springs (shared and per eye), the blink queue (`addBlink`), pupil darts and gaze overrides.
+- Glove: `gloveFS` is a signed distance field traced in a box that follows the hand (palm, five fingers, wrist, forearm, upper arm). `fingerJoints()` bends the fingers. The arm is solved from his shoulder in the frame (`UPPER`, `FORE`, the pole, the elbow).
+- It is a free-standing page: its own court, camera, clock and randomness (`Math.random`-free but unseeded by the game). Its numbers are in world units of its own scene.
+- It loads three.js r128 from a CDN. The game uses a much newer three.js, so shader chunk names, `linearToOutputTexel`, `gl_FragDepthEXT` and colour handling will differ.
