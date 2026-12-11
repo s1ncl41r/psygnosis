@@ -18,6 +18,7 @@ import { buy, heatBase, newRun, nextRound, reroll, startDefenders, updateBuzzer,
 import { STYLE_MOVES, updateStyle } from './style.js';
 import { makeHoles, updateHoles } from './holes.js';
 import { palContacts, settlePals, updatePals } from './pal.js';
+import { forceAct, newGiant, updateGiant } from './giant.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
 export const MODES = ['sandbox', 'run', 'endless'];
@@ -56,6 +57,11 @@ export function newStats(mode) {
     winded: 0,
     swatted: 0,
     swatBlocks: 0,
+    // (WO14) The giant's acts, and his slams that hit the player.
+    giantGifts: 0,
+    giantMeddles: 0,
+    giantSlams: 0,
+    giantSlammed: 0,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
     stateTime: { still: 0, run: 0, air: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
@@ -89,6 +95,10 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     // (WO9) The home's draft and the twists.
     rngShop: rng.fork('shop'),
     rngTwists: rng.fork('twists'),
+    // (WO14) The giant's spots and gifts.
+    rngGiant: rng.fork('giant'),
+    // (WO14) The giant's mood and acts (src/sim/giant.js). On a check's empty court he doesn't act on his own.
+    giant: { ...newGiant(), auto: scene !== 'empty' },
     nextId: 1,
     player: null,
     blocks: [],
@@ -208,6 +218,23 @@ function runCommands(W) {
         if (c.twists !== undefined) W.run.twists = c.twists.slice();
         if (c.nextTwist !== undefined) W.run.nextTwist = c.nextTwist;
       }
+    } else if (c.type === 'giantAct') {
+      // (WO14) The sandbox's giant buttons: force an act now (still with its scheme and tell).
+      forceAct(W, c.kind);
+    } else if (c.type === 'giantToggle') {
+      // (WO14) Giant on/off: rules.giant.enabled, as the tuning panel's checkbox.
+      W.rules.giant.enabled = !W.rules.giant.enabled;
+      W.emit({ type: 'giantToggle', on: W.rules.giant.enabled });
+    } else if (c.type === 'setGiant') {
+      // Checks only: set his temper, boredom clock or cooldown, and whether he acts on his own.
+      const g = W.giant;
+      if (c.temper !== undefined) g.temper = c.temper;
+      if (c.dull !== undefined) {
+        g.dull = c.dull;
+        g.bored = g.dull >= W.rules.giant.dullAfter;
+      }
+      if (c.cooldown !== undefined) g.cooldown = c.cooldown;
+      if (c.auto !== undefined) g.auto = c.auto;
     } else if (c.type === 'teleport') {
       const p = W.player;
       W.physics.setPos(p.body, c.x, c.y, (c.z ?? 0) + p.radius);
@@ -234,11 +261,14 @@ export function freezeStep(W) {
 // actions: what src/input.js handed this step.
 export function stepWorld(W, actions) {
   if (W.paused || W.over) return;
+  // (WO14) The giant hears every event of the step, from here on.
+  const mark = W.events.length;
   runCommands(W);
   // The loop between rounds: the buzzer pops the stack, then the home is open. Nothing on the court moves.
   if (W.run && W.run.phase !== 'play') {
     holdStill(W);
     if (W.run.phase === 'buzzer') updateBuzzer(W);
+    updateGiant(W, W.events.slice(mark), false);
     W.tick++;
     return;
   }
@@ -260,7 +290,10 @@ export function stepWorld(W, actions) {
   playerSettle(W);
   putBackPlayer(W);
   updateContacts(W, actions);
-  if (W.over) return;
+  if (W.over) {
+    updateGiant(W, W.events.slice(mark), false);
+    return;
+  }
   palContacts(W);
   updateLoot(W);
   updateBank(W);
@@ -275,6 +308,8 @@ export function stepWorld(W, actions) {
     updateStyle(W);
     updateRound(W);
   }
+  // (WO14) Last: the giant, with everything that happened this step.
+  updateGiant(W, W.events.slice(mark), true);
   W.tick++;
 }
 
@@ -329,6 +364,8 @@ export function snapshot(W) {
     holes: W.holes.map((h) => ({ ...h })),
     blocks: W.blocks.map((b) => ({ ...pos(b), state: b.state, holder: b.holder, decoy: b.decoy, q: b.q.slice() })),
     props: W.props.map((q) => ({ ...pos(q), kind: q.kind, build: !!q.build, q: q.q.slice() })),
+    // (WO14) The giant's mood and the act in progress.
+    giant: JSON.parse(JSON.stringify(W.giant)),
     stats: JSON.parse(JSON.stringify(W.stats)),
   };
 }

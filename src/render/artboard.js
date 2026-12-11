@@ -3,7 +3,7 @@
 // Rows, back to front: material swatches; the bank, hoop and wall; defenders (each type and state);
 // the player's poses, loot and props; rings and a frozen particle burst. Every floating word is listed.
 import * as THREE from 'three';
-import { createMaterials } from './materials/index.js';
+import { createGiantMaterials, createMaterials } from './materials/index.js';
 import {
   buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setSquash, setWall,
 } from './shapes.js';
@@ -14,12 +14,17 @@ import { standingCreature } from './creatures/index.js';
 import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 import { buildStaminaRing, setStaminaRing } from './staminaRing.js';
+import { createGiantHead } from './giant/index.js';
+import { buildGlove } from './giant/glove.js';
 
 // creatures: src/tuning/creatures.js. With looks.creatureArt on, the board uses the game's lab lights and adds
 // every creature in every expression, plus the creature skins.
 // feel: src/tuning/feel.js (WO12: the stamina ring's examples).
-export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel) {
+// giantLooks: src/tuning/giant.js (WO14: the giant's row).
+export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel, giantLooks) {
   const renderer = createRenderer(canvas, looks);
+  const gloves = [];
+  const giantKey = new THREE.Vector3(...looks.labScene.key.from);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
   const layout = courtLayout(looks, rules);
@@ -229,6 +234,34 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     scene.add(ring);
   });
 
+  // (WO14) The giant, shrunk to fit: his eyes calm, delighted, furious and bored; the glove open and as a fist.
+  const giants = [];
+  if (giantLooks) {
+    const GA = giantLooks.artboard;
+    const gm = createGiantMaterials(giantLooks);
+    GA.moods.forEach(([, temper, bored], k) => {
+      const h = createGiantHead(giantLooks, gm, giantLooks.eyes.textureSeeds.looks + k);
+      h.head.scale.setScalar(GA.scale);
+      h.head.position.set(GA.at[0] + (k % 2) * GA.gap[0], GA.at[1], GA.at[2] + Math.floor(k / 2) * GA.gap[1]);
+      scene.add(h.head);
+      giants.push({ h, temper, bored });
+    });
+    const GL = GA.glove;
+    const L = giantLooks.glove;
+    GL.at.forEach((at, k) => {
+      const holder = new THREE.Group();
+      const s = GL.scale / L.scale;
+      holder.scale.setScalar(s);
+      scene.add(holder);
+      const g = buildGlove(giantLooks, gm);
+      holder.add(g.root);
+      const hand = new THREE.Vector3(...at).divideScalar(s);
+      const shoulder = hand.clone().add(new THREE.Vector3(...GL.shoulderFrom));
+      g.pose(hand, shoulder, GL.curl[k], GL.open[k], L.restPitch, 1);
+      gloves.push(g);
+    });
+  }
+
   // Every floating word, in its style, as a list down the left.
   if (wordsLayer) {
     const list = document.createElement('div');
@@ -243,7 +276,8 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
   }
 
   const camera = new THREE.PerspectiveCamera(looks.camFov, 1, looks.camNear, looks.camFar);
-  const tilt = THREE.MathUtils.degToRad(looks.camTiltDeg);
+  // (WO14) The board keeps its own tilt: the game's camera came down to 35° to show the giant.
+  const tilt = THREE.MathUtils.degToRad(AB.camTiltDeg);
   const dist = art ? AB.creatureCamDistance : AB.camDistance;
   const at = art ? AB.creatureLookAt : AB.lookAt;
   camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist + at);
@@ -276,6 +310,10 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
         for (const s of standing) s.update(dt, time, camera);
         lab.update(dt, camera);
       }
+      for (const { h, temper, bored } of giants) {
+        h.pose(h.acting.update(dt, { temper, bored, scheming: false, act: null, scale: { drop: 1, slam: 1 } }), camera.position);
+      }
+      for (const g of gloves) g.view(camera, giantKey);
       renderer.render(scene, camera);
     },
   };

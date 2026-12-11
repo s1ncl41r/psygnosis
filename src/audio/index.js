@@ -44,6 +44,14 @@ const EVENT_SOUNDS = {
   coil: () => ['coil'],
   leap: () => ['leap'],
   swat: () => ['swat'],
+  // (WO14) The giant: reactions the sim decided (a nod or a grin hums, a laugh laughs), his temper crossing into
+  // fury, an act starting (the slam's wind-up growls, a reach sweeps in), a gift, a dropped defender, the slam.
+  giantReact: (e) => (e.react === 'nod' || e.react === 'grin' ? ['giantHum'] : e.react === 'laugh' ? ['giantLaugh'] : null),
+  giantFury: () => ['giantGrowl'],
+  giantAct: (e) => [e.kind === 'slam' ? 'giantGrowl' : 'giantReach'],
+  giantGift: () => ['giantGift'],
+  giantDrop: () => ['drop'],
+  giantSlam: () => ['giantSlam'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

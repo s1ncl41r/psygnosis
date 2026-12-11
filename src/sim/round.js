@@ -11,6 +11,7 @@ import { updateStyle } from './style.js';
 import { ownedCount, owns, priceOf, rerollPrice, roundTime } from './owned.js';
 import { makeHoles } from './holes.js';
 import { addPal, removePal } from './pal.js';
+import { giantNewRound } from './giant.js';
 
 export { owns };
 
@@ -235,6 +236,8 @@ export function nextRound(W, resetPlayer) {
   W.hitStopSteps = 0;
   W.heatTimer = 0;
   resetPlayer(W);
+  // (WO14) His temper carries over; no act does, and his boredom starts again.
+  giantNewRound(W);
   W.holes = makeHoles(W);
   if (owns(W, 'wall')) addBuild(W, 'wall');
   if (owns(W, 'trampoline')) addBuild(W, 'trampoline');

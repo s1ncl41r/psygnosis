@@ -2,7 +2,7 @@
 // and never touches physics. Entities are matched to meshes by id each frame.
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
-import { createMaterials } from './materials/index.js';
+import { createGiantMaterials, createMaterials } from './materials/index.js';
 import { buildBlock, buildCourt, buildDefender, buildHole, buildHoleTrack, buildPlayer, buildProp, buildStars, buildWall, setLean, setWall } from './shapes.js';
 import { createSkins } from './materials/skins.js';
 import { buildLabLights, buildLights } from './lights.js';
@@ -12,6 +12,7 @@ import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
 import { createStaminaRing } from './staminaRing.js';
 import { createCreatureLayer } from './creatures/index.js';
+import { createGiant } from './giant/index.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
 import { exitSpots, makeCourt } from '../sim/court.js';
 
@@ -62,8 +63,8 @@ function createPool(scene, build) {
   };
 }
 
-// creatures: src/tuning/creatures.js (used while looks.creatureArt is on).
-export function createView(canvas, looks, rules, wordsLayer, creatures) {
+// creatures: src/tuning/creatures.js (used while looks.creatureArt is on). giantLooks: src/tuning/giant.js (WO14).
+export function createView(canvas, looks, rules, wordsLayer, creatures, giantLooks) {
   const renderer = createRenderer(canvas, looks);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(looks.colors.background);
@@ -79,6 +80,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
   const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
   const skins = art ? createSkins(creatures) : null;
   const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins) : null;
+  // (WO14) The giant beyond the far rim: eyes, a blurred face and a glove. His own materials, never fogged.
+  const giant = giantLooks ? createGiant(scene, { giant: giantLooks, rules, looks }, mats, createGiantMaterials(giantLooks)) : null;
+  const giantKey = new THREE.Vector3(...looks.labScene.key.from);
   const keyDir = new THREE.Vector3();
   const crown = new THREE.Vector3();
   const gut = new THREE.Vector3();
@@ -186,6 +190,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
       stack.onEvents(events, W);
       stamina.onEvents(events);
       beings?.onEvents(events, W);
+      giant?.onEvents(events);
     },
     // W: the sim world. alpha: 0..1 blend between the previous and current step. dt: frame seconds.
     // render false: move and animate everything but skip the draw call (checks that step frames by the hundred).
@@ -285,8 +290,15 @@ export function createView(canvas, looks, rules, wordsLayer, creatures) {
 
       effects.update(dt, W, player, follow.camera, size);
       follow.update(x, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
+      // (WO14) The giant is placed from this frame's camera, so he holds his row on screen.
+      if (giant) {
+        follow.camera.updateMatrixWorld();
+        giant.update(W, alpha, dt, follow.camera, player.position, giantKey);
+      }
       if (render) renderer.render(scene, follow.camera);
     },
+    // (WO14) The giant, for checks: where his eyes land on screen.
+    giant: giant ? { eyes: () => giant.eyesOnScreen() } : null,
     // What the creatures show, for checks: expression per entity id, glow, patch report, the stack's base.
     art: art ? {
       expressions: () => beings.expressions(),

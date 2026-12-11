@@ -133,6 +133,28 @@ export const sound = {
       { noise: 0.12, vol: 0.35, freq: 1000 },
       { tone: 300, d: 0.15, wave: 'square', vol: 0.12, slide: 0.4 },
     ],
+    // (WO14) The giant. A low content hum (a nod, a grin); a laugh of three low pulses; a growl (his temper
+    // crossing into fury, and the slam's wind-up); his arm sweeping in; a gift landing; his fist hitting the court.
+    giantHum: [{ tone: 70, d: 0.6, wave: 'sine', vol: 0.25, slide: 1.1 }],
+    giantLaugh: [
+      { tone: 95, d: 0.12, wave: 'triangle', vol: 0.2, slide: 0.8 },
+      { tone: 95, d: 0.12, wave: 'triangle', vol: 0.2, slide: 0.8, delay: 0.15 },
+      { tone: 95, d: 0.12, wave: 'triangle', vol: 0.2, slide: 0.8, delay: 0.3 },
+    ],
+    giantGrowl: [
+      { noise: 0.8, vol: 0.18, freq: 300 },
+      { tone: 55, d: 0.8, wave: 'sawtooth', vol: 0.1, slide: 0.7 },
+    ],
+    giantReach: [{ noise: 0.5, vol: 0.12, freq: 500 }],
+    giantGift: [
+      { note: 5, d: 0.15, wave: 'triangle', vol: 0.12 },
+      { note: 8, d: 0.2, wave: 'triangle', vol: 0.12, delay: 0.1 },
+      { note: 12, d: 0.35, wave: 'sine', vol: 0.14, delay: 0.2 },
+    ],
+    giantSlam: [
+      { tone: 40, d: 0.7, wave: 'sine', vol: 0.8, slide: 0.5 },
+      { noise: 1.2, vol: 0.55, freq: 400 },
+    ],
   },
   // Lowest frequencies the slides and filters fall to.
   minFreq: 20,

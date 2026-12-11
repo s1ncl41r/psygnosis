@@ -12,6 +12,11 @@ const BUTTONS = [
   ['sandbox.crates', { type: 'addProp', kind: 'crates' }],
   ['sandbox.ramp', { type: 'addProp', kind: 'ramp' }],
   ['sandbox.clearProps', { type: 'clearProps' }],
+  // (WO14) The giant: force an act now (still with its tell), or turn him on or off.
+  ['sandbox.giantGift', { type: 'giantAct', kind: 'gift' }],
+  ['sandbox.giantMeddle', { type: 'giantAct', kind: 'meddle' }],
+  ['sandbox.giantSlam', { type: 'giantAct', kind: 'slam' }],
+  ['sandbox.giantToggle', { type: 'giantToggle' }],
 ];
 
 // bar: the footer element. send(command): queue a command for the sim.

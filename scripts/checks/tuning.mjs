@@ -61,6 +61,14 @@ export default async function tuning(game) {
     const modelOn = await model();
     await page.click(box);
     const modelOff = await model();
+    // (WO14) The Giant on checkbox: off clears rules.giant.enabled, on sets it again.
+    const giantBox = '#tune input[type=checkbox][data-table="rules"][data-key="giant.enabled"]';
+    const giantEnabled = () => page.evaluate(() => globalThis.__psy.tuning().rules.giant.enabled);
+    const giantStart = await giantEnabled();
+    await page.click(giantBox);
+    const giantOff = await giantEnabled();
+    await page.click(giantBox);
+    const giantOn = await giantEnabled();
 
     // Live effect on play: player speed and jump power, each measured, slid, measured again.
     const set = (table, key, v) => page.$eval(`#tune input[data-table="${table}"][data-key="${key}"]`, (el, v) => {
@@ -99,7 +107,13 @@ export default async function tuning(game) {
     // per round, every style value, every shop price.
     // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
     // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
-    expect(sliders.length === 22 + 2 + 7 + 10 + loop, `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum and ${loop} in Loop`);
+    // WO14: Camera tilt in View, and the Giant group's 8 sliders (and its on checkbox).
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 8 + loop, `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt, 8 in Giant and ${loop} in Loop`);
+    expect(sliders.some((s) => s.name === 'looks.camTiltDeg'), 'no View slider for looks.camTiltDeg');
+    for (const key of ['drift', 'actCooldown', 'delightAt', 'furyAt', 'dullAfter', 'slamRadius', 'slamDamage', 'giftBlocks']) {
+      expect(sliders.some((s) => s.name === 'rules.giant.' + key), `no Giant slider for rules.giant.${key}`);
+    }
+    expect(giantStart === true && giantOff === false && giantOn === true, `giant checkbox: ${giantStart} -> ${giantOff} -> ${giantOn}, want on -> off -> on`);
     for (const key of ['time', 'keep']) {
       expect(sliders.some((s) => s.name === 'feel.dashWindup.' + key), `no Feel slider for feel.dashWindup.${key}`);
     }

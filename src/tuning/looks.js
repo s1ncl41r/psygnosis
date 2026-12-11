@@ -37,6 +37,8 @@ export const looks = {
   // The art board's camera (distance, and where along the court it looks), and with creature art the grid of
   // every creature in every expression behind the swatches: first row's z, row and column gaps.
   artboard: {
+    // (WO14) The board keeps the old steep tilt, so its rows stay laid out as before when the game camera came down.
+    camTiltDeg: 55,
     camDistance: 22, lookAt: 1,
     creatureCamDistance: 31, creatureLookAt: -3,
     grid: { z: -8.7, row: 1.45, col: 1.35 },
@@ -106,7 +108,10 @@ export const looks = {
     pal: 0xe9a49a, // grey-box Pal: a pale version of the player's red
     holeTrack: 0xe9eaec,
     leaper: 0x6fbfa6, // (WO12) grey-box Leaper: a muted version of its creature's teal (hue 165)
+    giantShadow: 0x000000, // (WO14) the giant's hand's shadow on the court
   },
+  // (WO14) The giant's marks on the court: the hand's shadow and the fist's red warning ring, at full strength.
+  giantMarks: { shadow: 0.5, warn: 0.8 },
   // (WO12) The stamina ring round the player's feet: an arc showing what's left. White with enough for a jump,
   // danger red without. Hidden once full for hideAfter seconds; flashes red for flashTime after a winded denial.
   stamina: { radius: 0.8, width: 0.09, lift: 0.03, segments: 48, opacity: 0.8, hideAfter: 0.6, flashTime: 0.35 },
@@ -131,8 +136,11 @@ export const looks = {
   fillIntensity: 1.1,
 
   // Camera: distance from its target, tilt down from horizontal (degrees), vertical field of view (degrees).
-  camDistance: 19, // (WO12, was 17) pulled back a little for the bigger court, not the full 20%
-  camTiltDeg: 55,
+  // (WO14) The camera comes down so the giant beyond the far rim can be seen, and pulls back a little so the
+  // court stays readable at the lower angle.
+  camDistance: 22, // (WO14, was 19; WO12 was 17)
+  camTiltDeg: 35, // (WO14)
+  camTiltDegShelved: 55, // the tilt before WO14: set camTiltDeg back to it to look steeply down again
   camFov: 45,
   camNear: 0.1,
   camFar: 200,
@@ -180,6 +188,7 @@ export const looks = {
     dunkInner: { from: 1, to: 6, width: 0.4, time: 0.3, opacity: 1 },
     trampoline: { from: 0.6, to: 2, width: 0.16, time: 0.3, opacity: 0.7 }, // (WO8)
     magnet: { from: 4.6, to: 0.8, width: 0.2, time: 0.35, opacity: 0.8 }, // (WO8) closes in: the pull
+    giantSlam: { from: 0.9, to: 13, width: 0.5, time: 0.75, opacity: 0.8 }, // (WO14) the giant's fist: the study's shockwave
     segments: 48,
     // Lifts the ring off the court so it never flickers into it.
     lift: 0.08,
@@ -280,6 +289,10 @@ export const looks = {
     dashCharge: { count: 3, mat: 'white', speed: 2, at: 0 },
     leap: { count: 6, mat: 'white', speed: 4, at: 0.1 },
     swat: { count: 10, mat: 'white', speed: 6, at: 0.6 },
+    // (WO14) The giant's gift landing, a defender he drops, and his fist hitting the court.
+    giantGift: { count: 10, mat: 'loot', speed: 4, at: 0.5 },
+    giantDrop: { count: 6, mat: 'rim', speed: 3, at: 0.3 },
+    giantSlam: { count: 24, mat: 'rim', speed: 12, at: 0.3 },
   },
 
   // Camera shake: amount per event, and how fast it fades (per second).
@@ -300,6 +313,7 @@ export const looks = {
     lost: 0.08,
     decoyPop: 0.15, // (WO9)
     swat: 0.35, // (WO12)
+    giantSlam: 0.9, // (WO14)
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

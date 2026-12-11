@@ -152,17 +152,23 @@ export function createPhysics(feel, court) {
     },
     // True if something is under the body: a contact whose normal points up into it.
     grounded(id) {
+      return this.groundNormal(id) !== null;
+    },
+    // The surface under the body: the most upward-facing of its contact normals that counts as ground (pointing
+    // up out of the surface, { x, y, z }), or null if nothing is under it.
+    groundNormal(id) {
       const c = get(id).collider;
-      let found = false;
+      let best = null;
       world.contactPairsWith(c, (other) => {
-        if (found) return;
         world.contactPair(c, other, (m, flipped) => {
-          if (found || m.numContacts() === 0) return;
-          const nz = flipped ? -m.normal().z : m.normal().z;
-          if (nz < -feel.groundNormal) found = true;
+          if (m.numContacts() === 0) return;
+          const n = m.normal();
+          const s = flipped ? 1 : -1; // the normal from the ground up into the body
+          const up = { x: n.x * s, y: n.y * s, z: n.z * s };
+          if (up.z > feel.groundNormal && (best === null || up.z > best.z)) best = up;
         });
       });
-      return found;
+      return best;
     },
     step() {
       world.gravity = { x: 0, y: 0, z: -feel.gravity };

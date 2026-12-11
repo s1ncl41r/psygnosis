@@ -60,7 +60,22 @@ const GROUPS = [
     ['tune.streakWindow', 'rules', 'streakWindow', 3, 20, 1],
     ['tune.weightPerBlock', 'rules', 'weightPerBlock', 0, 0.06, 0.005],
   ]],
-  ['tune.view', [['tune.camDistance', 'looks', 'camDistance', 8, 36, 1]]],
+  ['tune.view', [
+    ['tune.camDistance', 'looks', 'camDistance', 8, 36, 1],
+    ['tune.camTilt', 'looks', 'camTiltDeg', 20, 70, 1], // (WO14)
+  ]],
+  // (WO14) The giant: his mood and his acts.
+  ['tune.giant', [
+    ['tune.giantEnabled', 'rules', 'giant.enabled', { off: false, on: true }],
+    ['tune.giantDrift', 'rules', 'giant.drift', 0, 0.2, 0.01],
+    ['tune.giantCooldown', 'rules', 'giant.actCooldown', 3, 40, 1],
+    ['tune.giantDelightAt', 'rules', 'giant.delightAt', -1, 0, 0.05],
+    ['tune.giantFuryAt', 'rules', 'giant.furyAt', 0, 1, 0.05],
+    ['tune.giantDullAfter', 'rules', 'giant.dullAfter', 3, 30, 1],
+    ['tune.giantSlamRadius', 'rules', 'giant.slamRadius', 2, 8, 0.5],
+    ['tune.giantSlamDamage', 'rules', 'giant.slamDamage', 0, 2, 1],
+    ['tune.giantGiftBlocks', 'rules', 'giant.giftBlocks', 1, 12, 1],
+  ]],
   ['tune.sound', [['tune.volume', 'sound', 'volume', 0, 1, 0.05]]],
 ];
 

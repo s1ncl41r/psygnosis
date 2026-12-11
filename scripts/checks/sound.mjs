@@ -15,6 +15,8 @@ const IDS = [
   'airDash', 'winded', 'coil', 'leap', 'swat',
   // WO13
   'dashCharge',
+  // WO14 (the giant: a nod hums, a laugh laughs, fury growls, a reach sweeps in)
+  'giantHum', 'giantLaugh', 'giantGrowl', 'giantReach', 'giantGift', 'giantSlam',
 ];
 
 export default async function sound(game) {
@@ -35,8 +37,11 @@ export default async function sound(game) {
       const started = psy.audioStarted();
       // Every event type that makes a sound, made up and handed to the sound module.
       psy.clearSounds();
-      // (WO12) plus a move denied for lack of stamina.
-      psy.hearEvents(psy.soundEvents.map((type) => ({ type, n: 3, speed: 12 })).concat([{ type: 'denied', winded: true }]));
+      // (WO12) plus a move denied for lack of stamina; (WO14) the giant's nod and laugh, and his reach.
+      psy.hearEvents(psy.soundEvents.map((type) => ({ type, n: 3, speed: 12 })).concat([
+        { type: 'denied', winded: true },
+        { type: 'giantReact', react: 'nod' }, { type: 'giantReact', react: 'laugh' }, { type: 'giantAct', kind: 'gift' },
+      ]));
       const fromEvents = psy.sounds();
       const missing = ids.filter((id) => !fromEvents.includes(id));
       const recipes = Object.keys(psy.tuning().sound.recipes);

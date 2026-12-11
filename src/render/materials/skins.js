@@ -9,18 +9,19 @@ import { FUR_FRAGMENT, FUR_VERTEX } from './glsl/fur.glsl.js';
 // Every patch made so far, by every skin: applied, and any chunk that was not found.
 export const patchReport = { compiles: { gummy: 0, fur: 0 }, applied: 0, missing: [] };
 
-function patch(source, list, label) {
+// report: where the patches are counted (WO14: the giant's eyes keep their own, src/render/materials/giant.js).
+export function patch(source, list, label, report = patchReport) {
   let out = source;
   for (const [chunk, code] of list) {
     if (!out.includes(chunk)) {
-      patchReport.missing.push(`${label}: ${chunk}`);
-      const msg = `skin patch failed: three.js has no "${chunk}" in the ${label} shader`;
+      report.missing.push(`${label}: ${chunk}`);
+      const msg = `shader patch failed: three.js has no "${chunk}" in the ${label} shader`;
       console.error(msg);
       if (import.meta.env?.DEV) throw new Error(msg);
       continue;
     }
     out = out.replace(chunk, code);
-    patchReport.applied++;
+    report.applied++;
   }
   return out;
 }

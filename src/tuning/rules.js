@@ -172,6 +172,59 @@ export const rules = {
     swatSafe: 0.6, // seconds the player is then safe from Leapers
     recover: [1.2, 1.8], // seconds standing still after a leap (open to stomps and tackles); random within
   },
+  // (WO14) The giant: a vast being beyond the far rim who owns the creatures and runs the games. His temper runs
+  // from -1 (delighted) through 0 (calm) to +1 (furious); his mood shows in his eyes before he acts
+  // (src/sim/giant.js). Values named in WO14 are marked; the rest are the giant study's or new.
+  giant: {
+    enabled: true, // (WO14) false: no acts, and he's gone from the dark (the sandbox's on/off button)
+    drift: 0.04, // (WO14) temper eases toward 0 by this per second
+    styleDelight: 0.015, // (WO14) temper falls by this x style value x blocks, on each style bank
+    bankDelight: 0.02, // (WO14) any bank
+    tallStack: 6, // (WO14) carrying at least this many...
+    tallDelight: 0.02, // (WO14) ...lowers temper by this per second
+    hitSour: 0.04, // (WO14) the player is hurt
+    stealSour: 0.03, // (WO14) per block stolen
+    lostSour: 0.04, // (WO14) per block lost at the buzzer
+    dullAfter: 10, // (WO14) seconds without a bank before he's bored...
+    dullSour: 0.06, // (WO14) ...then temper rises by this per second
+    delightAt: -0.6, // (WO14) at or below this he gives a gift
+    furyAt: 0.75, // (WO14) at or above this he slams
+    actCooldown: 14, // (WO14) seconds after an act before the next
+    firstActAfter: 10, // (WO14) in the run, no act before this many seconds into a round
+    schemeLead: 0.8, // (WO14) seconds of shifty eyes before any act starts
+    // How long each act lasts from its start, after which the cooldown begins (the study's reach and slam).
+    actLength: { gift: 3.2, meddle: 3.2, slam: 3 },
+    // Gift: blocks dropped near the player.
+    giftBlocks: 5, // (WO14)
+    giftDistance: [3, 5], // (WO14) from the player
+    giftDropAt: 2.0, // (WO14) seconds into the act
+    giftVent: 0.3, // (WO14) temper after a gift (he's had his fun)
+    giftSpread: 0.5, // each block lands within this of the spot...
+    giftDropHeight: [1, 2], // ...dropped from this high
+    // Meddle: the next defender in spawnOrder dropped onto the court.
+    meddleDistance: [6, 9], // (WO14) from the player
+    meddleDropAt: 2.0, // (WO14)
+    meddleVent: -0.15, // (WO14)
+    meddleDropHeight: 2, // dropped from this high
+    // A spot for a gift or a meddle keeps this far inside the court's edge (and a gift this far outside every
+    // hole); tries this many seeded spots, then falls back to anywhere on the court.
+    spotMargin: 1.2,
+    spotTries: 24,
+    // Slam: his fist comes down where the player is.
+    slamAt: 1.35, // (WO14) seconds into the act
+    slamLockBefore: 0.35, // (WO14) the aim follows the player until this long before impact, then stays
+    slamRadius: 4.5, // (WO14)
+    slamDamage: 1, // (WO14) health lost by a player inside (run and endless)
+    slamThrow: 14, // (WO14) the player is knocked away from the fist this fast...
+    slamUp: 9, // (WO14) ...and up
+    slamVent: -0.9, // (WO14)
+    // Reactions he shows (src/render/giant/): he laughs at a hit above this temper (else he winces); a charge
+    // passing within nearMiss of the player (between surfaces) without hitting is a double take; a streak
+    // reaching aweStreak is awe.
+    laughAbove: 0.4,
+    nearMiss: 1,
+    aweStreak: 10,
+  },
   dizzy: {
     damping: 0.55, // linear damping while tumbling
     spin: 9, // random spin, radians per second, times chaos

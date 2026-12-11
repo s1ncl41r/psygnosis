@@ -365,8 +365,13 @@ export function playerSettle(W) {
   p.vy = s.vy;
   p.vz = s.vz;
   const wasGrounded = p.grounded;
-  // Rising off the ground (jump or hop) isn't grounded even while the contact lingers for a step.
-  p.grounded = W.physics.grounded(p.body) && !(p.vz > 0.5 && !wasGrounded);
+  // Rising off the ground (jump or hop) isn't grounded even while the contact lingers for a step. "Rising" is
+  // measured against the surface underneath (WO14 fix): running up a ramp climbs with it, and on the 17° ramp
+  // that is about 2.8 units/s up, which the old flat test took for a jump, so the player was never grounded on a
+  // ramp once its lip had bounced them. On flat ground this is the same test as before.
+  const n = W.physics.groundNormal(p.body);
+  const slopeVz = n ? -(p.vx * n.x + p.vy * n.y) / n.z : 0;
+  p.grounded = n !== null && !(p.vz - slopeVz > 0.5 && !wasGrounded);
   if (p.grounded && !wasGrounded) land(W, p, Math.max(0, p.fallSpeed));
   if (p.grounded) {
     p.sinceGrounded = 0;

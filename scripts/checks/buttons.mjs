@@ -34,7 +34,8 @@ export default async function buttons(game) {
       const W13 = psy.tuning().feel.dashWindup;
       psy.feed({ tackle: true }, 1);
       let s = psy.advance(1);
-      const pressTick = s.tick;
+      // The press's own step (an event's tick is the step it happened in; the state's tick has moved on by one).
+      const pressTick = evs('dashCharge')[0]?.tick ?? s.tick - 1;
       const windup = { phase: s.player.phase, charges: evs('dashCharge').length, tacklesAtPress: evs('tackle').length };
       for (let i = 0; i < sps && !evs('tackle').length; i++) s = psy.advance(1);
       const t = evs('tackle')[0];

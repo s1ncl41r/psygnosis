@@ -8,8 +8,9 @@ import { snapshot } from './sim/world.js';
 import { insideBy } from './sim/court.js';
 import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
+import { GIANT_PATCHES_PER_COMPILE, giantPatchReport } from './render/materials/giant.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, audio, soundLog, seed, tables, art }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, audio, soundLog, seed, tables, art, giant }) {
   const hook = {
     seed,
     // The home between rounds (WO8): whether it is showing, which row is chosen (an item id, 'reroll' or
@@ -43,6 +44,20 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
       },
       patches: () => JSON.parse(JSON.stringify(patchReport)),
       patchesPerCompile: PATCHES_PER_COMPILE,
+    } : null,
+    // The giant (WO14), after the last drawn frame: eyes() { shown, eyes: [{ x, y }, { x, y }] } (screen
+    // coordinates -1..1, +y up); patches(): his eye shader patches { compiles, applied, missing }. His mood is
+    // in state().giant; command({ type: 'setGiant', temper, dull, cooldown, auto }) sets it.
+    giant: giant ? {
+      eyes: () => giant.eyes(),
+      // Animate (without drawing) for `seconds` of frames, so the camera catches up with the player and he
+      // settles at his place; then where his eyes land.
+      settle(seconds, fps = 60) {
+        for (let i = 0; i < Math.round(seconds * fps); i++) animateOnly(1 / fps);
+        return giant.eyes();
+      },
+      patches: () => JSON.parse(JSON.stringify(giantPatchReport)),
+      patchesPerCompile: GIANT_PATCHES_PER_COMPILE,
     } : null,
     // A copy of every tuning table, so a check can say "rules.bumperWindup" instead of a number.
     tuning: () => JSON.parse(JSON.stringify(tables)),

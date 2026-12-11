@@ -108,13 +108,18 @@ function peel(W, d, x, y) {
 }
 
 // Slam landing: everything within rules.slamWave is thrown outward and upward.
-export function wave(W, x, y) {
+// opts (WO14, the giant's fist): { radius, magnet: false to ignore Magnet slam, hitStop: seconds }.
+export function wave(W, x, y, opts = {}) {
   const r = W.rules;
   const chaos = W.feel.chaos;
-  hitStop(W, W.feel.hitStop.slamLand);
+  const radius = opts.radius ?? r.slamWave;
+  hitStop(W, opts.hitStop ?? W.feel.hitStop.slamLand);
+  const p = W.player;
   for (const d of W.defenders) {
-    if (!d.latched && Math.hypot(d.x - x, d.y - y) >= r.slamWave) continue;
-    if (d.latched) peel(W, d, x, y);
+    // A hugger clinging on is wherever the player is.
+    const [dx, dy] = d.latched ? [p.x, p.y] : [d.x, d.y];
+    if (Math.hypot(dx - x, dy - y) >= radius) continue;
+    if (d.latched) peel(W, d, p.x, p.y);
     daze(W, d, r.slamDizzy, 'oof');
     fling(W, d, x, y, r.slamThrow / Math.sqrt(d.mass), r.slamUp);
   }
@@ -122,33 +127,35 @@ export function wave(W, x, y) {
     const dx = thing.x - x;
     const dy = thing.y - y;
     const m = Math.hypot(dx, dy) || 1;
-    if (m >= r.slamWave) return;
+    if (m >= radius) return;
     const v = W.physics.read(thing.body);
     W.physics.setVel(thing.body, v.vx + (dx / m) * r.slamKick, v.vy + (dy / m) * r.slamKick, v.vz + r.slamKickUp * chaos);
   };
   // Magnet slam (bought at home, WO8): loose blocks in the wave are pulled toward the player instead.
-  const magnet = owns(W, 'magnetSlam');
+  const magnet = opts.magnet !== false && owns(W, 'magnetSlam');
   const pull = (b) => {
     const dx = x - b.x;
     const dy = y - b.y;
     const m = Math.hypot(dx, dy);
-    if (m >= r.slamWave || m === 0) return;
+    if (m >= radius || m === 0) return;
     const M = r.shop.magnetSlam;
     W.physics.setVel(b.body, (dx / m) * M.pull, (dy / m) * M.pull, M.pullUp);
   };
   if (magnet) W.emit({ type: 'magnet', x, y });
   for (const b of W.blocks) if (b.body !== null) (magnet ? pull : kick)(b);
-  for (const p of W.props) if (!p.fixed) kick(p);
+  for (const q of W.props) if (!q.fixed) kick(q);
 }
 
-// A bumper's charge hits the player.
-export function hurt(W, d) {
+// Something hits the player: a bumper's charge, or (WO14) the giant's fist. src: { id, x, y } (a bumper also has
+// lastWindup, its tell). opts: { damage, knock, up, why } (defaults: a bumper's charge).
+export function hurt(W, src, opts = {}) {
   const r = W.rules;
   const p = W.player;
+  const d = src;
   const carried = W.chain.length;
   // Health counts in the loop ('run') and in endless; never in the sandbox.
   const counts = W.mode !== 'sandbox';
-  if (counts) W.hp -= r.hitDamage;
+  if (counts) W.hp -= opts.damage ?? r.hitDamage;
   W.stats.hits++;
   p.safe = r.hitSafe;
   hitStop(W, W.feel.hitStop.hit);
@@ -158,16 +165,17 @@ export function hurt(W, d) {
   const dx = p.x - d.x;
   const dy = p.y - d.y;
   const m = Math.hypot(dx, dy) || 1;
-  p.vx = (dx / m) * r.hitKnock;
-  p.vy = (dy / m) * r.hitKnock;
-  p.vz = r.hitUp * (0.3 + 0.7 * W.feel.chaos);
+  const knock = opts.knock ?? r.hitKnock;
+  p.vx = (dx / m) * knock;
+  p.vy = (dy / m) * knock;
+  p.vz = (opts.up ?? r.hitUp) * (0.3 + 0.7 * W.feel.chaos);
   p.grounded = false;
   p.planting = false;
   p.airDashLeft = 0;
   cancelDashWindup(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
-  W.emit({ type: 'hit', by: d.id, windup: d.lastWindup, lost, carried, x: p.x, y: p.y });
-  if (counts && W.hp <= 0) W.endRun('charged', carried);
+  W.emit({ type: 'hit', by: d.id, windup: d.lastWindup ?? null, lost, carried, x: p.x, y: p.y });
+  if (counts && W.hp <= 0) W.endRun(opts.why ?? 'charged', carried);
 }
 
 // (WO12) A leaping Leaper swats the player out of the air: driven down, knocked away, the top blocks scatter,

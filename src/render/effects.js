@@ -28,6 +28,9 @@ const WORDS = {
   palDown: () => ['word.palDown', 'danger'],
   // (WO12)
   swat: () => ['word.swat', 'danger'],
+  // (WO14) The giant.
+  giantGift: () => ['word.giantGift', 'plain'],
+  giantSlam: () => ['word.giantSlam', 'danger'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -218,6 +221,18 @@ export function createEffects(scene, mats, looks, wordsLayer) {
           case 'swat':
             burst(B.swat, e.x, e.y, e.z);
             addShake(S.swat);
+            break;
+          // (WO14) The giant: a gift landing, a defender dropped in, his fist.
+          case 'giantGift':
+            burst(B.giantGift, e.x, e.y, 0);
+            break;
+          case 'giantDrop':
+            burst(B.giantDrop, e.x, e.y, 0);
+            break;
+          case 'giantSlam':
+            ring(R.giantSlam, e.x, e.y);
+            burst(B.giantSlam, e.x, e.y, 0);
+            addShake(S.giantSlam);
             break;
           default:
             break;

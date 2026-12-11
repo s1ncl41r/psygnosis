@@ -148,6 +148,7 @@ export const feel = {
     bank: 0.09,
     dunk: 0.16,
     swat: 0.06, // (WO12) a Leaper swats the player down
+    giantSlam: 0.1, // (WO14) the giant's fist hits the court
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -175,5 +176,8 @@ export const feel = {
     airDash: { strong: 0, weak: 0.3, ms: 60 },
     dashCharge: { strong: 0, weak: 0.15, ms: 60 },
     swat: { strong: 0.6, weak: 0.5, ms: 180 },
+    // (WO14) The giant.
+    giantSlam: { strong: 1, weak: 1, ms: 420 },
+    giantGift: { strong: 0.1, weak: 0.35, ms: 120 },
   },
 };

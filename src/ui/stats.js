@@ -5,7 +5,9 @@ import { looks } from '../tuning/looks.js';
 export function statRows(W) {
   const s = W.stats;
   const secs = (v) => t('stats.seconds', { s: v.toFixed(1) });
-  const ended = s.endedBy ? t('stats.endedCharged', { n: s.endedBy.carried }) : t('stats.notEnded');
+  // (WO14) The giant's fist can end a run too.
+  const endedId = s.endedBy?.why === 'giant' ? 'stats.endedGiant' : 'stats.endedCharged';
+  const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried }) : t('stats.notEnded');
   const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
   // The loop (WO8): rounds, both currencies, style banks by move, the buzzer's losses, what was bought.
@@ -47,6 +49,11 @@ export function statRows(W) {
     [t('stats.stolen'), s.stolen],
     [t('stats.expired'), s.expired],
     [t('stats.hits'), s.hits],
+    // (WO14) The giant.
+    [t('stats.giantGifts'), s.giantGifts],
+    [t('stats.giantMeddles'), s.giantMeddles],
+    [t('stats.giantSlams'), s.giantSlams],
+    [t('stats.giantSlammed'), s.giantSlammed],
     [t('stats.endedBy'), ended],
   );
   // (WO10) The movement model at the end of the run, next to the seconds in each state.
