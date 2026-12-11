@@ -4,6 +4,7 @@
 import { daze } from '../actions.js';
 import { steer } from './common.js';
 import { insideBy, outward } from '../court.js';
+import { postOf, steerToPost } from './defence.js';
 
 export function updateBumper(W, d, ctx) {
   const b = W.rules.bumper;
@@ -14,7 +15,10 @@ export function updateBumper(W, d, ctx) {
 
   if (d.st === 'stalk') {
     d.yaw = Math.atan2(dy, dx);
-    steer(W, d, ctx.px, ctx.py, ctx.speed * b.stalkSpeed, b.stalkGrip);
+    // (WO17) Rift rules: it stalks to its post (a lane, or the zone's ring), facing the player.
+    const post = postOf(W, d);
+    if (post) steerToPost(W, d, post, ctx.speed * b.stalkSpeed, b.stalkGrip);
+    else steer(W, d, ctx.px, ctx.py, ctx.speed * b.stalkSpeed, b.stalkGrip);
     if (m < b.windupRange && d.cd <= 0) {
       d.st = 'wind';
       d.tm = W.rules.bumperWindup;

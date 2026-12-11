@@ -40,6 +40,8 @@ export const looks = {
     // (WO14) The board keeps the old steep tilt, so its rows stay laid out as before when the game camera came down.
     camTiltDeg: 55,
     camDistance: 22, lookAt: 1,
+    // (WO17) Where the bounce burst sits, in the row of WO12-WO13 bursts (x).
+    bounceX: -0.6,
     creatureCamDistance: 31, creatureLookAt: -3,
     grid: { z: -8.7, row: 1.45, col: 1.35 },
     skinSwatches: { x: -11.5, z: -5.2, gap: 1.2, radius: 0.4, segments: [32, 16] },
@@ -332,6 +334,8 @@ export const looks = {
     bonk: { count: 6, mat: 'rim', speed: 5, at: 0.6 },
     tackleHit: { count: 8, mat: 'white', speed: 7, at: 0.8 },
     stomp: { count: 6, mat: 'white', speed: 5, at: 0 },
+    // (WO17) A bounce off a head while carrying (Rift rules): a smaller puff than a stomp.
+    bounce: { count: 3, mat: 'white', speed: 3, at: 0 },
     expire: { count: 5, mat: 'rim', speed: 3, at: 0.3 },
     // The loop (WO8).
     lost: { count: 7, mat: 'loot', speed: 4, at: 0 }, // each carried block popping off at the buzzer
@@ -403,5 +407,10 @@ export const looks = {
     pickup: { color: '#e9eaec', size: 18, ttl: 1, up: 1.6 },
     // (WO16) The round's target reached.
     target: { color: '#f2b63c', size: 36, ttl: 1.4, at: 4 },
+    // (WO17) Rift rules: a bank's value toward the target, small and plain for a walk-in, big for a dunk (where
+    // the points word went); "MONSTER!" over a big dunk, above "DUNK!".
+    riftWalk: { color: '#9aa0a8', size: 16, ttl: 1, at: 3 },
+    riftDunk: { color: '#f2b63c', size: 44, ttl: 1.4, at: 3 },
+    monster: { color: '#ff7a45', size: 46, ttl: 1.6, at: 7.8 },
   },
 };

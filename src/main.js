@@ -2,7 +2,8 @@
 // Modes: #artboard (or ?artboard) shows the art board; #dev adds the Dev screen and opens tuning;
 // #momentum turns on the momentum movement test; #giant brings back the shelved giant with his lower camera;
 // #timed plays the shelved timed loop (WO8-WO9) instead of WO16's target rounds;
-// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed);
+// #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
+// hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip);
 // ?mode=run starts in the run (the loop, WO8); ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -37,6 +38,10 @@ const hashWords = new Set(globalThis.location.hash.slice(1).split('+').filter(Bo
 if (hashWords.has('momentum')) feel.moveModel = 'momentum';
 // #timed: the shelved timed loop (WO8-WO9: timer, buzzer, home panel, shop) in place of WO16's target rounds.
 if (hashWords.has('timed')) rules.loop = 'timed';
+// #classic: the WO16 game, without the Rift rules test (WO17).
+if (hashWords.has('classic')) rules.rift.on = false;
+// #grip: the grip movement (WO1-WO9) in place of momentum.
+if (hashWords.has('grip')) feel.moveModel = 'grip';
 // #giant: the shelved giant (WO14, shelved in WO15) back for a look, with the lower camera that shows him.
 if (hashWords.has('giant')) {
   rules.giant.shelved = false;
@@ -70,9 +75,11 @@ function rumbleFor(input, e) {
   const r = feel.rumble;
   const spec = r[e.type];
   if (!spec || typeof spec !== 'object') return;
-  const amount = e.type === 'land' ? Math.min(1, e.speed / r.landFullSpeed) : 1;
+  // (WO17) A Rift dunk grows with its load (e.grow): stronger (the pad caps at full) and longer, up to r.maxMs.
+  const grow = e.grow ?? 1;
+  const amount = (e.type === 'land' ? Math.min(1, e.speed / r.landFullSpeed) : 1) * grow;
   const k = feel.rumbleScale * amount;
-  input.rumble(spec.strong * k, spec.weak * k, spec.ms);
+  input.rumble(spec.strong * k, spec.weak * k, Math.min(r.maxMs, spec.ms * grow));
 }
 
 async function bootGame() {

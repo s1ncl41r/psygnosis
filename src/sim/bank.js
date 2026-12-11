@@ -5,6 +5,7 @@ import { daze, fling, hitStop, peel } from './actions.js';
 import { findBlock, removeBlock, spawnBlock } from './loot.js';
 import { lootOnBank } from './round.js';
 import { styleOnBank } from './style.js';
+import { bankValue, riftOn } from './owned.js';
 
 export function updateStreak(W) {
   if (W.streakLeft <= 0) return;
@@ -36,15 +37,24 @@ function bank(W, dunk, hole) {
   p.airDashLeft = 0;
   W.mult = W.streakLeft > 0 ? W.mult + 1 : 1;
   W.streakLeft = r.streakWindow;
-  const points = n * r.pointsPerBlock * W.mult * (dunk ? r.dunkMultiplier : 1);
+  // (WO17) Rift rules: the bank's value replaces its sphere count for points (no dunk x2: the value carries it).
+  const rift = riftOn(W);
+  const value = bankValue(W, n, dunk);
+  const points = rift
+    ? Math.round(value * r.pointsPerBlock * W.mult)
+    : n * r.pointsPerBlock * W.mult * (dunk ? r.dunkMultiplier : 1);
   W.score += points;
   W.banked += n;
   const s = W.stats;
   s.banks++;
   s.blocksBanked += n;
   s.bestStreak = Math.max(s.bestStreak, W.mult);
+  if (rift) {
+    if (dunk) s.dunkValue = Math.round((s.dunkValue + value) * 10) / 10;
+    else s.walkValue = Math.round((s.walkValue + value) * 10) / 10;
+  }
   // The loop (WO8): loot into the wallet, and the bank's style move (read before the dunk changes the player).
-  lootOnBank(W, n);
+  lootOnBank(W, n, value);
   styleOnBank(W, dunk, n);
   if (dunk) {
     s.dunks++;
@@ -60,16 +70,25 @@ function bank(W, dunk, hole) {
   if (W.options.respawn) for (let i = 0; i < n; i++) spawnBlock(W);
   hitStop(W, dunk ? W.feel.hitStop.dunk : W.feel.hitStop.bank);
   // hx, hy: the hole's centre (where the rings and words go); main: the main hole or the second one.
-  W.emit({ type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y, hx: hole.x, hy: hole.y, main: hole.main });
+  // (WO17) Under Rift rules a dunk's wave grows with the load: reach, daze and (through the reach) the throw.
+  const R = r.rift;
+  const reach = !dunk ? r.bankPulse : rift ? Math.min(R.waveMax, R.waveBase + R.wavePer * n) : r.dunkPulse;
+  const dizzy = r.bankDizzy * (dunk && rift ? 1 + R.dazePer * n : 1);
+  // value: toward the target (one decimal); reach: the wave's reach (the dunk ring grows to it).
+  W.emit({
+    type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y, hx: hole.x, hy: hole.y, main: hole.main,
+    value: Math.round(value * 10) / 10, reach, rift,
+    // (WO17) grow: how much the dunk's shake and rumble grow with the load; big: "MONSTER!" too.
+    grow: dunk && rift ? 1 + R.feelPer * n : 1, big: dunk && rift && n >= R.bigDunk,
+  });
 
   // Throw back defenders near the hole, and anything clinging on.
-  const reach = dunk ? r.dunkPulse : r.bankPulse;
   for (const d of W.defenders) {
     const m = Math.hypot(d.x - hole.x, d.y - hole.y);
     const clinging = d.latched;
     if (!clinging && m >= reach) continue;
     if (clinging) peel(W, d, p.x, p.y);
-    daze(W, d, r.bankDizzy, null);
+    daze(W, d, dizzy, null);
     const horiz = (clinging ? r.bankThrowLatched : r.bankThrow * (1 - m / reach) + r.bankThrowMin) * (dunk ? r.dunkThrowScale : 1);
     fling(W, d, hole.x, hole.y, horiz, dunk ? r.dunkUp : r.bankUp);
   }

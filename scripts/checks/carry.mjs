@@ -4,7 +4,8 @@ import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function carry(game) {
-  const { page, errors } = await openGame(game);
+  // (WO17) The WO16 scoring (blocks x 10 x streak): #classic. Rift rules' scoring is in rift.mjs.
+  const { page, errors } = await openGame(game, { hash: 'classic' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;

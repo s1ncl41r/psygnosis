@@ -8,6 +8,7 @@ import { daze } from '../actions.js';
 import { findBlock, lostForGood, removeBlock, removeBody } from '../loot.js';
 import { hasTwist } from '../owned.js';
 import { nearestExit, steer } from './common.js';
+import { inZone } from './defence.js';
 
 function nearest(W, d, ok) {
   let best = null;
@@ -55,7 +56,9 @@ export function updateGrabber(W, d, ctx) {
     }
   } else {
     const [decoy] = nearest(W, d, (b) => b.decoy && b.state === 'ground');
-    const [target, bd] = decoy ? [decoy, 0] : nearest(W, d, (b) => b.state === 'loose' && b.noPick <= 0 && !b.decoy);
+    // (WO17) Rift rules, the player empty-handed (the zone): grabbers race the player to ground spheres too.
+    const zone = inZone(W);
+    const [target, bd] = decoy ? [decoy, 0] : nearest(W, d, (b) => !b.decoy && ((b.state === 'loose' && b.noPick <= 0) || (zone && b.state === 'ground')));
     if (!decoy && bd > g.blockSightRange && W.chain.length) {
       const dist = steer(W, d, ctx.px, ctx.py, ctx.speed * g.chaseSpeed * fast, g.grip);
       if (dist < d.r + p.radius + g.stealReach && d.cd <= 0) {

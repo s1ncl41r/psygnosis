@@ -55,6 +55,10 @@ export default async function tuning(game) {
     // (WO16) Loot 1 (sphere size), Target 2, Pick 2, Pickups 4.
     const wo16 = ['lootRadius', 'target.first', 'target.perRound', 'pick.mutations', 'pick.heal', 'pickups.every.0',
       'pickups.every.1', 'pickups.max', 'pickups.life'];
+    // (WO17) The Rift group: 12 sliders (and its on/off checkbox).
+    const wo17 = ['walkValue', 'loadBonus', 'rimPost', 'laneAt', 'laneSpread', 'trapBack', 'zoneRing', 'react', 'waveBase',
+      'wavePer', 'target.first', 'target.perRound'].map((k) => 'rift.' + k);
+    const riftBox = await page.$$eval('#tune input[type=checkbox][data-table="rules"][data-key="rift.on"]', (els) => els.length);
 
     // (WO10) The Momentum movement checkbox: off sets feel.moveModel to 'grip', on back to 'momentum' (the default
     // since after WO15).
@@ -106,9 +110,10 @@ export default async function tuning(game) {
     // WO10's Momentum (test) group: 8 sliders, and its checkbox; WO11 adds 2 (cut speed loss, line-up angle).
     // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
     // WO14: Camera tilt in View. (WO14's Giant group, 8 sliders and a checkbox, is hidden while he is shelved, WO15.)
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + loop + wo16.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt, ${loop} in Loop and ${wo16.length} from WO16`);
-    for (const key of wo16) expect(sliders.some((s) => s.name === 'rules.' + key), `no slider for rules.${key}`);
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + loop + wo16.length + wo17.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    for (const key of [...wo16, ...wo17]) expect(sliders.some((s) => s.name === 'rules.' + key), `no slider for rules.${key}`);
+    expect(riftBox === 1, `${riftBox} Rift on/off checkboxes, want 1`);
     for (const key of ['round.time', 'shop.pal.price', 'shop.draft.offer']) {
       expect(!sliders.some((s) => s.name === 'rules.' + key), `the timed loop's rules.${key} still shows in the target loop`);
     }

@@ -4,10 +4,18 @@
 import { daze, scatter, unlatch } from '../actions.js';
 import { steer } from './common.js';
 import { owns } from '../owned.js';
+import { postOf, steerToPost } from './defence.js';
 
 export function updateHugger(W, d, ctx) {
   const h = W.rules.hugger;
-  steer(W, d, ctx.px + ctx.pvx * h.lead, ctx.py + ctx.pvy * h.lead, ctx.speed * h.walkSpeed, h.grip);
+  // (WO17) Rift rules: it walks to its post (the trap behind the player, or the zone's ring) until the player
+  // is within rift.trapClose, then goes for them as before.
+  const post = postOf(W, d);
+  if (post && Math.hypot(ctx.px - d.x, ctx.py - d.y) > W.rules.rift.trapClose) {
+    steerToPost(W, d, post, ctx.speed * h.walkSpeed, h.grip);
+  } else {
+    steer(W, d, ctx.px + ctx.pvx * h.lead, ctx.py + ctx.pvy * h.lead, ctx.speed * h.walkSpeed, h.grip);
+  }
   d.yaw = Math.atan2(ctx.py - d.y, ctx.px - d.x);
 }
 

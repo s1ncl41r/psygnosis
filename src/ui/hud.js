@@ -79,9 +79,12 @@ export function createHud(stage, looks) {
   let pips = -1;
   let last = '';
 
-  const cooldown = (node, name, keys, left) => {
-    node.innerHTML = `<b>${name}</b> ${keys} &nbsp; ${left > 0 ? t('hud.seconds', { s: left.toFixed(1) }) : t('hud.ready')}`;
-    node.style.opacity = left > 0 ? '0.45' : '1';
+  // carrying: (WO17) disarmed by Rift rules, the line says "carrying" in place of "ready" (the dash only dodges,
+  // the slam is denied).
+  const cooldown = (node, name, keys, left, carrying = false) => {
+    const state = left > 0 ? t('hud.seconds', { s: left.toFixed(1) }) : carrying ? t('hud.carrying') : t('hud.ready');
+    node.innerHTML = `<b>${name}</b> ${keys} &nbsp; ${state}`;
+    node.style.opacity = left > 0 || carrying ? '0.45' : '1';
   };
 
   const timer = $('hudTimer');
@@ -101,7 +104,7 @@ export function createHud(stage, looks) {
       const p = W.player;
       const run = W.run;
       const effects = Object.keys(W.effects).filter((k) => W.effects[k] > 0);
-      const key = [W.score, W.mult, W.chain.length, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+      const key = [W.score, W.mult, W.chain.length, !!W.rules.rift?.on, W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
         effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
         run ? [run.round, Math.ceil(run.timeLeft ?? 0), run.phase, run.banked, run.target, run.wallet.loot, run.wallet.style, run.twists.join('+')].join(',') : ''].join('|');
@@ -130,7 +133,9 @@ export function createHud(stage, looks) {
       if (run && target) {
         $('hudRound').textContent = t('hud.round', { n: run.round });
         const banked = Math.min(run.banked, run.target);
-        $('hudTarget').textContent = t('hud.target', { banked, target: run.target });
+        // (WO17) Under Rift rules the target is in bank value: one decimal.
+        const shown = W.rules.rift?.on ? banked.toFixed(1) : banked;
+        $('hudTarget').textContent = t('hud.target', { banked: shown, target: run.target });
         $('hudTargetFill').style.width = (100 * banked) / run.target + '%';
       } else if (run) {
         $('hudRound').textContent = t('hud.round', { n: run.round });
@@ -165,8 +170,9 @@ export function createHud(stage, looks) {
       }
       [...pipBox.children].forEach((pip, i) => pip.classList.toggle('on', i < W.hp));
       $('hudHealthLbl').textContent = health ? t('hud.health') : t('hud.sandbox');
-      cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown);
-      cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown);
+      const disarmedNow = !!W.rules.rift?.on && W.chain.length > 0;
+      cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown, disarmedNow);
+      cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown, disarmedNow);
     },
   };
 }

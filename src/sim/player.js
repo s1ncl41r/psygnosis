@@ -6,7 +6,7 @@
 import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
-import { effectOn, playerGravityScale } from './owned.js';
+import { disarmed, effectOn, playerGravityScale } from './owned.js';
 
 // windup (WO13): the short charge between the dash press and the tackle.
 export const PHASE = Object.freeze({ none: 'none', windup: 'windup', tackle: 'tackle', slide: 'slide' });
@@ -173,6 +173,11 @@ function pressDash(W, p, move) {
 // The slam button (WO12): the slam in the air (cancelling an air dash), denied on the ground.
 function pressSlam(W, p) {
   const { feel } = W;
+  // (WO17) Disarmed by Rift rules (carrying): no slam. (A slam-dunk still counts: you're empty after the dunk.)
+  if (disarmed(W)) {
+    W.emit({ type: 'denied', action: 'slam', why: 'carrying' });
+    return;
+  }
   if (p.grounded || p.phase !== PHASE.none || p.slamming || p.slamCooldown > 0 || p.z <= feel.slamMinHeight) {
     W.emit({ type: 'denied', action: 'slam' });
     return;

@@ -61,6 +61,11 @@ const EVENT_SOUNDS = {
   pickupTaken: (e, s) => (e.kind === 'health' ? ['pickupHealth'] : e.kind === 'stamina' ? ['pickupStamina'] : ['pickupFun', s.pickupArp]),
   effectEnd: () => ['effectEnd'],
   pickupGone: () => ['pickupGone'],
+  // (WO17) Rift rules.
+  defenceSet: () => ['defenceSet'],
+  disarmed: () => ['disarmed'],
+  armed: () => ['armed'],
+  bounce: () => ['bounce'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

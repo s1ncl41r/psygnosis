@@ -31,8 +31,9 @@ export function startDefenders(rules, round) {
 }
 
 // (WO16) Round n's target: spheres to bank this round.
+// (WO17) Under Rift rules the target is in bank value, from rules.rift.target.
 export function targetFor(rules, n) {
-  const T = rules.target;
+  const T = rules.rift?.on ? rules.rift.target : rules.target;
   return Math.min(T.max, T.first + (n - 1) * T.perRound);
 }
 
@@ -241,10 +242,12 @@ export function reroll(W) {
 }
 
 // A loot bank adds to the wallet (the style comes from src/sim/style.js).
-export function lootOnBank(W, n) {
+// value: (WO17) the bank's value toward the target (the sphere count without Rift rules).
+export function lootOnBank(W, n, value = n) {
   if (!W.run) return;
-  // (WO16) Toward this round's target (the target loop checks it at the end of the step).
-  if (W.run.phase === 'play') W.run.banked += n;
+  // (WO16) Toward this round's target (the target loop checks it at the end of the step). Kept to one decimal,
+  // as the HUD shows it, so 0.25 x 4 counts as exactly 1.0.
+  if (W.run.phase === 'play') W.run.banked = Math.round((W.run.banked + value) * 10) / 10;
   W.run.wallet.loot += n;
   W.run.roundLog.loot += n;
   W.run.roundLog.banks++;

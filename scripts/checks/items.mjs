@@ -14,7 +14,8 @@ import { DRIVE } from '../lib/drive.mjs';
 export default async function items(game) {
   // (WO16) The timed loop is shelved: it buys these items at home, so it runs on #timed. The target loop applies
   // the same items through the pick (target.mjs).
-  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed' });
+  // (WO17) #classic too: the second hole's bank is checked in WO16 points.
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'timed+classic' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;

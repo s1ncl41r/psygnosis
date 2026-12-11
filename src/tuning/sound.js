@@ -172,6 +172,15 @@ export const sound = {
     pickupFun: [{ arp: 4, gap: 0.05, d: 0.12, wave: 'square', vol: 0.07 }], // magnet, moon, bowling, freeze
     effectEnd: [{ tone: 500, d: 0.2, wave: 'triangle', vol: 0.08, slide: 0.5 }],
     pickupGone: [{ noise: 0.06, vol: 0.06, freq: 2500 }],
+    // (WO17) Rift rules: the defence setting (a two-blip whistle), being disarmed and armed again, a bounce off a
+    // head while carrying.
+    defenceSet: [
+      { tone: 1800, d: 0.18, wave: 'sine', vol: 0.08, slide: 0.95 },
+      { tone: 1800, d: 0.12, wave: 'sine', vol: 0.07, slide: 0.95, delay: 0.2 },
+    ],
+    disarmed: [{ tone: 240, d: 0.1, wave: 'triangle', vol: 0.06, slide: 0.8 }],
+    armed: [{ tone: 300, d: 0.1, wave: 'triangle', vol: 0.06, slide: 1.4 }],
+    bounce: [{ tone: 520, d: 0.08, wave: 'sine', vol: 0.08, slide: 1.6 }],
   },
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,

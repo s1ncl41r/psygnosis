@@ -48,6 +48,10 @@ export function statRows(W) {
     const taken = Object.entries(s.pickups).filter(([, n]) => n > 0).map(([k, n]) => `${t(`pickup.${k}.name`)} ${n}`);
     rows.push([t('stats.pickups'), taken.length ? taken.join(', ') : t('stats.boughtNone')], [t('stats.bowled'), s.bowled]);
   }
+  // (WO17) Rift rules: target value from dunks and from walk-ins, and bounces off heads while carrying.
+  if (W.rules.rift?.on) {
+    rows.push([t('stats.dunkValue'), s.dunkValue.toFixed(1)], [t('stats.walkValue'), s.walkValue.toFixed(1)], [t('stats.bounces'), s.bounces]);
+  }
   rows.push(
     [t('stats.score'), W.score],
     [t('stats.time'), secs(s.time)],

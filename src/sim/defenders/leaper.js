@@ -7,6 +7,7 @@
 
 import { freezeScale, steer } from './common.js';
 import { playerGravityScale } from '../owned.js';
+import { postOf, steerToPost } from './defence.js';
 
 export const LEAPER_STATES = ['prowl', 'coiled', 'leap', 'recover'];
 
@@ -33,8 +34,11 @@ export function updateLeaper(W, d, ctx) {
 
   if (d.st === 'prowl') {
     d.yaw = Math.atan2(dy, dx);
-    // The spot on a ring keepAt round the player, on the Leaper's side.
-    steer(W, d, ctx.px - (dx / m) * L.keepAt, ctx.py - (dy / m) * L.keepAt, ctx.speed * L.prowlSpeed, L.grip);
+    // The spot on a ring keepAt round the player, on the Leaper's side; (WO17) under Rift rules, its post
+    // (the rim, or the zone's ring).
+    const post = postOf(W, d);
+    if (post) steerToPost(W, d, post, ctx.speed * L.prowlSpeed, L.grip);
+    else steer(W, d, ctx.px - (dx / m) * L.keepAt, ctx.py - (dy / m) * L.keepAt, ctx.speed * L.prowlSpeed, L.grip);
     if (m < L.coilRange && d.cd <= 0 && p.grounded && groundedNow(W, d)) {
       d.st = 'coiled';
       d.tm = 0;

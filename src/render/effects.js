@@ -132,17 +132,26 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             sv += sq.stompKick;
             burst(B.stomp, e.x, e.y, e.z);
             break;
+          // (WO17) A bounce off a head while carrying: the stomp's squash, a smaller puff, nothing dazed.
+          case 'bounce':
+            sv += sq.stompKick;
+            burst(B.bounce, e.x, e.y, e.z);
+            break;
           case 'bank':
           case 'dunk': {
             // At the hole banked in (WO9: it can move, and there can be a second one).
             const dunk = e.type === 'dunk';
             const hx = e.hx ?? 0;
             const hy = e.hy ?? 0;
-            ring(dunk ? R.dunk : R.bank, hx, hy);
+            // (WO17) Rift rules: the dunk ring grows to the wave's reach, and the shake by e.grow.
+            ring(dunk && e.rift ? { ...R.dunk, to: e.reach } : dunk ? R.dunk : R.bank, hx, hy);
             if (dunk) ring(R.dunkInner, hx, hy);
             burst(dunk ? B.dunk : B.bank, hx, hy, 0, e.n);
-            addShake((dunk ? S.dunk : S.bank) + e.n * S.perBlock);
-            say('word.points', 'points', hx, hy, 0, { n: e.points });
+            addShake(((dunk ? S.dunk : S.bank) + e.n * S.perBlock) * (e.grow ?? 1));
+            // (WO17) Rift rules: the bank's value toward the target, small and plain for a walk-in, big for a dunk.
+            if (e.rift) say('word.value', dunk ? 'riftDunk' : 'riftWalk', hx, hy, 0, { n: e.value.toFixed(1) });
+            else say('word.points', 'points', hx, hy, 0, { n: e.points });
+            if (e.big) say('word.bigDunk', 'monster', hx, hy, 0);
             if (e.streak > 1) say('word.streak', 'streak', hx, hy, 0, { n: e.streak });
             lastHole = [hx, hy];
             if (dunk) {

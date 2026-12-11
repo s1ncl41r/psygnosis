@@ -3,7 +3,8 @@ import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function dunk(game) {
-  const { page, errors } = await openGame(game);
+  // (WO17) The WO16 dunk (double points): #classic. Rift rules' dunk value and wave are in rift.mjs.
+  const { page, errors } = await openGame(game, { hash: 'classic' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;

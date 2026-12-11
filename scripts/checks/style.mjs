@@ -4,7 +4,9 @@ import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
 export default async function style(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  // (WO17) #classic: style's score is checked against WO16's plain points (and slam-dunks are pressed while
+  // carrying the next load).
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'classic' });
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;

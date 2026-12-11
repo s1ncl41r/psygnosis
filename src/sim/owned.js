@@ -23,6 +23,18 @@ export const effectOn = (W, kind) => (W.effects?.[kind] ?? 0) > 0;
 // (WO16) The player's share of gravity: the moon pickup lowers it.
 export const playerGravityScale = (W) => (effectOn(W, 'moon') ? W.rules.pickups.moon.gravity : 1);
 
+// (WO17) Rift rules: whether they're on, and whether the player is disarmed by them (carrying anything).
+export const riftOn = (W) => !!W.rules.rift?.on;
+export const disarmed = (W) => riftOn(W) && W.chain.length > 0;
+
+// (WO17) A bank's value under Rift rules: a walk-in's spheres are worth walkValue each; a dunk of n is worth
+// n x (1 + loadBonus x (n - 1)). Without Rift, the sphere count.
+export function bankValue(W, n, dunk) {
+  if (!riftOn(W)) return n;
+  const R = W.rules.rift;
+  return dunk ? n * (1 + R.loadBonus * (n - 1)) : n * R.walkValue;
+}
+
 // Whether twist id is in force this round.
 export const hasTwist = (W, id) => !!W.run?.twists.includes(id);
 

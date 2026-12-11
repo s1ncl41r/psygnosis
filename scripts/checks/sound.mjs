@@ -19,6 +19,8 @@ const IDS = [
   'giantHum', 'giantLaugh', 'giantGrowl', 'giantReach', 'giantGift', 'giantSlam',
   // WO16 (the target, the pick, pickups: health, stamina and the four fun kinds each have their own)
   'targetReached', 'orbsAppear', 'picked', 'pickGone', 'pickupHealth', 'pickupStamina', 'pickupFun', 'effectEnd', 'pickupGone',
+  // WO17 (Rift rules: the defence's whistle, disarmed and armed, a bounce off a head while carrying)
+  'defenceSet', 'disarmed', 'armed', 'bounce',
 ];
 
 export default async function sound(game) {

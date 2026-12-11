@@ -17,7 +17,8 @@ export const feel = {
 
   // Movement model on the ground (WO10): 'momentum' (the default since Sinclair's call after WO15: speed builds
   // and bleeds off, turns curve, reversing plants the feet first) or 'grip' (WO1-WO15's default: velocity eases
-  // toward the stick at groundGrip; the tuning panel's checkbox switches back to it).
+  // toward the stick at groundGrip; the tuning panel's checkbox or #grip switches back to it). (WO17) Momentum is
+  // part of the Rift rules test: committing to a line matters.
   moveModel: 'momentum',
   // The momentum model's numbers (used only when moveModel is 'momentum'; air, tackle, slide, slam unchanged).
   momentum: {
@@ -185,5 +186,8 @@ export const feel = {
     targetReached: { strong: 0.5, weak: 0.8, ms: 300 },
     picked: { strong: 0.2, weak: 0.5, ms: 140 },
     pickupTaken: { strong: 0.1, weak: 0.3, ms: 80 },
+    // (WO17) Rift rules: the defence setting (a light tick). A big dunk's rumble grows longer, up to maxMs.
+    defenceSet: { strong: 0, weak: 0.2, ms: 60 },
+    maxMs: 600,
   },
 };

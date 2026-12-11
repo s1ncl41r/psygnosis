@@ -2,7 +2,7 @@
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
 import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, wave } from './actions.js';
-import { effectOn, ownedCount, owns } from './owned.js';
+import { disarmed, effectOn, ownedCount, owns } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -54,7 +54,8 @@ export function updateContacts(W, actions) {
     const pd = dist3(a, pc);
     const flat = Math.hypot(a.x - p.x, a.y - p.y);
 
-    if (p.phase === 'tackle' && pd < a.r + p.radius + r.tackleHitReach && !p.hitThisTackle.includes(a.id)) {
+    // (WO17) Disarmed (carrying, Rift rules), the dash is only a dodge: it hits nothing.
+    if (p.phase === 'tackle' && !disarmed(W) && pd < a.r + p.radius + r.tackleHitReach && !p.hitThisTackle.includes(a.id)) {
       tackleHit(W, a, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
       continue;
     }
@@ -79,11 +80,19 @@ export function updateContacts(W, actions) {
         W.emit({ type: 'slamLand', speed: -p.vz, x: p.x, y: p.y, on: a.id });
         wave(W, p.x, p.y);
       } else {
-        W.stats.stomps++;
-        p.sinceStomp = 0;
-        daze(W, a, r.stompDizzy, 'squish');
-        a.vz = -r.stompPush;
-        W.physics.setVel(a.body, a.vx, a.vy, a.vz);
+        // (WO17) Disarmed, a stomp is only a bounce (a dodge): the defender isn't dazed or pushed, and it isn't
+        // counted as a stomp. The player still bounces as from a stomp.
+        const bounceOnly = disarmed(W);
+        if (bounceOnly) {
+          W.stats.bounces++;
+          W.emit({ type: 'bounce', id: a.id, x: a.x, y: a.y, z: a.z + a.r });
+        } else {
+          W.stats.stomps++;
+          p.sinceStomp = 0;
+          daze(W, a, r.stompDizzy, 'squish');
+          a.vz = -r.stompPush;
+          W.physics.setVel(a.body, a.vx, a.vy, a.vz);
+        }
         // Springy stomp (WO9): a held-jump stomp bounces higher, and gives back the double jump.
         const springy = owns(W, 'springyStomp');
         const held = springy ? r.shop.springyStomp.bounceHeld : r.stompBounceHeld;
@@ -93,7 +102,7 @@ export function updateContacts(W, actions) {
         p.jumping = false;
         p.grounded = false;
         W.physics.setVel(p.body, p.vx, p.vy, p.vz);
-        W.emit({ type: 'stomp', id: a.id, x: a.x, y: a.y, z: a.z + a.r });
+        if (!bounceOnly) W.emit({ type: 'stomp', id: a.id, x: a.x, y: a.y, z: a.z + a.r });
       }
       continue;
     }

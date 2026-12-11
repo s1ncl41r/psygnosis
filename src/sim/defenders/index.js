@@ -8,6 +8,7 @@ import { updateGrabber } from './grabber.js';
 import { updateClinging, updateHugger } from './hugger.js';
 import { updateLeaper } from './leaper.js';
 import { defenderSpeed, nearestExit, steer } from './common.js';
+import { updateDefence } from './defence.js';
 import { trampolineUnder } from '../props.js';
 import { hasTwist } from '../owned.js';
 
@@ -77,6 +78,8 @@ export function removeDefender(W, d) {
 
 // Before the physics step.
 export function updateDefenders(W) {
+  // (WO17) Rift rules: the defence's stance and every defender's post, before anyone moves.
+  updateDefence(W);
   const p = W.player;
   const ctx = { px: p.x, py: p.y, pvx: p.vx, pvy: p.vy, speed: defenderSpeed(W) };
   const dt = W.dt;

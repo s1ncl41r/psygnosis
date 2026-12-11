@@ -60,6 +60,22 @@ const GROUPS = [
     ['tune.streakWindow', 'rules', 'streakWindow', 3, 20, 1],
     ['tune.weightPerBlock', 'rules', 'weightPerBlock', 0, 0.06, 0.005],
   ]],
+  // (WO17) The Rift rules test.
+  ['tune.rift', [
+    ['tune.riftOn', 'rules', 'rift.on', { off: false, on: true }],
+    ['tune.riftWalkValue', 'rules', 'rift.walkValue', 0, 1, 0.05],
+    ['tune.riftLoadBonus', 'rules', 'rift.loadBonus', 0, 0.5, 0.01],
+    ['tune.riftRimPost', 'rules', 'rift.rimPost', 1, 5, 0.1],
+    ['tune.riftLaneAt', 'rules', 'rift.laneAt', 0.2, 0.9, 0.05],
+    ['tune.riftLaneSpread', 'rules', 'rift.laneSpread', 1, 5, 0.1],
+    ['tune.riftTrapBack', 'rules', 'rift.trapBack', 1, 6, 0.1],
+    ['tune.riftZoneRing', 'rules', 'rift.zoneRing', 3, 9, 0.1],
+    ['tune.riftReact', 'rules', 'rift.react', 0, 1, 0.05],
+    ['tune.riftWaveBase', 'rules', 'rift.waveBase', 2, 10, 0.1],
+    ['tune.riftWavePer', 'rules', 'rift.wavePer', 0, 3, 0.1],
+    ['tune.riftTargetFirst', 'rules', 'rift.target.first', 4, 40, 1],
+    ['tune.riftTargetPerRound', 'rules', 'rift.target.perRound', 0, 15, 1],
+  ]],
   // (WO16) Loot spheres' size; the target loop's targets and pick; pickups.
   ['tune.loot', [
     ['tune.lootRadius', 'rules', 'lootRadius', 0.15, 0.4, 0.01],

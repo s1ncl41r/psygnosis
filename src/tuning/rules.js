@@ -10,6 +10,38 @@ export const rules = {
   exitCount: 4, // spaced evenly round the rim...
   exitFirstAngle: 45, // ...starting here (degrees from +x toward +y): where the old corners were
 
+  // --- Rift rules (WO17) ---
+  // A test: the trip to the hole becomes a contest. Carrying disarms you (the dash only dodges, no slam, stomps
+  // only bounce); defenders take posts round the hole instead of all chasing you; walk-ins barely count, dunks
+  // count more the bigger the load; the dunk's wave grows with the load. `on: false` is the WO16 game (#classic).
+  rift: {
+    on: true,
+    // The defence (src/sim/defenders/defence.js). H: the hole the player is nearest; P: the player.
+    react: 0.35, // seconds a defender keeps heading to its old post after the stance changes (a readable beat)
+    rimPost: 2.2, // Leaper (rim protector): this far from H toward P...
+    rimSpread: 50, // ...a second Leaper this many degrees to the side, further ones alternating
+    laneAt: 0.55, // Bumper (lane): this share of the way from H to P...
+    laneSpread: 2.4, // ...the first in the middle, then this far to each side, then twice it
+    trapBack: 3, // Hugger (the trap): this far behind the player, on the far side from H...
+    trapClose: 3.5, // ...and within this of the player it goes for you as before
+    zoneRing: 5, // empty-handed: bumpers, Leapers and huggers spread on a ring this far round H
+    postGap: 1.4, // two posts are kept at least this far apart
+    postEdge: 0.5, // posts stay this far inside the court, beyond the defender's radius
+    arrive: 1.5, // a defender slows as it comes within this of its post (so it settles, not orbits)
+    setHop: 3.5, // the small hop (upward speed) each idle defender gives as the defence sets
+    // Scoring: a bank's value replaces its sphere count, for the round's target and the points.
+    walkValue: 0.25, // a walk-in or dash-in: each sphere is worth this
+    loadBonus: 0.15, // a dunk of n: n x (1 + loadBonus x (n - 1)). 3 -> 3.9, 6 -> 10.5, 10 -> 23.5
+    target: { first: 16, perRound: 5, max: 70 }, // round targets, in value, in place of rules.target
+    // The dunk's wave: reach = min(waveMax, waveBase + wavePer x n); daze = bankDizzy x (1 + dazePer x n).
+    waveBase: 5,
+    wavePer: 1.2,
+    waveMax: 18,
+    dazePer: 0.12,
+    feelPer: 0.06, // the dunk's shake and rumble grow by this share per sphere, up to their max
+    bigDunk: 8, // a dunk of this many spheres or more also shows "MONSTER!"
+  },
+
   // --- Loot ---
   lootCount: 17, // (WO3: 14; WO12: 17 for the bigger court) blocks on the court at the start
   // (WO16) Loot is glass spheres of this radius. lootHalf is the shelved box size (WO3-WO15 blocks).

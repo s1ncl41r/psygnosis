@@ -20,6 +20,7 @@ import { makeHoles, updateHoles } from './holes.js';
 import { palContacts, settlePals, updatePals } from './pal.js';
 import { forceAct, newGiant, updateGiant } from './giant.js';
 import { PICKUP_KINDS, dropPickup, resetPickupClock, spawnPickup, updatePickups } from './pickups.js';
+import { disarmed, riftOn } from './owned.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes).
 export const MODES = ['sandbox', 'run', 'endless'];
@@ -70,6 +71,10 @@ export function newStats(mode) {
     heals: 0,
     pickups: Object.fromEntries(PICKUP_KINDS.map((k) => [k, 0])),
     bowled: 0,
+    // (WO17) Rift rules: target value from dunks and from walk-ins; bounces off heads while carrying.
+    dunkValue: 0,
+    walkValue: 0,
+    bounces: 0,
     endedBy: null,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
@@ -144,6 +149,10 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     events: [],
     commands: [],
     stats: newStats(mode),
+    // (WO17) Whether the player carried anything at the end of the last step (for the armed/disarmed events), and
+    // the defence's stance and posts (src/sim/defenders/defence.js).
+    wasCarrying: false,
+    defence: { stance: 'zone', pending: null, t: 0, posts: new Map() },
   };
   W.emit = (e) => W.events.push({ ...e, tick: W.tick });
   W.endRun = (why, carried) => {
@@ -155,7 +164,10 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     W.stats.jumps++;
     for (const q of W.defenders) if (q.latched) q.tm -= rules.hugger.jumpShortens;
   };
-  W.onTackleStart = () => throwOffClinging(W);
+  // (WO17) Disarmed by Rift rules (carrying), a tackle is only a dodge: nothing clinging is thrown off.
+  W.onTackleStart = () => {
+    if (!disarmed(W)) throwOffClinging(W);
+  };
   // (WO16) The pick and the next round put the player back at the start (src/sim/round.js).
   W.resetPlayer = resetPlayer;
   W.holes = makeHoles(W);
@@ -344,6 +356,10 @@ export function stepWorld(W, actions) {
     updateStyle(W);
     updateRound(W);
   }
+  // (WO17) Rift rules: the first sphere picked up disarms the player; a bank, or losing the last one, arms them.
+  const carrying = W.chain.length > 0;
+  if (riftOn(W) && carrying !== W.wasCarrying) W.emit({ type: carrying ? 'disarmed' : 'armed', x: W.player.x, y: W.player.y });
+  W.wasCarrying = carrying;
   // (WO14) Last: the giant, with everything that happened this step.
   updateGiant(W, W.events.slice(mark), true);
   W.tick++;
@@ -398,6 +414,9 @@ export function snapshot(W) {
     })),
     pals: W.pals.map((q) => ({ ...pos(q), st: q.st, target: q.target, dizzy: q.dizzy, cd: q.cd })),
     holes: W.holes.map((h) => ({ ...h })),
+    // (WO17) Rift rules: whether the player is disarmed (carrying), and the defence's stance and posts.
+    disarmed: disarmed(W),
+    defence: { stance: W.defence.stance, posts: [...W.defence.posts].map(([id, q]) => ({ id, x: q.x, y: q.y })) },
     // (WO16) Pickups on the court and the effects running.
     pickups: W.pickups.map((q) => ({ ...q })),
     effects: { ...W.effects },

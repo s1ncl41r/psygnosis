@@ -15,7 +15,7 @@ const SHELVED = ['trampoline', 'wall', 'overtime', 'patchUp'];
 // PICKS pick phases in a row (each round ended at once; the heal taken each time, so the mutation pool stays
 // full). Returns every offer, in order.
 async function offers(game) {
-  const { page, errors } = await openGame(game, { mode: 'run' });
+  const { page, errors } = await openGame(game, { mode: 'run', hash: 'classic' });
   try {
     const r = await page.evaluate(([DRIVE, n]) => {
       const psy = globalThis.__psy;
@@ -41,7 +41,8 @@ async function offers(game) {
 
 export default async function target(game) {
   // The default court, so each round brings its defenders (health set high, so none of them ends the run).
-  const { page, errors } = await openGame(game, { mode: 'run', scene: 'default' });
+  // (WO17) Every page here is #classic: WO16's targets count spheres (Rift rules count value: rift.mjs).
+  const { page, errors } = await openGame(game, { mode: 'run', scene: 'default', hash: 'classic' });
   let r;
   try {
     r = await page.evaluate((DRIVE) => {
@@ -106,7 +107,7 @@ export default async function target(game) {
   expect(r.defs2 > r.defs1, `round 2 started with ${r.defs2} defenders, round 1 with ${r.defs1}: want more`);
 
   // The heal: from 2 below max it heals rules.pick.heal; at full it does nothing.
-  const h = await openGame(game, { mode: 'run' });
+  const h = await openGame(game, { mode: 'run', hash: 'classic' });
   let H;
   try {
     H = await h.page.evaluate((DRIVE) => {
@@ -135,7 +136,7 @@ export default async function target(game) {
   expect(H.heals === 2, `stats counted ${H.heals} heals, want 2`);
 
   // Death mid-round ends the run.
-  const d = await openGame(game, { mode: 'run' });
+  const d = await openGame(game, { mode: 'run', hash: 'classic' });
   let D;
   try {
     D = await d.page.evaluate(() => {
