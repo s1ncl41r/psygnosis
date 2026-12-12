@@ -86,6 +86,7 @@ export function animate(c, pose, dt, time, camera) {
 
   const speed = Math.hypot(pose.vx, pose.vz);
   const moving = speed > T.walkSpeedMin && pose.grounded && !pose.tumble;
+  const standing = speed <= T.walkSpeedMin && pose.grounded && !pose.tumble; // (WO32)
   c.heading = pose.heading;
   c.vx = pose.vx;
   c.vz = pose.vz;
@@ -244,7 +245,7 @@ export function animate(c, pose, dt, time, camera) {
       if (l.step < 0) {
         l.foot.y = Math.max(c.groundY, l.foot.y - dt * L.settle);
         footToAnkle(c, l, L, fwd, v2, v3);
-        const stretched = v3.distanceTo(hip) > L.maxStretchOfReach * reach;
+        const stretched = v3.distanceTo(hip) > L.maxStretchOfReach * reach && (!standing || L.stretchStepsStanding);
         const trail = Math.hypot(l.foot.x - home.x, l.foot.z - home.z);
         if (stretched || trail > stride * (stepping[1 - l.g] > 0 ? L.otherWait : 1)) {
           l.step = 0;
@@ -267,7 +268,8 @@ export function animate(c, pose, dt, time, camera) {
     v1.subVectors(v3, hip);
     // No straight-locked legs: when the body stands taller than the legs reach (the squash spring stretching
     // the player, a hop's first frame), the foot lifts toward the hip rather than locking the leg straight.
-    const lim = L.maxStretchOfReach * reach;
+    // (WO32) A planted foot standing still stays on the court up to standOverReach past the limit.
+    const lim = (L.maxStretchOfReach + (standing && l.step < 0 && !L.stretchStepsStanding ? L.standOverReach : 0)) * reach;
     const over = v1.length();
     let lifted = false;
     if (over > lim && !(c.tumble > 0 && pose.tumble)) {

@@ -51,9 +51,6 @@
   - For playing: whether the old court's dark violet reads well under the studio light, whether 0.4 of the squash is still enough for a landing or stomp to read, and whether the dash reads as fast without the smear.
 - Touch hurts in the arena (WO25): arena.mjs proves each creature's touch costs 1, grabbers scavenge, a swarm is one hit and bumpers hunt. Only playing shows whether the arena is now too punishing with 5 health, and whether the touch rings on everything read in a crowd.
 - The generated player model in play (WO30): playerModel.mjs proves the planted feet stay on the court (within 0.7 cm) and the ankles reach their targets while walking and running. Untested by a check, for playing: the jump, the tackle and slide dive, the air dash, a tumble, the slam, carrying, a hit, the stalks' springs (speed pull, landing and jump kicks, idle sway, standing up on hit and scare, leaning forward on windup and lunge), the lids at rest and in each expression, the blink, and the live switch in the View group. The art board shows it standing (it takes about 40 s to appear there in the check browser's software drawing). Frame cost of moving about 2,000 points a frame is unmeasured.
-- The model's dash lean and squash (WO31, small, no checks run):
-  - The model's feet stay planted through the dash, the slide and the wind-up, with the WO31 groups (playerModel.mjs covers walking and running only; run it too).
-  - The gummy player's dash is unchanged (the change is only in model.js; nothing compared it).
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -62,7 +59,7 @@
   - The WO14 notes under "For Sinclair" (his row on screen, how rarely he gets delighted or furious, the look changes from the study, his reactions) still stand.
 
 ## For Sinclair
-- The player's feet tap in place while it stands still (found in WO30; it was there before, on the gummy player too). Standing, its legs sit at 0.90 of their reach, right on creatures.legs.maxStretchOfReach (0.9), so the game's stepping keeps lifting both feet together, about twice a second. The gummy player's body hides most of it; the generated model's legs show it plainly, since they follow the game's feet. A fix would be in the shared stepping (animate.js), which changes the gummy player too, so it's left for your call: lower the player's stand height (creatures.legs.standBiped 0.93) a little, or give standing a little slack before a stretched foot steps.
+- The model sinks in the dash (found in WO32's check). In the dash itself (not the wind-up or slide), the model drops up to about 21 cm inside the player's body so its feet reach where the game sweeps them (back, behind the hips). Walking and running it sinks under 1 cm. Likely from WO31: the model now leans 0.35 of the body's lean, so the swept-back feet are farther from its upright hips. Raising looks.playerModel.body.leanKeep would shrink it. Fine as it plays, or change it?
 - Grabber grace (WO3): a grabber steals from within touching range, so in the greybox's rules it would drop the block on the very next step. I added rules.grabber.stealGrace (0.35 s) during which touching it doesn't count. Keep it, change it, or remove it?
 - Dunk height (WO3): rules.dunkMinHeight (1.5) is measured at the ball's centre, as in the greybox (so the ball's lowest point must clear 1.0).
 - Palette (WO3): the court now uses the greybox's darker greys with amber loot and red danger, in place of WO1's lighter grey.

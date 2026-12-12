@@ -312,8 +312,11 @@ export function dressCreature(c, gltf, M) {
   const tmp = new V3();
   const ankleOf = (l, i, outV) => {
     // The game's ankle across and along (footToAnkle), on the game's foot height, moved to the model's stance.
+    // (WO32) A planted foot goes on the court itself, whatever height the game's foot was lifted to; the sink
+    // makes up any shortfall.
     footToAnkle(c, l, T.legs, fwd, dir.copy(l.dir).applyAxisAngle(Y, c.heading), outV);
-    outV.y = l.foot.y;
+    const st = c.legStats?.[i];
+    outV.y = st && st.step === -1 && st.mode === 'step' ? c.groundY ?? l.foot.y : l.foot.y;
     outV.add(w.copy(stance[i]).applyAxisAngle(Y, c.heading));
     c.world.localToWorld(outV);
     pivot.worldToLocal(outV);

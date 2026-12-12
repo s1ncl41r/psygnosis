@@ -387,6 +387,12 @@ export const creatures = {
     leadMaxOfReach: 0.3, strideMaxOfReach: 0.7, walkRef: 2.3, stepTimeMin: 0.06, maxStretchOfReach: 0.9,
     runAbove: 24, sweep: 0.45, sweepTuck: 0.35, sweepSpread: 0.5,
     landWithin: 0.95, // a step lands no farther than this share of maxStretchOfReach from the hip
+    // (WO32) Standing still (grounded, not tumbling, slower than walkSpeedMin), a stretched planted foot doesn't
+    // step (only a trailing one does), and isn't lifted toward its hip until its leg is standOverReach of reach past
+    // maxStretchOfReach. The player stands right on that limit, so breathing and each landing's bob set off the
+    // next step and its feet tapped in place. stretchStepsStanding true gives the old behaviour back.
+    stretchStepsStanding: false,
+    standOverReach: 0.08,
     snapBeyondOfReach: 2, // a foot this far from its hip (a teleport, a restart) goes straight home
     lead: 0.12, otherWait: 2.2, tuck: 20, tuckHeight: 0.85, settle: 8, landDecay: 7, landBob: 0.5,
     footLand: [0.3, 0.45], footShape: [1.25, 0.6, 1.55],
