@@ -266,6 +266,11 @@ export const creatures = {
     shieldMetal: { s: 0.35, l: 0.55 },
     shieldFlash: 0xffc07a,
   },
+  // (WO33, a look test) Every creature built in this skin instead of its recipe's body.skin: the player, every
+  // defender, the splitlings, the mites and Downward's bomb. 'translucent' is the grabber's see-through body (furry
+  // creatures lose their fur; shells stay solid over it). null uses each recipe's own skin. Live in the tuning panel
+  // ("Everyone see-through"), which rebuilds every creature on the court.
+  skinAll: 'translucent',
   // The gummy skin's defaults and each part's settings (rough: roughness; amp: lumpiness; br: breathing
   // ripple; glass: see-through amount; bump: fine bumps; fleck: fleck density; env: reflection strength).
   skin: {

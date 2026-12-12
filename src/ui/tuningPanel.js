@@ -122,6 +122,7 @@ const GROUPS = [
     ['tune.camDistance', 'looks', 'camDistance', 8, 36, 1],
     ['tune.camTilt', 'looks', 'camTiltDeg', 20, 70, 1], // (WO14)
     ['tune.pitchCamLead', 'looks', 'pitchCam.lead', 0, 15, 0.5], // (WO19) the pitch only
+    ['tune.skinAll', 'creatures', 'skinAll', { off: null, on: 'translucent' }], // (WO33)
     ['tune.playerModel', 'looks', 'playerModel.on', { off: false, on: true }], // (WO30)
     ['tune.modelLeanKeep', 'looks', 'playerModel.body.leanKeep', 0, 1, 0.05], // (WO31)
     ['tune.modelSquashKeep', 'looks', 'playerModel.body.squashKeep', 0, 1, 0.05],

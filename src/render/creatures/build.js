@@ -120,7 +120,7 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const CC = CL?.colors;
   c.clay = !!clay;
   c.clayMats = [];
-  const skin = rc.body.skin || 'smooth';
+  const skin = T.skinAll ?? rc.body.skin ?? 'smooth'; // (WO33) skinAll, when set, dresses every creature in one skin
   const glass = skin === 'translucent' && !clay;
   const furry = skin === 'furry' && !clay;
   const bodyFin = clay ? clay.kit.finish(skin === 'furry' ? CL.furryAs : skin === 'translucent' ? CL.translucentAs : rc.clay?.finish) : null;

@@ -110,6 +110,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     return !!model;
   }
   const defenders = new Map(); // id -> creature
+  let builtSkin = T.skinAll ?? null; // (WO33) the skinAll every creature on the court was built with
   // (WO22) The bomb's looks state: swell (eased), cracks (0..1, eased), the gutter timer, sparks owed, and how many
   // sparks to burst on the next frame.
   const bomb = { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 };
@@ -294,8 +295,16 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         Object.assign(bomb, { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 });
       }
       // (WO30) Dressed in the generated model, or not: a change rebuilds the player (same seed and fit) and dresses it.
+      // (WO33) A change of creatures.skinAll (the tuning panel's "Everyone see-through") rebuilds every creature
+      // (same seed and fit): the player here, the defenders below (dropped, then built again as new).
+      const skinChanged = (T.skinAll ?? null) !== builtSkin;
+      if (skinChanged) {
+        builtSkin = T.skinAll ?? null;
+        for (const c of defenders.values()) drop(c);
+        defenders.clear();
+      }
       const dressed = wantModel();
-      if (dressed !== !!player.model) {
+      if (dressed !== !!player.model || skinChanged) {
         drop(player);
         player = make(role, 'player', looks.playerRadius);
         if (dressed) dressCreature(player, model, PM);

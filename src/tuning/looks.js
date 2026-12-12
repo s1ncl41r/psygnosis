@@ -14,8 +14,9 @@ export const looks = {
   // bones found from the mesh and driven by the game's stepping; its stalks wobble on springs. Every length below is
   // a share of the model's own height (sy) or width (sx), so another model needs only new numbers. Downward's bomb
   // is never dressed.
+  // Parked Dec 12, 2026 (Sinclair: 'leave this style where it is for now'); switch on to see it.
   playerModel: {
-    on: true,
+    on: false,
     file: 'models/red-walker.glb', // under the build's base URL
     // Eyes: centre at height of sy, spacing of sx either side; radius size of sy; pushed back into the socket by depth
     // of the radius from where a ray from the front first hits the model (missDepth of the model's depth if none).

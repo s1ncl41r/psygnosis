@@ -1,6 +1,7 @@
 # Questions
 
 ## Test with the next big work order
+- Everyone see-through (WO33, a look test, no checks run): the creatures, creatures2, legs and artboard checks with creatures.skinAll 'translucent' (on by default now); the live switch's rebuild (defenders dropped and built again mid-round: their latch, dizzy and hop state carry over from the sim, but looks-only state such as the shadow's ground height and mite hop phase restart); the grabber's stolen-block glow on other creatures; sorting between overlapping see-through creatures in motion; frame time with every creature drawing its far wall, nucleus and 26 specks.
 - WO18 in play: whether bumpers holding their lanes (laneGuard 3) and the hugger hanging back (trapBack 5) make the trip to the hole a readable contest.
 - The pitch in play (WO19): pitch.mjs proves the rules (trips, the clock, health, medals, the formation, the press, the ladder). Only playing shows whether 150 s, 24 spheres a trip and the five targets (25 to 52) are the right size, and whether each team plays differently.
 - The pitch's screens with a real pad (WO19): the card, the ladder and the result are driven by a faked pad in pitch.mjs (stick, south, east). Try the d-pad, the stick and the east button on real hardware.

@@ -71,7 +71,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const stage = $('stage');
 // (WO19) teams: the pitch's ladder, so the panel's target and speed sliders and "Copy settings" reach them.
-const tables = { feel, rules, looks, sound, teams };
+const tables = { feel, rules, looks, sound, teams, creatures }; // creatures (WO33): for the panel's skinAll switch
 
 // A hash change switches mode, which means a fresh boot.
 globalThis.addEventListener('hashchange', () => globalThis.location.reload());
