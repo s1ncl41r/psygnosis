@@ -5,7 +5,10 @@
 // #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
 // #pitch starts on the pitch (WO19: a one-way attack against a ladder of teams);
 // #trips plays the pitch as WO19's trips-and-clock match instead of WO20's three touches and one score;
+// (WO21) #sandbox, #run and #down start in that mode (#down: Downward, the floors you dunk through); #menu opens the
+// front end, which a page with no hash (and no ?check or ?mode) also opens; the front end writes these words;
 // hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch, #pitch+trips);
+// docs/modes.md lists every mode, variant and word;
 // ?mode=run starts in the run (the loop, WO8); ?mode=pitch on the pitch; ?mode=endless in the shelved old run rules;
 // ?check installs the check hook (?scene=empty for an empty court).
 import { feel } from './tuning/feel.js';
@@ -32,6 +35,8 @@ import { createHome } from './ui/home.js';
 import { statsText } from './ui/stats.js';
 import { createLadder } from './ui/ladder.js';
 import { createPitchScreens } from './ui/pitchScreens.js';
+import { createFrontEnd, createPauseMenu } from './ui/frontEnd.js';
+import { loadDown, writeDown } from './save.js';
 import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
 
@@ -116,6 +121,15 @@ async function bootGame() {
   const over = createRunOver(stage, () => start(W.mode));
   const home = createHome(stage, (command) => W.commands.push(command));
   createSandboxBar($('sandbox'), (command) => W.commands.push(command), rules);
+  // (WO21) The front end: choosing writes the hash words and reloads (the hashchange listener reloads; the same
+  // hash again needs a plain reload).
+  const frontEnd = createFrontEnd(stage, rules.frontEnd, (words) => {
+    const hash = words.join('+');
+    if (globalThis.location.hash.slice(1) === hash) globalThis.location.reload();
+    else globalThis.location.hash = hash;
+  });
+  // The pause menu's "Front end": this page with no hash, no mode and no check, which opens the front end.
+  const pauseMenu = createPauseMenu(stage, () => setPaused(false), () => globalThis.location.assign(globalThis.location.pathname));
   const dev = hashWords.has('dev') ? createDevScreen(document) : null;
   if (dev) tuning.show(true);
   // (WO19) The pitch's ladder (saved progress) and its screens: the team card, the ladder, the match result.
@@ -139,11 +153,13 @@ async function bootGame() {
     tuning.setMode(mode, team ? teams.indexOf(team) : -1);
     const offered = rules.modes.offered;
     const next = offered[(offered.indexOf(mode) + 1) % offered.length];
-    modeBtn.textContent = t({ sandbox: 'mode.toSandbox', run: 'mode.toRun', pitch: 'mode.toPitch' }[next]);
+    modeBtn.textContent = t({ sandbox: 'mode.toSandbox', run: 'mode.toRun', pitch: 'mode.toPitch', down: 'mode.toDown' }[next]);
     // (WO9) The sandbox bar hands out free loot: it shows in the sandbox only.
     $('sandbox').hidden = mode !== 'sandbox';
     if (W.match) screens.showCard(W);
     else screens.hide();
+    // (WO21) What's running, for the front end's check (a page without the check hook).
+    document.documentElement.dataset.mode = mode;
   }
   // (WO19) The button cycles the offered modes: sandbox -> run -> pitch -> sandbox. The shelved endless mode goes
   // to the sandbox.
@@ -157,6 +173,7 @@ async function bootGame() {
   function setPaused(on) {
     if (W) W.paused = on;
     $('paused').style.display = on ? 'block' : 'none';
+    pauseMenu.show(on);
   }
 
   // One sim step. During hit-stop the step is frozen and no input is taken, so presses wait for it to end.
@@ -166,11 +183,18 @@ async function bootGame() {
       return;
     }
     const actions = input.take();
+    const still = { ...actions, move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false, slam: false };
+    // (WO21) The front end takes the menu presses; the sandbox behind it steps with nobody touching the pad.
+    if (frontEnd.open) {
+      frontEnd.onActions(actions);
+      stepWorld(W, { ...still, pausePressed: false, restartPressed: false });
+      return;
+    }
     // (WO19) The pitch's screens take the menu presses while they are up (the card, the ladder, the result); the
     // world then steps with nobody touching the pad, so the confirm that starts a match isn't also a jump.
     if (screens.open) {
       screens.onActions(actions);
-      if (!W.over) stepWorld(W, { ...actions, move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false });
+      if (!W.over) stepWorld(W, still);
       return;
     }
     // Run over: confirm (south button, Space, Enter) starts a new run.
@@ -181,6 +205,8 @@ async function bootGame() {
     // The home between rounds takes the menu presses (Start is "next round" there, not pause).
     if (W.run?.phase === 'home') home.onActions(actions);
     else if (actions.pausePressed) setPaused(!W.paused);
+    // (WO21) Paused: the pause menu takes the menu presses.
+    else if (W.paused) pauseMenu.onActions(actions);
     stepWorld(W, actions);
   }
 
@@ -196,6 +222,15 @@ async function bootGame() {
       rumbleFor(input, e);
       if (e.type === 'runOver') {
         home.hide();
+        // (WO21) Downward keeps its bests (psy.down); the result shows the best floor.
+        if (W.mode === 'down') {
+          const best = loadDown();
+          best.bestFloor = Math.max(best.bestFloor, W.stats.floor);
+          best.bestScore = Math.max(best.bestScore, W.score);
+          best.runs += 1;
+          writeDown(best);
+          W.stats.bestFloor = best.bestFloor;
+        }
         over.show(W, statsText(W, tables));
       } else if (e.type === 'roundEnd') home.show(W);
       else if (e.type === 'roundStart') home.hide();
@@ -217,7 +252,11 @@ async function bootGame() {
     flushEvents();
   }
 
-  start(hashWords.has('pitch') ? 'pitch' : MODES.includes(params.get('mode')) ? params.get('mode') : 'sandbox', params.get('team') ?? undefined);
+  // (WO21) A mode word in the hash wins (the front end writes one), then ?mode=, then the sandbox.
+  const hashMode = rules.frontEnd.modes.map((m) => m.word).find((w) => hashWords.has(w));
+  start(hashMode ?? (MODES.includes(params.get('mode')) ? params.get('mode') : 'sandbox'), params.get('team') ?? undefined);
+  // (WO21) The front end: #menu, or a plain page (no hash, no ?mode, not a check page). The sandbox plays behind it.
+  if (hashWords.has('menu') || (!checking && hashWords.size === 0 && !params.has('mode'))) frontEnd.show();
   // Checks start with real time held, so every check page begins at step 0 and runs only the steps it asks for.
   if (checking) clock.hold();
 

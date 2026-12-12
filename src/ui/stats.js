@@ -7,10 +7,26 @@ export function statRows(W) {
   const s = W.stats;
   const secs = (v) => t('stats.seconds', { s: v.toFixed(1) });
   // (WO14) The giant's fist can end a run too.
-  const endedId = s.endedBy?.why === 'giant' ? 'stats.endedGiant' : 'stats.endedCharged';
+  // (WO21) Downward: the last health can go off the edge.
+  const endedId = { giant: 'stats.endedGiant', fell: 'stats.endedFell' }[s.endedBy?.why] ?? 'stats.endedCharged';
   const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried }) : t('stats.notEnded');
-  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch' }[s.mode];
+  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch', down: 'stats.modeDown' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
+  // (WO21) Downward: the floor reached, the score, knockouts, the best floor (saved), bombs, breakthroughs, the best
+  // power, the seed (the same seed gives the same floors); then the shared rows below.
+  if (s.mode === 'down') {
+    rows.push(
+      [t('stats.floor'), s.floor],
+      [t('stats.score'), W.score],
+      [t('stats.knockouts'), s.knockouts],
+      [t('stats.bestFloor'), Math.max(s.floor, s.bestFloor ?? 0)],
+      [t('stats.breakthroughs'), s.breakthroughs],
+      [t('stats.bombs'), s.bombs],
+      [t('stats.bestPower'), s.bestPower.toFixed(1)],
+      [t('stats.fellOff'), s.fellOff],
+      [t('stats.seed'), W.seed],
+    );
+  }
   // (WO19) The pitch's match: team, score against target, medal, trips, the best trip, and how it ended; then the
   // shared rows below (dunks, spheres banked, stolen, hits, time).
   // (WO20) Three touches and one score: team, medal, the winning load, its time and touches, attempts, and touches
@@ -107,6 +123,8 @@ export function statRows(W) {
     [t('stats.perBank'), s.banks ? (s.blocksBanked / s.banks).toFixed(1) : '0'],
     [t('stats.dunks'), s.dunks],
     [t('stats.jumps'), s.jumps],
+    // (WO21)
+    [t('stats.chargeJumps'), s.chargeJumps],
     // (WO12)
     [t('stats.airDashes'), s.airDashes],
     [t('stats.winded'), s.winded],

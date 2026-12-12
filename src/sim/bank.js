@@ -22,6 +22,8 @@ export function updateBank(W) {
   const p = W.player;
   const r = W.rules;
   if (!W.chain.length) return;
+  // (WO21) Downward: the eye only takes a slam (src/sim/down.js); walking in or dunking does nothing.
+  if (W.mode === 'down') return;
   const hole = W.holes.find((h) => Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius);
   if (!hole) return;
   const centre = p.z + p.radius;

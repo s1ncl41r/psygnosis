@@ -94,10 +94,19 @@ export default async function buttons(game) {
       out.slamAir = { slams: evs('slam').length, slamming: s.player.slamming, airDashes: evs('airDash').length };
       rest();
 
-      // Slam on the ground: denied.
+      // Slam on the ground (WO21): held, it charges a jump (no slam); with the charged jump off, denied.
+      psy.clearEvents();
+      psy.feed({ slam: true });
+      s = psy.advance(2);
+      out.slamGround = { slams: evs('slam').length, charges: evs('chargeStart').length, charging: s.player.charging, grounded: s.player.grounded };
+      psy.feed({});
+      psy.advance(3 * psy.stepsPerSecond);
+      psy.setTuning('feel', 'chargeJump.on', false);
+      psy.clearEvents();
       psy.feed({ slam: true }, 1);
       s = psy.advance(2);
-      out.slamGround = { slams: evs('slam').length, denied: evs('denied').filter((e) => e.action === 'slam').length, grounded: s.player.grounded };
+      out.slamGround.off = { slams: evs('slam').length, denied: evs('denied').filter((e) => e.action === 'slam').length, grounded: s.player.grounded };
+      psy.setTuning('feel', 'chargeJump.on', true);
       return out;
     }, DRIVE);
 
@@ -154,10 +163,11 @@ export default async function buttons(game) {
     const sa = r.slamAir;
     expect(sa.slams === 1 && sa.slamming && sa.airDashes === 0, `slam in the air: ${sa.slams} slams (slamming ${sa.slamming}), ${sa.airDashes} air dashes; want a slam`);
     const sg = r.slamGround;
-    expect(sg.grounded && sg.slams === 0 && sg.denied === 1, `slam on the ground: ${sg.slams} slams, ${sg.denied} slam denials; want denied`);
+    expect(sg.grounded && sg.slams === 0 && sg.charges === 1 && sg.charging, `slam held on the ground: ${sg.slams} slams, ${sg.charges} charges (charging ${sg.charging}); want a charge`);
+    expect(sg.off.grounded && sg.off.slams === 0 && sg.off.denied === 1, `slam on the ground, charged jump off: ${sg.off.slams} slams, ${sg.off.denied} slam denials; want denied`);
     expect(dunks.slam.dunks === 1 && dunks.slam.style.length === 1 && dunks.slam.style[0] === 'slamDunk', `a dunk then a slam press: ${dunks.slam.dunks} dunks, style ${dunks.slam.style.join(', ')}; want slamDunk`);
     expect(dunks.dash.dunks === 1 && dunks.dash.style.length === 1 && dunks.dash.style[0] === 'dunk', `a dunk then a dash press: ${dunks.dash.dunks} dunks, style ${dunks.dash.style.join(', ')}; want a plain dunk`);
-    return `ground dash winds up, tackles ${g.delay.toFixed(3)} s later; running off a ramp cancels the wind-up; air dash once (at z ${a.first.z.toFixed(2)}), second press denied; slam in the air, denied on the ground; ` +
+    return `ground dash winds up, tackles ${g.delay.toFixed(3)} s later; running off a ramp cancels the wind-up; air dash once (at z ${a.first.z.toFixed(2)}), second press denied; slam in the air, charges on the ground (denied with the charged jump off); ` +
       `dunk + slam press within ${dunks.window} s = slamDunk, + dash press = dunk`;
   } finally {
     await page.close();

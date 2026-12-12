@@ -200,6 +200,24 @@ export const sound = {
     ],
     retry: [{ tone: 1800, d: 0.1, wave: 'sine', vol: 0.07, slide: 0.95 }],
     medalLoad: [{ note: 9, d: 0.12, wave: 'triangle', vol: 0.1 }],
+    // (WO21) The charged jump: a rising tone as it starts charging, a ping when full, the launch.
+    charge: [{ tone: 180, d: 0.7, wave: 'triangle', vol: 0.06, slide: 2.2 }],
+    chargeFull: [{ note: 12, d: 0.12, wave: 'sine', vol: 0.1 }],
+    chargeJump: [
+      { tone: 260, d: 0.25, wave: 'square', vol: 0.08, slide: 2.6 },
+      { noise: 0.12, vol: 0.2, freq: 1800 },
+    ],
+    // (WO21) Downward: the floor breaking, a bomb, the next floor reached, a creature falling off the edge.
+    breakthrough: [
+      { tone: 45, d: 0.9, wave: 'sine', vol: 0.8, slide: 0.4 },
+      { noise: 1, vol: 0.6, freq: 500 },
+    ],
+    bomb: [
+      { tone: 60, d: 0.5, wave: 'sine', vol: 0.6, slide: 0.5 },
+      { noise: 0.5, vol: 0.4, freq: 900 },
+    ],
+    floorReached: [{ arp: 5, gap: 0.05, d: 0.12, wave: 'triangle', vol: 0.1 }],
+    knockout: [{ tone: 600, d: 0.4, wave: 'triangle', vol: 0.06, slide: 0.3 }],
   },
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,

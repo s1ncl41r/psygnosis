@@ -14,6 +14,9 @@ import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
 import { createStaminaRing } from './staminaRing.js';
+import { createChargeRing } from './chargeRing.js';
+import { createFloors } from './floors.js';
+import { slamPower } from '../sim/down.js';
 import { createCreatureLayer } from './creatures/index.js';
 import { createGiant } from './giant/index.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
@@ -110,15 +113,17 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
 
   // (WO19) Draw the court the world is on: the pitch (with its team's formation lines) or the round court. On a
   // change the old court is taken down, and the shadows and the fog are fitted to the new one.
+  // (WO21) Downward's court is only its outline (the floors are drawn by src/render/floors.js).
   function useCourt(W) {
     const pitch = W.mode === 'pitch';
+    const down = W.mode === 'down';
     const lines = W.match?.lines ?? [];
-    const key = pitch ? `pitch|${lines.join(',')}` : 'round';
+    const key = pitch ? `pitch|${lines.join(',')}` : down ? 'down' : 'round';
     if (key === courtKey) return;
     courtKey = key;
     scene.remove(court);
     court.traverse((o) => o.geometry?.dispose());
-    const next = courtLayout(looks, rules, pitch ? 'pitch' : 'sandbox', lines);
+    const next = courtLayout(looks, rules, pitch ? 'pitch' : down ? 'down' : 'sandbox', lines);
     court = buildCourt(looks, mats, next);
     scene.add(court);
     mainHole = court.getObjectByName('hole');
@@ -135,6 +140,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const effects = createEffects(scene, mats, looks, wordsLayer);
   const stack = createStack(looks, rules);
   const stamina = createStaminaRing(scene, looks, mats);
+  const chargeRing = createChargeRing(scene, looks, mats);
+  const floors = createFloors(scene, looks, rules, mats);
+  // (WO21) The camera's height (sim z): the current floor's top, or after a player falling below it; eased at
+  // looks.down.camFall. shifts: the sim origin moves (Downward) seen so far.
+  let camZ = 0;
+  let camShifts = 0;
   const follow = createFollowCamera(looks, 1);
   const shakeV = new THREE.Vector3();
   let time = 0;
@@ -260,6 +271,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         }
       }
       stamina.onEvents(events);
+      chargeRing.onEvents(events);
+      floors.onEvents(events);
       beings?.onEvents(events, W);
       giant?.onEvents(events);
     },
@@ -274,6 +287,10 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       const z = lerp(p.prevZ, p.z, alpha);
       placeAt(player, x, y, z);
       stamina.update(W, x, y, z, dt);
+      chargeRing.update(W, x, y, z, dt);
+      // (WO21) Downward: the floors, the eye lit amber when the slam you'd make now would break through.
+      const F = W.down?.floors[0];
+      floors.update(W, dt, !!F && slamPower(rules, W.chain.length, Math.max(p.peak, z)) >= F.strength);
       player.rotation.y = headingToYaw(p.facing);
       // (WO12) The air dash leans forward like the tackle lunge.
       const lunging = p.phase === 'tackle' || p.airDashLeft > 0;
@@ -394,6 +411,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       // The holes sit where the sim says (the main one drifts with the moving-hole twist; WO9).
       const [h0, h1] = W.holes;
       mainHole.position.set(h0.x, 0, h0.y);
+      // (WO21) Downward's eye is drawn by the floors, not as a hole with a hoop.
+      mainHole.visible = W.mode !== 'down';
       secondHole.visible = !!h1;
       holeTrack.visible = !!W.run?.twists.includes('movingHole');
 
@@ -413,7 +432,19 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       effects.update(dt, W, player, follow.camera, size);
       // (WO19) On the pitch the focus leads toward the goal (+x).
       const lead = W.mode === 'pitch' ? looks.pitchCam.lead : 0;
-      follow.update(x + lead, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV));
+      // (WO21) Downward: the camera's height follows the floor you're on, and you down when you fall below it; when
+      // the sim's origin moves up a floor, the camera's height moves with it (so nothing jumps on screen).
+      if (W.down) {
+        if (W.down.shifts !== camShifts) {
+          camZ += (W.down.shifts - camShifts) * rules.down.gap;
+          camShifts = W.down.shifts;
+        }
+        camZ += (Math.min(0, z) - camZ) * (1 - Math.exp(-looks.down.camFall * dt));
+      } else {
+        camZ = 0;
+        camShifts = 0;
+      }
+      follow.update(x + lead, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV), camZ);
       // (WO14) The giant is placed from this frame's camera, so he holds his row on screen.
       if (giant) {
         follow.camera.updateMatrixWorld();
@@ -467,6 +498,10 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       for (const s of streaming) scene.remove(s.m);
       streaming.length = 0;
       stamina.reset();
+      chargeRing.reset();
+      floors.reset();
+      camZ = 0;
+      camShifts = 0;
     },
   };
 }

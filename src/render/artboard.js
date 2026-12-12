@@ -15,6 +15,8 @@ import { standingCreature } from './creatures/index.js';
 import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 import { buildStaminaRing, setStaminaRing } from './staminaRing.js';
+import { buildChargeRing, setChargeRing } from './chargeRing.js';
+import { buildEye } from './floors.js';
 import { createGiantHead } from './giant/index.js';
 import { buildGlove } from './giant/glove.js';
 
@@ -308,6 +310,35 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
       m.position.set(R16.x + k * R16.gap + Math.cos(a) * 0.5, 0.4 + (i % 3) * 0.25, R16.z + R16.burstsDz + Math.sin(a) * 0.5);
       scene.add(m);
     }
+  });
+
+  // (WO21) Downward: two patches of floor tiles, each with an eye (its glow, then the ready amber); and the charged
+  // jump's ring round the feet, just begun, half full and full.
+  const A21 = AB.wo21;
+  const D = rules.down;
+  const tileGeo = new THREE.BoxGeometry(D.tile - looks.down.tileSeam, feel.floorThickness, D.tile - looks.down.tileSeam);
+  [looks.down.eye.glow, looks.down.eye.ready].forEach((color, k) => {
+    const ox = A21.x + k * A21.eyeGap;
+    const [cols, rows] = A21.tiles;
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        const tile = new THREE.Mesh(tileGeo, mats.court);
+        tile.position.set(ox + (i - (cols - 1) / 2) * D.tile * 0.5, -feel.floorThickness / 2 + 0.01, A21.z + (j - (rows - 1) / 2) * D.tile * 0.5);
+        tile.scale.set(0.5, 1, 0.5);
+        tile.receiveShadow = true;
+        scene.add(tile);
+      }
+    }
+    const eye = buildEye(looks, mats, D.eye.r * 0.6, k + 1);
+    eye.userData.mat.color.setHex(color);
+    eye.position.set(ox, 0.02, A21.z);
+    scene.add(eye);
+  });
+  [0.05, 0.5, 1].forEach((charge, k) => {
+    const ring = buildChargeRing(looks, mats);
+    setChargeRing(ring, looks, charge);
+    ring.position.set(A21.ringX + k * A21.ringGap, looks.charge.lift, A21.z);
+    scene.add(ring);
   });
 
   // (WO14) The giant, shrunk to fit: his eyes calm, delighted, furious and bored; the glove open and as a fist.

@@ -111,6 +111,27 @@ export const feel = {
     regen: 40,
     // ...starting this many seconds after landing or after spending.
     regenDelay: 0.35,
+    // (WO21) The charged jump: paid when it launches; charging can't start with less than this.
+    chargeJump: 45,
+  },
+
+  // (WO21) The charged jump: hold the slam button on the ground to charge, let go to launch higher and further.
+  // All modes. It is movement, so carrying (Rift rules) doesn't disarm it.
+  chargeJump: {
+    // Off: the slam button on the ground is denied, as before WO21.
+    on: true,
+    // Seconds to full charge, empty-handed...
+    fill: 0.7,
+    // ...times (1 + loadSlow x spheres carried): heavier charges slower.
+    loadSlow: 0.05,
+    // At full charge the jump's power is x (1 + up).
+    up: 0.75,
+    // At full charge, a push of this speed (units/s) along the stick (or the facing, stick at rest).
+    forward: 6,
+    // A release below this charge is a normal jump (normal cost, normal height).
+    minCharge: 0.15,
+    // While charging, ground speed x this: you can turn but barely move.
+    rooted: 0.12,
   },
 
   // Slam (the slam button in the air; WO12: its own button, was the tackle button).
@@ -153,6 +174,8 @@ export const feel = {
     giantSlam: 0.1, // (WO14) the giant's fist hits the court
     targetReached: 0.12, // (WO16) the bank that reaches a round's target
     out: 0.18, // (WO20) the third touch on the pitch (inside rules.sudden.outPause)
+    breakthrough: 0.18, // (WO21) Downward: a dunk breaks the floor
+    bomb: 0.1, // (WO21) Downward: a slam spends the charge as a blast
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -195,5 +218,10 @@ export const feel = {
     matchWon: { strong: 0.6, weak: 0.8, ms: 400 },
     // (WO20) Three touches: out.
     out: { strong: 1, weak: 0.8, ms: 300 },
+    // (WO21) The charged jump: full, and the launch. Downward: the floor breaking, a bomb.
+    chargeFull: { strong: 0, weak: 0.3, ms: 60 },
+    chargeJump: { strong: 0.3, weak: 0.5, ms: 100 },
+    breakthrough: { strong: 1, weak: 1, ms: 500 },
+    bomb: { strong: 0.7, weak: 0.7, ms: 250 },
   },
 };

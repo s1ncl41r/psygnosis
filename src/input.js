@@ -6,6 +6,7 @@
 //   pause          held. pausePressed likewise.
 // Menu presses (the home between rounds, WO8; the run-over screen):
 //   upPressed, downPressed   d-pad, the stick pushed past feel.menuStick, or W/S and the arrow keys
+//   leftPressed, rightPressed  (WO21) likewise sideways (A/D and the arrow keys): the front end's variants
 //   confirmPressed           the south button, Space or Enter (buy; start a new run)
 //   nextPressed              Start or N (start the next round)
 //   backPressed              (WO19) the east button, Escape or Backspace (the pitch's screens: back to the ladder).
@@ -32,6 +33,8 @@ const PAD_SELECT = 8;
 const PAD_START = 9;
 const PAD_DPAD_UP = 12;
 const PAD_DPAD_DOWN = 13;
+const PAD_DPAD_LEFT = 14;
+const PAD_DPAD_RIGHT = 15;
 
 const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
@@ -47,7 +50,7 @@ const KEYS = {
   back: ['Escape', 'Backspace'],
   restart: ['KeyR'],
 };
-const PRESS_ACTIONS = ['jump', 'tackle', 'slam', 'pause', 'up', 'down', 'confirm', 'next', 'back', 'restart'];
+const PRESS_ACTIONS = ['jump', 'tackle', 'slam', 'pause', 'up', 'down', 'left', 'right', 'confirm', 'next', 'back', 'restart'];
 const HANDLED = new Set(Object.values(KEYS).flat());
 const noPresses = () => Object.fromEntries(PRESS_ACTIONS.map((a) => [a, false]));
 
@@ -59,7 +62,7 @@ export function applyDeadZone(x, y, deadZone) {
   return [(x / mag) * scaled, (y / mag) * scaled];
 }
 
-const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, slam: false, pause: false, up: false, down: false, confirm: false, next: false, back: false, restart: false });
+const NEUTRAL = Object.freeze({ stick: [0, 0], jump: false, tackle: false, slam: false, pause: false, up: false, down: false, left: false, right: false, confirm: false, next: false, back: false, restart: false });
 
 export function createInput(target = globalThis.window) {
   const down = new Set();
@@ -125,6 +128,7 @@ export function createInput(target = globalThis.window) {
       state = {
         jump: !!s.jump, tackle: !!s.tackle, slam: !!s.slam, pause: !!s.pause,
         up: !!s.up || stick[1] < -M, down: !!s.down || stick[1] > M,
+        left: !!s.left || stick[0] < -M, right: !!s.right || stick[0] > M,
         confirm: !!(s.confirm || s.jump), next: !!(s.next || s.pause), back: !!(s.back || s.slam),
         restart: !!s.restart,
       };
@@ -146,6 +150,8 @@ export function createInput(target = globalThis.window) {
         pause: anyDown(KEYS.pause) || btn(PAD_START),
         up: anyDown(KEYS.up) || btn(PAD_DPAD_UP) || stick[1] < -M,
         down: anyDown(KEYS.down) || btn(PAD_DPAD_DOWN) || stick[1] > M,
+        left: anyDown(KEYS.left) || btn(PAD_DPAD_LEFT) || stick[0] < -M,
+        right: anyDown(KEYS.right) || btn(PAD_DPAD_RIGHT) || stick[0] > M,
         confirm: anyDown(KEYS.confirm) || btn(PAD_SOUTH),
         next: anyDown(KEYS.next) || btn(PAD_START),
         back: anyDown(KEYS.back) || btn(PAD_EAST),
@@ -182,10 +188,15 @@ export function createInput(target = globalThis.window) {
       jumpPressed: latched.jump,
       tacklePressed: latched.tackle,
       slamPressed: latched.slam,
+      // (WO21) Held: holding slam on the ground charges a jump.
+      slam: held.slam,
       pause: held.pause,
       pausePressed: latched.pause,
       upPressed: latched.up,
       downPressed: latched.down,
+      // (WO21) The front end: change a variant or option.
+      leftPressed: latched.left,
+      rightPressed: latched.right,
       confirmPressed: latched.confirm,
       nextPressed: latched.next,
       backPressed: latched.back,

@@ -34,7 +34,9 @@ export function createPhysics(feel, court) {
   const t = feel.wallThickness;
   const h = feel.wallHeight / 2;
   const ft = feel.floorThickness / 2;
-  if (court.shape === 'rect') {
+  if (court.open) {
+    // (WO21) Downward: no floor slab, no walls. The floors are tiles, each its own fixed box (src/sim/down.js).
+  } else if (court.shape === 'rect') {
     const { halfW, halfD } = court;
     fixedBox(0, 0, -ft, halfW + t * 2, halfD + t * 2, ft);
     fixedBox(-halfW - t / 2, 0, h, t / 2, halfD + t * 2, h);
@@ -183,6 +185,13 @@ export function createPhysics(feel, court) {
         for (const c of courtColliders) c.setRestitution(bounce);
       }
       world.step();
+    },
+    // (WO21) Downward's floating origin: move every body (and every tile) up by dz, velocities kept.
+    shiftAll(dz) {
+      for (const e of entries.values()) {
+        const p = e.body.translation();
+        e.body.setTranslation({ x: p.x, y: p.y, z: p.z + dz }, true);
+      }
     },
     get bodyCount() {
       return entries.size;

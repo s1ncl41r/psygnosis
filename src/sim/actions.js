@@ -24,9 +24,20 @@ export function scatter(W, n) {
   return k;
 }
 
+// (WO21) A charged jump being charged is lost (nothing was spent: stamina is paid on release).
+export function cancelCharge(W) {
+  const p = W.player;
+  if (!p.charging) return;
+  p.charging = false;
+  p.charge = 0;
+  W.emit({ type: 'chargeLost', x: p.x, y: p.y });
+}
+
 // (WO13) Anything that knocks the player about ends a dash wind-up early: no tackle, no stamina back.
+// (WO21) And loses a charged jump being charged (a hit, a swat, a hugger latching on).
 export function cancelDashWindup(W) {
   const p = W.player;
+  cancelCharge(W);
   if (p.phase !== 'windup') return;
   p.phase = 'none';
   p.phaseLeft = 0;

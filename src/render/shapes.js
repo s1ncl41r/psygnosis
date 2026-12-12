@@ -15,6 +15,12 @@ export function buildCourt(looks, mats, layout) {
   const rh = looks.rimHeight;
   const round = court.shape !== 'rect';
 
+  if (court.open) {
+    // (WO21) Downward: no floor, rim, markings or exit pads here (the floors are tiles, src/render/floors.js). The
+    // hole group stays (the view hides it) so the view's parts are always there.
+    group.add(buildHole(looks, mats, bank.radius, bank.hoopHeight, 'hole'));
+    return group;
+  }
   if (round) {
     // A disc of floor, and the rim as a low round wall from the court's edge outward.
     const R = court.radius;

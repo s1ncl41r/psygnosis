@@ -24,11 +24,12 @@ import { disarmed, riftOn } from './owned.js';
 import {
   endMatch, matchFrozenStep, matchOnTouch, matchOut, matchRestart, newMatch, placeTeam, scatterLoot, startMatch, updateMatch,
 } from './match.js';
-import { scatter } from './actions.js';
+import { hurt, scatter } from './actions.js';
+import { downSnapshot, initDown, updateDown } from './down.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on
-// the pitch against a team of the ladder.
-export const MODES = ['sandbox', 'run', 'pitch', 'endless'];
+// the pitch against a team of the ladder; (WO21) 'down' is Downward, the floors you dunk through.
+export const MODES = ['sandbox', 'run', 'pitch', 'down', 'endless'];
 
 // (WO19) The player's start: the pitch's start (facing +x, toward the goal), else rules.playerStart (facing away
 // from the camera).
@@ -38,7 +39,7 @@ function startOf(W) {
 }
 
 // (WO19) Nothing pressed: what the player gets between trips on the pitch.
-const STILL = Object.freeze({ move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false });
+const STILL = Object.freeze({ move: [0, 0], jump: false, jumpPressed: false, tacklePressed: false, slamPressed: false, slam: false });
 // Modes with health, where a run can end.
 export const hasHealth = (W) => W.mode !== 'sandbox';
 
@@ -109,9 +110,21 @@ export function newStats(mode) {
     winDunk: false,
     winTime: 0,
     winTouches: 0,
+    // (WO21) The charged jump: launches. Downward: the floor reached, creatures knocked off the edge, bombs and
+    // breakthroughs, the biggest slam power, and falls off the edge.
+    chargeJumps: 0,
+    floor: 0,
+    knockouts: 0,
+    bombs: 0,
+    breakthroughs: 0,
+    bestPower: 0,
+    fellOff: 0,
+    // (WO21) The best floor ever reached (the saved best, set by main.js when the run ends; the sim never reads storage).
+    bestFloor: 0,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
-    stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0 },
+    // (WO21) charging: holding a charged jump.
+    stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0, charging: 0 },
   };
 }
 
@@ -149,6 +162,12 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     rngGiant: rng.fork('giant'),
     // (WO16) Pickups: where and which.
     rngPickups: rng.fork('pickups'),
+    // (WO21) Downward: where each floor's eye is.
+    rngDown: rng.fork('down'),
+    // (WO21) Downward's floors (src/sim/down.js), else null.
+    down: null,
+    // (WO21) Downward decides what a slam carrying spheres does; null elsewhere.
+    onSlamLand: null,
     // (WO14) The giant's mood and acts (src/sim/giant.js). On a check's empty court he doesn't act on his own.
     giant: { ...newGiant(), auto: scene !== 'empty' },
     nextId: 1,
@@ -231,7 +250,10 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
   W.player = createPlayer(W, looks.playerRadius, start.x, start.y);
   W.player.facing = start.facing;
   if (team) W.stats.team = team.id;
-  if (scene !== 'empty' && team) {
+  if (mode === 'down') {
+    // (WO21) Downward: floor 1 (its spheres and creatures, unless on a check's empty court) and floor 2 below.
+    initDown(W, scene !== 'empty');
+  } else if (scene !== 'empty' && team) {
     // (WO19) The pitch: the team takes its formation, and the first trip's spheres.
     placeTeam(W);
     scatterLoot(W);
@@ -312,6 +334,8 @@ function runCommands(W) {
       // round number, the twists in force or the one coming next.
       if (c.hp !== undefined) W.hp = c.hp;
       if (c.maxHp !== undefined) W.maxHp = c.maxHp;
+      // (WO21) The player's stamina.
+      if (c.stamina !== undefined) W.player.stamina = c.stamina;
       // (WO16) Whether pickups appear on their own, and the seconds to the next.
       if (c.pickups !== undefined) W.options.pickups = c.pickups;
       if (c.pickupT !== undefined) W.pickupT = c.pickupT;
@@ -347,6 +371,10 @@ function runCommands(W) {
       }
       if (c.cooldown !== undefined) g.cooldown = c.cooldown;
       if (c.auto !== undefined) g.auto = c.auto;
+    } else if (c.type === 'hurt') {
+      // (WO21) Checks only: a hit from just beside the player, as a bumper's charge would land.
+      const p = W.player;
+      hurt(W, { id: 0, x: p.x + 1, y: p.y, type: null });
     } else if (c.type === 'teleport') {
       const p = W.player;
       W.physics.setPos(p.body, c.x, c.y, (c.z ?? 0) + p.radius);
@@ -417,6 +445,8 @@ export function stepWorld(W, actions) {
   playerSettle(W);
   putBackPlayer(W);
   if (!between) updateContacts(W, actions);
+  // (WO21) Downward: knockouts, you off the edge, arriving on the next floor.
+  if (W.down && !W.over) updateDown(W);
   if (W.over) {
     updateGiant(W, W.events.slice(mark), false);
     return;
@@ -434,7 +464,8 @@ export function stepWorld(W, actions) {
   updatePickups(W, playing && W.mode !== 'endless' && W.options.pickups);
   // Heat brings defenders in, except on a check's empty court (which gets only what it asks for). (WO19) Not on
   // the pitch: the team's roster is fixed.
-  if (hasHealth(W) && W.options.respawn && playing && !W.match) updateHeat(W, heatBase(W));
+  // (WO21) Nor in Downward: each floor has its own creatures.
+  if (hasHealth(W) && W.options.respawn && playing && !W.match && !W.down) updateHeat(W, heatBase(W));
 
   const s = W.stats;
   s.time += W.dt;
@@ -464,6 +495,8 @@ export function stepWorld(W, actions) {
 
 function putBackPlayer(W) {
   const p = W.player;
+  // (WO21) Downward decides for itself (falling through the floor is the point; off the edge costs health).
+  if (W.down) return;
   if (p.z > W.rules.outOfBoundsDepth) return;
   const { x, y } = startOf(W);
   W.physics.setPos(p.body, x, y, W.rules.resetHeight);
@@ -508,7 +541,11 @@ export function snapshot(W) {
       safe: p.safe, airJumps: p.airJumps, planting: p.planting,
       // (WO12)
       stamina: p.stamina, airDashes: p.airDashes, airDashLeft: p.airDashLeft, swatted: p.swatted, leaperSafe: p.leaperSafe,
+      // (WO21)
+      charging: p.charging, charge: p.charge, peak: p.peak,
     },
+    // (WO21) Downward: the floor, both floors' eyes, strengths and tiles left; else null.
+    down: W.down ? downSnapshot(W) : null,
     defenders: W.defenders.map((d) => ({
       ...pos(d), type: d.type, st: d.st, dizzy: d.dizzy, latched: d.latched, loot: d.loot, loot2: d.loot2, leaving: d.leaving,
       q: d.q.slice(), windup: d.windup,

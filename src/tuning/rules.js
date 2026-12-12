@@ -312,7 +312,52 @@ export const rules = {
   // (WO8) 'run' is the loop: timed rounds and a home between them. The old run rules (one endless round,
   // health, heat, death) are 'endless': shelved, never offered, reachable with ?mode=endless.
   // (WO19) 'pitch': a one-way attack on a long pitch against a ladder of creature teams (src/sim/match.js).
-  modes: { offered: ['sandbox', 'run', 'pitch'], shelved: ['endless'] },
+  // (WO21) 'down': Downward (a test): each floor an arena, dunk through it to fall to the next (src/sim/down.js).
+  modes: { offered: ['sandbox', 'run', 'pitch', 'down'], shelved: ['endless'] },
+  // (WO21) The front end (src/ui/frontEnd.js): the modes it lists, each with its hash word and its variants (the
+  // first is the default and writes no word), then the options every mode takes. Choosing writes the words, joined
+  // by '+', as the page hash and reloads, so main.js's hash handling does the rest. Text in src/i18n/en.json under
+  // front.<id>. docs/modes.md lists every word.
+  frontEnd: {
+    modes: [
+      { id: 'sandbox', word: 'sandbox', variants: [] },
+      { id: 'run', word: 'run', variants: [{ id: 'rift', word: null }, { id: 'classic', word: 'classic' }, { id: 'timed', word: 'timed' }] },
+      { id: 'pitch', word: 'pitch', variants: [{ id: 'sudden', word: null }, { id: 'trips', word: 'trips' }] },
+      { id: 'down', word: 'down', variants: [] },
+    ],
+    options: [
+      { id: 'movement', values: [{ id: 'momentum', word: null }, { id: 'grip', word: 'grip' }] },
+      { id: 'giant', values: [{ id: 'off', word: null }, { id: 'on', word: 'giant' }] },
+    ],
+  },
+  // (WO21) Downward. Floors are discs of square tiles with an open edge and a void below; floor k's top is gap
+  // below floor k-1's. Only two exist at once: the one you're on and the one below it.
+  down: {
+    radius: 14, // a floor's radius (tiles whose centre is inside it)
+    tile: 2, // tile size; each tile is its own fixed collider, feel.floorThickness thick
+    gap: 12, // height between floors
+    // The eye: the floor's target, a glowing ring at a seeded spot at least inset from the edge. Only a slam takes it.
+    eye: { r: 1.6, inset: 4 },
+    // A floor's strength (the power a dunk in its eye needs): first + per x (k - 1).
+    strength: { first: 6, per: 2 },
+    // Spheres on each floor: first + per x (k - 1), scattered (seeded) at least edge from the edge.
+    loot: { first: 14, per: 2, edge: 1.5 },
+    // Creatures on each floor: first + per x (k - 1), from rules.spawnOrder in turn, at least awayFrom from the
+    // player's landing spot and margin from the edge.
+    creatures: { first: 3, per: 1, awayFrom: 6, margin: 2, tries: 24 },
+    // A slam's power: n x (1 + heightPer x the jump's peak), n = spheres carried.
+    heightPer: 0.12,
+    // A dunk breaks the tiles within breakBase + breakPer x power of where it lands.
+    breakBase: 3,
+    breakPer: 0.35,
+    landDaze: 1.5, // seconds a creature that fell to the next floor is dizzy
+    void: 6, // below the current floor's top by this, and off the disc: gone (a creature: a knockout)
+    knockoutScore: 1, // score per knockout
+    playerDrop: 3, // you off the edge: put back at the centre, dropped from this high (and it costs 1 health)
+    // Arriving on the next floor: anything still within keepBelow of the old floor's top (on it, or above it) is
+    // removed; anything lower is falling through, and keeps falling.
+    keepBelow: 1,
+  },
   // (WO19) The pitch. x runs along it (-length/2 to +length/2), y across it. Rift rules are always on here.
   pitch: {
     length: 72,

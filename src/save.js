@@ -68,6 +68,40 @@ export function writeLadder(data) {
   }
 }
 
+// (WO21) Downward's bests, under their own key: { version, bestFloor, bestScore, runs }. Same fallbacks: if storage
+// fails, they last for the session (the caller keeps its copy).
+const DOWN_KEY = 'psy.down';
+
+export function freshDown() {
+  return { version: SAVE_VERSION, bestFloor: 0, bestScore: 0, runs: 0 };
+}
+
+export function loadDown() {
+  const s = storage();
+  if (!s) return freshDown();
+  try {
+    const raw = s.getItem(DOWN_KEY);
+    if (!raw) return freshDown();
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return freshDown();
+    return { ...freshDown(), ...data };
+  } catch {
+    return freshDown();
+  }
+}
+
+// Returns true if Downward's bests were written.
+export function writeDown(data) {
+  const s = storage();
+  if (!s) return false;
+  try {
+    s.setItem(DOWN_KEY, JSON.stringify({ ...data, version: SAVE_VERSION }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Returns true if the save was written.
 export function writeSave(data) {
   const s = storage();

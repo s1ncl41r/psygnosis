@@ -121,8 +121,15 @@ export default async function tuning(game) {
       el.value = String(v);
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }, teamBefore);
+    // (WO21) The Downward group: on to Downward, its 11 sliders; none on the pitch.
+    const downRows = () => page.$$eval('#tune input[data-key^="down."]', (els) => els.length);
+    const downOnPitch = await downRows();
+    await page.click('#modeBtn');
+    await settle(page);
+    const downInDown = await downRows();
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
+    expect(downOnPitch === 0 && downInDown === 11, `Downward sliders: ${downOnPitch} on the pitch, ${downInDown} in Downward; want 0 and 11`);
     expect(open, 'the tuning button did not open the panel');
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
@@ -130,8 +137,14 @@ export default async function tuning(game) {
     // WO12's Stamina group: 7 sliders. WO13 adds 2 to Feel (dash wind-up time, speed kept).
     // WO14: Camera tilt in View. (WO14's Giant group, 8 sliders and a checkbox, is hidden while he is shelved, WO15.)
     // WO19: the pitch camera's lead in View (the Pitch group shows on the pitch only).
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + loop + wo16.length + wo17.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    // WO21: 5 charged jump sliders in Feel (fill, up, forward, loadSlow, its stamina cost) and its checkbox; the
+    // Downward group shows in Downward only.
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + loop + wo16.length + wo17.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump']) {
+      expect(sliders.some((s) => s.name === 'feel.' + key), `no Feel slider for feel.${key}`);
+    }
+    expect(!sliders.some((s) => s.name.startsWith('rules.down.')), 'the run shows Downward sliders');
     expect(sliders.some((s) => s.name === 'looks.pitchCam.lead'), 'no View slider for looks.pitchCam.lead');
     expect(pitchInRun.length === 0, `the run shows Pitch sliders: ${pitchInRun.join(', ')}`);
     const wantPitch = ['rules.pitch.time', 'rules.pitch.loot.count', 'rules.pitch.passBy', 'rules.pitch.pressRange', 'rules.pitch.tripPause',

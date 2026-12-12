@@ -16,6 +16,13 @@ const GROUPS = [
     ['tune.dashWindupKeep', 'feel', 'dashWindup.keep', 0, 1, 0.05],
     ['tune.slideTime', 'feel', 'slideTime', 0, 1, 0.02],
     ['tune.slideGrip', 'feel', 'slideGrip', 0, 12, 0.5],
+    // (WO21) The charged jump (the work order's "Movement group" is this one, Feel).
+    ['tune.chargeJumpOn', 'feel', 'chargeJump.on', { off: false, on: true }],
+    ['tune.chargeFill', 'feel', 'chargeJump.fill', 0.2, 2, 0.05],
+    ['tune.chargeUp', 'feel', 'chargeJump.up', 0, 1.5, 0.05],
+    ['tune.chargeForward', 'feel', 'chargeJump.forward', 0, 12, 0.5],
+    ['tune.chargeLoadSlow', 'feel', 'chargeJump.loadSlow', 0, 0.2, 0.01],
+    ['tune.staminaChargeJump', 'feel', 'stamina.chargeJump', 0, 100, 5],
   ]],
   // (WO12) Stamina: jumping and dashing use it.
   ['tune.stamina', [
@@ -162,6 +169,21 @@ const pitchGroup = (i) => [
   ['tune.teamSpeed', 'teams', `${i}.speed`, 0.6, 1.5, 0.05],
 ];
 
+// (WO21) Downward: shown in that mode only. Floor size, gap and eye apply to floors built after a change.
+const downGroup = [
+  ['tune.downRadius', 'rules', 'down.radius', 8, 20, 0.5],
+  ['tune.downGap', 'rules', 'down.gap', 6, 20, 0.5],
+  ['tune.downStrength', 'rules', 'down.strength.first', 1, 20, 0.5],
+  ['tune.downStrengthPer', 'rules', 'down.strength.per', 0, 6, 0.5],
+  ['tune.downHeightPer', 'rules', 'down.heightPer', 0, 0.4, 0.01],
+  ['tune.downBreakBase', 'rules', 'down.breakBase', 1, 6, 0.25],
+  ['tune.downBreakPer', 'rules', 'down.breakPer', 0, 1, 0.05],
+  ['tune.downEye', 'rules', 'down.eye.r', 0.8, 3, 0.1],
+  ['tune.downLoot', 'rules', 'down.loot.first', 4, 30, 1],
+  ['tune.downCreatures', 'rules', 'down.creatures.first', 0, 10, 1],
+  ['tune.downCreaturesPer', 'rules', 'down.creatures.per', 0, 3, 1],
+];
+
 // A tuning value by path ('round.time'), and setting it.
 const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);
 function setPath(table, path, v) {
@@ -257,6 +279,10 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
     if (teamIndex < 0) return;
     addGroup(pitchBox, 'tune.pitch', pitchGroup(teamIndex));
   }
+  // (WO21) The Downward group: shown in Downward only.
+  const downBox = document.createElement('div');
+  downBox.style.display = 'contents';
+  panel.appendChild(downBox);
 
   const copy = document.createElement('button');
   copy.type = 'button';
@@ -291,6 +317,8 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
     setMode(mode, teamIndex = -1) {
       copyStats.hidden = mode !== 'sandbox';
       buildPitch(mode === 'pitch' ? teamIndex : -1);
+      downBox.innerHTML = '';
+      if (mode === 'down') addGroup(downBox, 'tune.down', downGroup);
     },
   };
 }

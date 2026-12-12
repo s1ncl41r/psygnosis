@@ -31,6 +31,10 @@
 - Glass spheres and the carried count (WO16): the absorb, the bank stream into the hole, spheres bursting out on a hit, and the big carried number (pop, red shake, dim at 0) are only judged by eye.
 - Rift rules in play (WO17): rift.mjs proves the rules (disarming, posts, the zone, scoring, the wave). Only playing shows whether the defence reads as tactics, whether carrying without your moves is a fun puzzle or just helpless, and whether 16 (+5 a round) is the right target at these dunk values.
 - New sounds and effects (WO17): defenceSet (the whistle), disarmed, armed, bounce; the defence's hop as it sets; the bounce puff; the bank's value word (small and grey for a walk-in, big and amber for a dunk); "MONSTER!" on a dunk of 8 or more; the dunk ring growing to the wave's reach. sound.mjs proves each plays; only a person can judge them. Rumble for defenceSet, and the dunk's rumble growing with the load (up to feel.rumble.maxMs 600 ms), need a real pad.
+- Downward in play (WO21): down.mjs proves the rules (breakthrough, bomb, knockouts, falling off, power, the next floor). Only playing shows whether the charged dunk into the eye feels like the moment, whether 6 (+2 a floor) is the right strength for 14 (+2) spheres, and whether the camera's fall through the hole reads.
+- The charged jump in play (WO21): chargejump.mjs proves the rules. Only playing shows whether 0.7 s to full is the right wait, and whether launching 7.8 high (3 x a jump) is exciting or too much.
+- The front end with a real pad (WO21): frontend.mjs drives it with the keyboard. Try the d-pad and the stick (left and right change a variant) on real hardware, and the pause menu's Front end item.
+- New sounds and effects (WO21): charge, chargeFull, chargeJump, breakthrough, bomb, floorReached, knockout; the charge ring (white to amber, a flash when full), the crouch while charging, the eye's pulse and amber "ready" glow, the tile debris, the floor words. sound.mjs proves each plays; only a person can judge them. Rumble for chargeFull, chargeJump, breakthrough and bomb needs a real pad.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -111,4 +115,20 @@
   - The out pause counts down through the out's hit-stop, so the retry comes 0.6 s after the out, not 0.78.
   - Ticking "Three touches" off or on in the panel applies from the next match (the current one keeps its rules).
   - The result screen: Confirm next team, the restart action (or the "Try again" button) retries for a better medal, Back the ladder.
+- Charged jump "rooted" (WO21): the work order's check asks for under 0.2 units of movement in 0.5 s with the stick held, but its rooted 0.12 keeps 12% of the target speed (about 1.1 units a second), so from rest the player moves about 0.35 in 0.5 s (about 0.5 at a steady crawl). I built the rule as written and set chargejump.mjs to under 0.7. For under 0.2, rooted would need to be about 0.04.
+- Charged jump height (WO21): the work order estimated a full charge peaks "near 5"; at up 0.75 it peaks at 7.75 (normal held jump 2.52). The jump power is 1.75 x, and height grows with its square, so x3. Lower chargeJump.up (about 0.4 gives near 5) if that's too high.
+- WO21 choices:
+  - The work order's "Movement group" for the charged jump sliders is the Feel group (there is no Movement group); its stamina cost is there too.
+  - A short release (under minCharge) is a full normal jump, not a tap hop: the jump button was never held, so it isn't cut.
+  - No dash while charging (denied); a jump press while charging does nothing (the release is the jump).
+  - Downward: the slam is never disarmed by carrying (it's how you spend the charge), but the dash and stomp are, as under Rift rules.
+  - Downward's floating origin: the floor you're on is always at height 0 and the one below at -12; landing below moves everything up 12. So every height rule (dunk height, slam height, pickups) works unchanged. A creature or sphere still on the old floor when you land below vanishes with a pop; ones that fell with you land dazed.
+  - Spheres and creatures appear on a floor when you arrive (floor 2 on reaching it); floor 1 is populated at the start.
+  - Falling off the edge costs 1 health and drops you at the floor's centre from 3 up; it also scatters what you carry, like any hit.
+  - A Downward run ends at 0 health with the run-over screen (floor reached, score, knockouts, best floor, bombs, breakthroughs, best power, falls, seed); confirm starts again from floor 1. Bests are saved under psy.down.
+  - Downward's power bar runs to 1.5 x the floor's strength, with a mark at the strength.
+  - The front end lists the modes with their variants on one row (left and right change it) and the options below; clicking a mode starts it, clicking its value changes it. A new pair of menu presses, left and right (A/D, the arrow keys, the d-pad, the stick).
+  - The front end's sandbox runs behind it. `#sandbox` and `#run` are new mode words, so every choice writes a word; a mode word in the hash wins over ?mode=.
+  - The pause menu has Resume and Front end; up, down and confirm choose.
+- Check pages and a live page (WO21): a check page won't boot within 20 s while another page of the game is open and running (the frontend check's menu page, or down.mjs's first page). Both checks now close or park the other page first. Likely the software-drawn browser sharing its time; worth knowing if a check ever opens two pages.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

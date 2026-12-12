@@ -29,6 +29,8 @@ export function createPlayer(W, radius, x, y) {
     jumpBuffered: 0,
     // True from a jump until landing: only a jump's rise is cut by releasing the button.
     jumping: false,
+    // (WO21) A jump from a short charged-jump release isn't cut (the jump button was never held).
+    noCut: false,
     phase: PHASE.none,
     phaseLeft: 0,
     tackleDir: [0, 0],
@@ -59,8 +61,80 @@ export function createPlayer(W, radius, x, y) {
     // (WO12) Swatted by a Leaper: no double jump or air dash until landing; and seconds safe from Leapers.
     swatted: false,
     leaperSafe: 0,
+    // (WO21) The charged jump: whether it's charging, and how full (0..1); whether the full ping has played.
+    charging: false,
+    charge: 0,
+    chargeFullSent: false,
+    // (WO21) The highest z since leaving the ground (Downward's slam power uses it); 0 on the ground.
+    peak: 0,
     prevX: x, prevY: y, prevZ: 0,
   };
+}
+
+// (WO21) Start charging a jump (the slam button on the ground): only standing, not dashing; charging can't start
+// with less stamina than the charged jump costs (it is paid on release).
+function startCharge(W, p) {
+  const { feel } = W;
+  if (p.charging) return;
+  if (p.phase !== PHASE.none || p.slamming) {
+    W.emit({ type: 'denied', action: 'slam' });
+    return;
+  }
+  if (!effectOn(W, 'stamina') && p.stamina < feel.stamina.chargeJump) {
+    W.stats.winded++;
+    W.emit({ type: 'denied', action: 'chargeJump', winded: true, x: p.x, y: p.y });
+    return;
+  }
+  p.charging = true;
+  p.charge = 0;
+  p.chargeFullSent = false;
+  p.planting = false;
+  W.emit({ type: 'chargeStart', x: p.x, y: p.y });
+}
+
+// (WO21) Each step while charging: fill while the slam button is held (slower the more you carry); let go to
+// launch. Leaving the ground loses it. A release under minCharge is a normal jump.
+function updateCharge(W, p, actions, jumpFactor) {
+  if (!p.charging) return;
+  const { feel } = W;
+  const C = feel.chargeJump;
+  if (!C.on || !p.grounded || p.phase !== PHASE.none || p.slamming) {
+    p.charging = false;
+    p.charge = 0;
+    W.emit({ type: 'chargeLost', x: p.x, y: p.y });
+    return;
+  }
+  if (actions.slam) {
+    p.charge = Math.min(1, p.charge + W.dt / (C.fill * (1 + C.loadSlow * W.chain.length)));
+    if (p.charge >= 1 && !p.chargeFullSent) {
+      p.chargeFullSent = true;
+      W.emit({ type: 'chargeFull', x: p.x, y: p.y });
+    }
+    return;
+  }
+  const charge = p.charge;
+  p.charging = false;
+  p.charge = 0;
+  if (charge < C.minCharge) {
+    // A normal jump, at its own cost (tryJump fires it later this step); the jump button isn't held, so it isn't
+    // cut to a hop: the full normal jump.
+    p.jumpBuffered = feel.jumpBuffer;
+    p.noCut = true;
+    return;
+  }
+  if (!spend(W, p, 'chargeJump', feel.stamina.chargeJump)) return;
+  const mag = Math.hypot(actions.move[0], actions.move[1]);
+  const dir = mag > 0 ? [actions.move[0] / mag, actions.move[1] / mag] : [Math.cos(p.facing), Math.sin(p.facing)];
+  p.vz = feel.jumpPower * jumpFactor * (1 + C.up * charge);
+  p.vx += dir[0] * C.forward * charge;
+  p.vy += dir[1] * C.forward * charge;
+  p.grounded = false;
+  // Not cut by the jump button (it isn't the button that launched it): the full arc.
+  p.jumping = false;
+  p.jumpBuffered = 0;
+  W.stats.chargeJumps++;
+  W.emit({ type: 'chargeJump', charge, x: p.x, y: p.y });
+  W.onJump(p);
 }
 
 // (WO12) Spend stamina on a move. Too little left: the move doesn't happen ('denied', winded) and false.
@@ -172,10 +246,16 @@ function pressDash(W, p, move) {
 }
 
 // The slam button (WO12): the slam in the air (cancelling an air dash), denied on the ground.
+// (WO21) On the ground it charges a jump instead (feel.chargeJump.on).
 function pressSlam(W, p) {
   const { feel } = W;
+  if (p.grounded && feel.chargeJump.on) {
+    startCharge(W, p);
+    return;
+  }
   // (WO17) Disarmed by Rift rules (carrying): no slam. (A slam-dunk still counts: you're empty after the dunk.)
-  if (disarmed(W)) {
+  // (WO21) Downward: the slam is how the charge (what you carry) is spent, so carrying never disarms it.
+  if (disarmed(W) && W.mode !== 'down') {
     W.emit({ type: 'denied', action: 'slam', why: 'carrying' });
     return;
   }
@@ -235,8 +315,10 @@ function steerMomentum(W, p, move, speedFactor, dt) {
   p.vy = Math.sin(dir) * speed;
 }
 
-function steer(W, p, move, speedFactor, dt) {
+function steer(W, p, move, speedFactor0, dt) {
   const { feel } = W;
+  // (WO21) Charging a jump roots you: you can turn but barely move.
+  const speedFactor = p.charging ? speedFactor0 * feel.chargeJump.rooted : speedFactor0;
   // A plant lasts only on the ground, outside a tackle, slide or slam.
   const momentum = feel.moveModel === 'momentum' && p.grounded && p.phase === PHASE.none && !p.slamming;
   if (!momentum) p.planting = false;
@@ -299,7 +381,7 @@ function airJumpsOwned(W) {
 function tryJump(W, p, jumpFactor, pressedNow) {
   const { feel } = W;
   if (p.jumpBuffered <= 0) return;
-  if (p.phase !== PHASE.none || p.slamming) return;
+  if (p.phase !== PHASE.none || p.slamming || p.charging) return;
   const canCoyote = !p.jumping && p.sinceGrounded <= feel.coyoteTime;
   if (!p.grounded && !canCoyote) {
     // Double jump: a fresh press in the air spends an air jump (none after a Leaper's swat, WO12).
@@ -341,6 +423,8 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   p.airDashLeft = Math.max(0, p.airDashLeft - dt);
   p.sinceStomp += dt;
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
+  // (WO21) A real jump press is cut as usual when let go.
+  if (actions.jumpPressed) p.noCut = false;
   if (!p.grounded) p.sinceGrounded += dt;
   refill(W, p, dt);
   // (WO13) Leaving the ground (a ramp, a hit, a trampoline) ends a wind-up with no tackle.
@@ -348,11 +432,16 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
 
   // (WO12) Dash and slam are separate buttons. A slam press just after a dunk makes it a slam-dunk (WO8)
   // instead of slamming.
-  if (actions.tacklePressed) pressDash(W, p, actions.move);
+  // (WO21) No dash while charging a jump.
+  if (actions.tacklePressed) {
+    if (p.charging) W.emit({ type: 'denied', action: 'tackle' });
+    else pressDash(W, p, actions.move);
+  }
   if (actions.slamPressed && !claimSlamDunk(W)) pressSlam(W, p);
+  updateCharge(W, p, actions, jumpFactor);
   steer(W, p, actions.move, speedFactor, dt);
   advancePhase(W, p, actions.move, dt);
-  if (p.jumping && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
+  if (p.jumping && !p.noCut && p.vz > 0 && !actions.jump) p.vz *= Math.exp(-feel.jumpCut * dt);
   tryJump(W, p, jumpFactor, actions.jumpPressed);
 
   // While planted the player keeps facing the way they were moving, so the skid reads as a skid.
@@ -384,8 +473,11 @@ export function playerSettle(W) {
   const n = W.physics.groundNormal(p.body);
   const slopeVz = n ? -(p.vx * n.x + p.vy * n.y) / n.z : 0;
   p.grounded = n !== null && !(p.vz - slopeVz > 0.5 && !wasGrounded);
+  // (WO21) The highest point since leaving the ground (read at a slam's landing, then reset on the ground).
+  if (!p.grounded) p.peak = Math.max(p.peak, p.z);
   if (p.grounded && !wasGrounded) land(W, p, Math.max(0, p.fallSpeed));
   if (p.grounded) {
+    p.peak = 0;
     p.sinceGrounded = 0;
     p.airJumps = airJumpsOwned(W);
     p.airDashes = W.feel.airDash.perJump;
@@ -413,7 +505,8 @@ function land(W, p, speed) {
     p.slamming = false;
     p.slamCooldown = W.feel.slamCooldown;
     W.emit({ type: 'slamLand', speed, x: p.x, y: p.y });
-    wave(W, p.x, p.y);
+    // (WO21) Downward decides what a slam carrying spheres does (a breakthrough or a bomb); otherwise the wave.
+    if (!W.onSlamLand?.(p.x, p.y)) wave(W, p.x, p.y);
   } else {
     W.emit({ type: 'land', speed, x: p.x, y: p.y });
   }
@@ -422,6 +515,7 @@ function land(W, p, speed) {
 // The player's state name, for run stats.
 export function playerState(p, clinging) {
   if (p.slamming) return 'slam';
+  if (p.charging) return 'charging';
   if (p.phase !== PHASE.none) return p.phase;
   if (p.planting) return 'planting';
   if (clinging > 0) return 'hugged';

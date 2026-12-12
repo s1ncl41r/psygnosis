@@ -54,6 +54,9 @@ export const looks = {
     pitchLines: { x: 13.2, z: 1.6, gap: 0.8, length: 3 },
     // (WO20) Three touches: a touch ring (at a bumper's size), and the out and medal-load bursts frozen beside it.
     wo20: { x: 13.4, z: 4.2, ringR: 0.7, gap: 1.8 },
+    // (WO21) Downward and the charged jump, a front row: a patch of floor tiles (cols x rows) with an eye on it (the
+    // glow colour, then the ready amber), and the charge ring empty, half and full (x, z, gaps).
+    wo21: { x: -9, z: 10.4, tiles: [5, 3], eyeGap: 7, ringX: 6, ringGap: 2.2 },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
@@ -234,6 +237,9 @@ export const looks = {
     tackleRest: 0.72,
     // (WO13) During the dash wind-up: crouched, ready to spring.
     windupRest: 0.82,
+    // (WO21) While charging a jump: squashed down, loaded.
+    chargeRest: 0.7,
+    chargeJumpKick: 9, // (WO21) the charged jump's launch: a bigger stretch than a jump
     // Kicks to the spring's speed: stretch on jump; squash on landing, per unit of impact speed.
     jumpKick: 5,
     landKickPerSpeed: 0.55,
@@ -380,6 +386,27 @@ export const looks = {
     // (WO20) Three touches: out (bigger than a hit), and the carried load reaching a medal's load.
     out: { count: 30, mat: 'danger', speed: 10, at: 0.6 },
     medalLoad: { count: 6, mat: 'loot', speed: 3, at: 1.2 },
+    // (WO21) The charged jump's launch dust; Downward: the floor breaking (on top of the shatter), a bomb, a creature
+    // falling off the edge (at its last spot), the next floor reached (at the feet).
+    chargeJump: { count: 12, mat: 'white', speed: 6, at: 0 },
+    breakthrough: { count: 30, perBlock: 2, mat: 'loot', speed: 14, at: 0.3 },
+    bomb: { count: 22, perBlock: 2, mat: 'loot', speed: 12, at: 0.3 },
+    knockout: { count: 6, mat: 'white', speed: 3, at: 0 },
+    floorReached: { count: 12, mat: 'rim', speed: 6, at: 0.1 },
+  },
+  // (WO21) The charged jump's ring round the feet: radius, line width, opacity; it fills white to amber (the
+  // colours below) as the charge builds, and flashes white for flashTime seconds when full.
+  charge: { radius: 0.9, width: 0.1, opacity: 0.8, lift: 0.04, segments: 48, empty: 0xffffff, full: 0xf2b63c, flashTime: 0.25, flashGrow: 0.35 },
+  // (WO21) Downward. camFall: how fast (per second) the camera's height eases to the current floor (or after a
+  // falling player). Tiles: a gap between drawn tiles (a hairline of seam, so the floor reads as tiles). The eye: a
+  // glowing ring (tube), its pulse (rate per second, size), its glow colours, and the cracks in the tiles under it
+  // (how many, how far out as multiples of its radius, line width). Debris: the broken tiles' pieces (per tile,
+  // size, speeds, seconds before they're gone).
+  down: {
+    camFall: 6,
+    tileSeam: 0.04,
+    eye: { tube: 0.12, lift: 0.06, pulseRate: 3, pulse: 0.06, cracks: 9, crackReach: [0.9, 2.1], crackWidth: 0.07, glow: 0xff7a45, ready: 0xf2b63c },
+    debris: { perTile: 3, size: [0.35, 0.8], speed: [1, 5], up: [2, 7], spin: 6, gravity: 26, life: 2.2 },
   },
   // (WO20) The pitch's three touches. touchRing: a faint ring on the court under each defender that hurts to touch,
   // at its body radius plus rules.touchReach (opacity, line width in units; not under grabbers, which only steal).
@@ -389,7 +416,8 @@ export const looks = {
     outFlash: { color: '#ef5350', opacity: 0.35, time: 0.45 },
   },
   // (WO16) The HUD's carried count (px), its pop on a pickup and its shake on a loss (milliseconds).
-  hud: { carrySize: 40, popMs: 160, shakeMs: 380 },
+  // (WO21) powerBarSpan: Downward's power bar runs to this many times the floor's strength (the mark is at 1).
+  hud: { carrySize: 40, popMs: 160, shakeMs: 380, powerBarSpan: 1.5 },
 
   // Camera shake: amount per event, and how fast it fades (per second).
   shake: {
@@ -413,6 +441,8 @@ export const looks = {
     targetReached: 0.5, // (WO16)
     picked: 0.25,
     out: 0.7, // (WO20)
+    breakthrough: 1.0, // (WO21) Downward
+    bomb: 0.6,
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

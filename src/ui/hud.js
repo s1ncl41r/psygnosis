@@ -3,6 +3,7 @@
 import { t } from '../i18n/index.js';
 import { riftOn } from '../sim/owned.js';
 import { MEDALS, medalScores } from '../sim/match.js';
+import { slamPower } from '../sim/down.js';
 
 const CSS = `
 .hud { position: absolute; padding: 10px 14px; pointer-events: none; font-weight: 600; font-size: 12px; color: var(--dim);
@@ -51,6 +52,15 @@ const CSS = `
 #hudTrip { margin-left: 8px; }
 #hudLoads { margin-top: 4px; }
 #hudCarryMedal { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-left: 8px; vertical-align: super; }
+#hudDown { top: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+#hudFloor { font-size: 40px; line-height: 1; color: var(--ink); display: inline-block; }
+#hudDownLine { margin-top: 4px; }
+#hudPowerBar { position: relative; width: 220px; height: 6px; background: var(--line); margin: 6px auto 0; }
+#hudPowerFill { height: 100%; width: 0; background: var(--dim); }
+#hudPowerFill.ready { background: var(--loot); }
+#hudPowerBar i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--ink); }
+#hudPower { margin-top: 4px; }
+#hudPower.ready { color: var(--loot); }
 `;
 
 // looks: src/tuning/looks.js (WO16: the carried count's size and its pop and shake times).
@@ -80,6 +90,10 @@ export function createHud(stage, looks) {
   el('hudPitch', `<span id="hudTeam"></span><br><span id="hudPitchScore"></span>` +
     `<div id="hudMedalBar"><div id="hudMedalFill"></div></div>` +
     `<div id="hudClockRow"><span id="hudClock"></span><span id="hudTrip"></span></div><div id="hudLoads"></div>`);
+  // (WO21) Downward: the floor, the score and knockouts, and a bar of the power you'd slam with now against the
+  // floor's strength (its mark), amber once a slam in the eye would break through.
+  el('hudDown', `<span id="hudFloor"></span><div id="hudDownLine"></div>` +
+    `<div id="hudPowerBar"><div id="hudPowerFill"></div><i></i></div><div id="hudPower"></div>`);
   el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
   // (WO16) What you carry: a big number at the bottom centre. (WO20) A medal pip beside it once the load is worth
@@ -143,7 +157,10 @@ export function createHud(stage, looks) {
       const run = W.run;
       const effects = Object.keys(W.effects).filter((k) => W.effects[k] > 0);
       const M = W.match;
-      const key = [W.score, W.mult, W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+      // (WO21) Downward: the power now (the peak so far in the air), against the floor's strength.
+      const F = W.down?.floors[0];
+      const power = F ? slamPower(W.rules, W.chain.length, Math.max(p.peak, p.z)) : 0;
+      const key = [W.score, W.mult, F ? [W.down.floor, F.strength, power.toFixed(1), W.stats.knockouts].join(',') : '', W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
         M ? [M.team, M.score, Math.ceil(M.timeLeft), M.trip, M.phase, W.team.target, M.attempt, M.time.toFixed(1), W.team.silver, W.team.gold].join(',') : '',
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
         effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
@@ -169,7 +186,22 @@ export function createHud(stage, looks) {
       // (WO19) The pitch's top: team, score / target on the medal bar, clock (red under warnAt) and trip.
       $('hudPitch').hidden = !M;
       // On the pitch the match's score is the score: the old score and streak (top left) would only confuse it.
-      $('hudTL').hidden = !!M;
+      // (WO21) Likewise Downward's score, shown at the top.
+      $('hudTL').hidden = !!M || !!F;
+      $('hudDown').hidden = !F;
+      if (F) {
+        $('hudFloor').textContent = t('hud.floor', { n: W.down.floor });
+        $('hudDownLine').textContent = `${t('hud.downScore', { n: W.score })} · ${t('hud.knockouts', { n: W.stats.knockouts })}`;
+        // The bar runs to powerBarSpan x the strength; the mark is the strength.
+        const ready = power >= F.strength;
+        const fill = $('hudPowerFill');
+        fill.style.width = Math.min(100, (100 * power) / (F.strength * H.powerBarSpan)) + '%';
+        fill.classList.toggle('ready', ready);
+        $('hudPowerBar').querySelector('i').style.left = 100 / H.powerBarSpan + '%';
+        const label = $('hudPower');
+        label.textContent = t('hud.power', { power: power.toFixed(1), strength: F.strength });
+        label.classList.toggle('ready', ready);
+      }
       // (WO20) Three touches and one score: the team, the attempt's timer (counting up), the attempt, the medal
       // loads; the carried count's medal pip.
       $('hudMedalBar').hidden = !!M?.sudden;
@@ -244,7 +276,8 @@ export function createHud(stage, looks) {
       $('hudHealthLbl').textContent = health ? t('hud.health') : t('hud.sandbox');
       const disarmedNow = riftOn(W) && W.chain.length > 0;
       cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown, disarmedNow);
-      cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown, disarmedNow);
+      // (WO21) Downward: the slam spends what you carry, so carrying never disarms it.
+      cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown, disarmedNow && W.mode !== 'down');
     },
   };
 }

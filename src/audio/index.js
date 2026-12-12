@@ -77,6 +77,15 @@ const EVENT_SOUNDS = {
   out: () => ['out'],
   retry: () => ['retry'],
   medalLoad: () => ['medalLoad'],
+  // (WO21) The charged jump: starting to charge (a rising tone), full, the launch. Downward: the floor breaking
+  // (sound id breakthrough), a bomb, the next floor reached (an arpeggio), a creature falling off the edge.
+  chargeStart: () => ['charge'],
+  chargeFull: () => ['chargeFull'],
+  chargeJump: () => ['chargeJump'],
+  breakthrough: () => ['breakthrough'],
+  bomb: () => ['bomb'],
+  floorReached: (e) => ['floorReached', 5],
+  knockout: () => ['knockout'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

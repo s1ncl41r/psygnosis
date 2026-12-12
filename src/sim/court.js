@@ -6,14 +6,17 @@
 
 const DEG = Math.PI / 180;
 
-// mode: the world's mode ('pitch' makes the pitch).
+// mode: the world's mode ('pitch' makes the pitch; WO21: 'down' makes Downward's floors, a disc of
+// rules.down.radius with open: true, which means no walls, no floor slab and no putting things back).
 export function makeCourt(rules, looks, mode) {
   const [w, d] = looks.courtSize;
   const pitch = mode === 'pitch';
+  const down = mode === 'down';
   return {
-    shape: pitch ? 'rect' : rules.courtShape,
+    shape: pitch ? 'rect' : down ? 'circle' : rules.courtShape,
     pitch,
-    radius: rules.courtRadius,
+    open: down,
+    radius: down ? rules.down.radius : rules.courtRadius,
     halfW: pitch ? rules.pitch.length / 2 : w / 2,
     halfD: pitch ? rules.pitch.width / 2 : d / 2,
     segments: rules.wallSegments,

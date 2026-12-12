@@ -59,7 +59,8 @@ export function spawnBlock(W, at) {
   const place = pitch
     ? () => [rng.range(L.from, L.to), rng.range(-W.court.halfD + L.edge, W.court.halfD - L.edge)]
     : () => randomSpot(W.court, rng, r.lootEdgeMargin);
-  const hole = pitch ? W.holes[0] : { x: 0, y: 0 };
+  // (WO21) Downward: kept off the eye.
+  const hole = pitch || W.mode === 'down' ? W.holes[0] : { x: 0, y: 0 };
   if (at) {
     [x, y] = at;
   } else {
@@ -211,8 +212,10 @@ export function updateLoot(W) {
 }
 
 // Anything that ends up outside the court or below the floor is put back inside.
+// (WO21) Not on Downward's open floors: what falls off is gone (src/sim/down.js decides).
 export function putBack(W, thing) {
   const r = W.rules;
+  if (W.court.open) return;
   if (thing.z > r.outOfBoundsDepth && insideBy(W.court, thing.x, thing.y) > -r.outOfBoundsMargin) return;
   const rng = W.rngLoot;
   const x = rng.range(-r.resetArea, r.resetArea);

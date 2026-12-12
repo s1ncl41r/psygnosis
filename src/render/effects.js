@@ -39,6 +39,10 @@ const WORDS = {
   lineBeaten: () => ['word.lineBeaten', 'plain'],
   // (WO20) Three touches: out.
   out: () => ['word.out', 'danger'],
+  // (WO21) Downward: through the floor, and a creature off the edge.
+  breakthrough: () => ['word.breakthrough', 'dunk'],
+  knockout: () => ['word.knockout', 'danger'],
+  floorReached: (e) => ['word.floor', 'streak', { n: e.floor }],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -303,6 +307,29 @@ export function createEffects(scene, mats, looks, wordsLayer) {
           case 'medalLoad':
             burst(B.medalLoad, e.x, e.y, 0);
             break;
+          // (WO21) The charged jump's launch: a big stretch and dust. Downward: the floor breaking and a bomb (the
+          // WO17 dunk wave's ring at its reach, its value word, "MONSTER!" for a big load), the next floor.
+          case 'chargeJump':
+            sv += sq.chargeJumpKick;
+            burst(B.chargeJump, e.x, e.y, 0);
+            break;
+          case 'breakthrough':
+          case 'bomb': {
+            const through = e.type === 'breakthrough';
+            ring({ ...R.dunk, to: e.reach }, e.x, e.y);
+            ring(R.dunkInner, e.x, e.y);
+            burst(through ? B.breakthrough : B.bomb, e.x, e.y, 0, e.n);
+            addShake((through ? S.breakthrough : S.bomb) * (e.grow ?? 1));
+            say('word.value', through ? 'riftDunk' : 'riftWalk', e.x, e.y, 0, { n: e.power.toFixed(1) });
+            if (e.big) say('word.bigDunk', 'monster', e.x, e.y, 0);
+            break;
+          }
+          case 'knockout':
+            burst(B.knockout, e.x, e.y, e.z);
+            break;
+          case 'floorReached':
+            burst(B.floorReached, e.x, e.y, 0);
+            break;
           default:
             break;
         }
@@ -314,7 +341,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
     update(realDt, W, playerObj, camera, view) {
       const p = W.player;
       const P = looks.particles;
-      const rest = p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
+      // (WO21) Charging a jump: squashed down, loaded.
+      const rest = p.charging ? sq.chargeRest : p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
       // Semi-implicit spring, in small steps so a long frame can't blow it up.
       let left = Math.min(realDt, sq.maxFrame);
       while (left > 0) {
