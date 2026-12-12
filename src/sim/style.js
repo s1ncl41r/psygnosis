@@ -10,7 +10,8 @@
 // (WO24) In the arena the move sets the bank's points instead: n x (1 + rules.arena.stylePer x value) x the streak at
 // the bank, all to the score. Emits { type: 'style', move, value, n, earned: points, arena: true, hx, hy }.
 
-export const STYLE_MOVES = ['walkIn', 'dashIn', 'dunk', 'slamDunk', 'stompDunk'];
+// (WO25) shot and longShot: a shot (B) caught by the hoop, from under or at least feel.shoot.longFrom away.
+export const STYLE_MOVES = ['walkIn', 'dashIn', 'dunk', 'slamDunk', 'stompDunk', 'shot', 'longShot'];
 
 // Where a dunk waiting for a slam press is kept: the run's state, or (WO24) the arena's.
 const holder = (W) => W.run ?? W.arena;
@@ -37,7 +38,8 @@ function award(W, move, n, mult, hole) {
 }
 
 // Called by the bank as it banks n blocks. dunk: whether it was a dunk. hole: the hole banked in.
-export function styleOnBank(W, dunk, n, hole) {
+// shot: (WO25) 'shot' or 'longShot' for a shot caught by the hoop.
+export function styleOnBank(W, dunk, n, hole, shot = null) {
   const H = holder(W);
   if (!H) return;
   const p = W.player;
@@ -50,8 +52,10 @@ export function styleOnBank(W, dunk, n, hole) {
     applies.push('dunk');
     if (p.slamming) applies.push('slamDunk');
     if (p.sinceStomp <= S.stompWindow) applies.push('stompDunk');
+    if (shot) applies.push(shot);
   }
-  const best = applies.reduce((a, b) => (v[b] > v[a] ? b : a));
+  // A tie goes to the later move (WO25: a shot over the plain dunk it also is).
+  const best = applies.reduce((a, b) => (v[b] >= v[a] ? b : a));
   // A slam can still make it a slam-dunk: wait slamWindow for a slam press before awarding.
   if (dunk && !applies.includes('slamDunk') && v.slamDunk > v[best]) {
     H.pendingStyle = { move: best, n, left: S.slamWindow, mult: W.mult, hole: { x: hole.x, y: hole.y } };

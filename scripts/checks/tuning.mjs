@@ -152,7 +152,8 @@ export default async function tuning(game) {
     expect(downOnPitch === 0 && downInDown === 11, `Downward sliders: ${downOnPitch} on the pitch, ${downInDown} in Downward; want 0 and 11`);
     const arenaRanges = arenaInArena.filter((t) => t === 'range').length;
     const arenaBoxes = arenaInArena.filter((t) => t === 'checkbox').length;
-    expect(arenaOnPitch === 0 && arenaRanges === 5 + roster && arenaBoxes === roster, `Arena controls: ${arenaOnPitch} on the pitch; in the arena ${arenaRanges} sliders and ${arenaBoxes} checkboxes, want ${5 + roster} and ${roster}`);
+    // (WO25) Plus three switches: touchHurts, grabberSteals, bumpersHunt.
+    expect(arenaOnPitch === 0 && arenaRanges === 5 + roster && arenaBoxes === roster + 3, `Arena controls: ${arenaOnPitch} on the pitch; in the arena ${arenaRanges} sliders and ${arenaBoxes} checkboxes, want ${5 + roster} and ${roster + 3}`);
     expect(rosterOff === false, 'unchecking the first roster entry did not switch it off');
     expect(open, 'the tuning button did not open the panel');
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
@@ -167,8 +168,11 @@ export default async function tuning(game) {
     // WO24: the Creatures group, 10 sliders, everywhere (the Arena group shows in the arena only).
     const wo24 = ['spitter.range', 'spitter.windup', 'spitter.flight', 'spitter.puddle.time', 'splitter.split.count', 'splitter.split.life',
       'shielder.shieldArc', 'shielder.turnRate', 'swarm.count', 'swarm.nibbleCd'];
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length + wo24.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16, ${wo17.length} in Rift and ${wo24.length} in Creatures`);
+    // WO25: 7 shoot sliders in Feel, and the shoot's stamina cost in Stamina (8 there now).
+    const wo25 = ['shoot.min', 'shoot.max', 'shoot.fill', 'shoot.loadSlow', 'shoot.apex', 'shoot.catch', 'shoot.stopTime', 'stamina.shoot'];
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length + wo24.length + wo25.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16, ${wo17.length} in Rift, ${wo24.length} in Creatures and ${wo25.length} for shoot`);
+    for (const key of wo25) expect(sliders.some((s) => s.name === 'feel.' + key), `no slider for feel.${key}`);
     for (const key of wo24) expect(sliders.some((s) => s.name === 'rules.' + key), `no Creatures slider for rules.${key}`);
     for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump', 'chargeJump.tapTime', 'slamAfter']) {
       expect(sliders.some((s) => s.name === 'feel.' + key), `no Feel slider for feel.${key}`);

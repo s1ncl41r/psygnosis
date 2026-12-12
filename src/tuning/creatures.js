@@ -157,6 +157,7 @@ export const creatures = {
       hugged: 'scare', // a hugger clinging on
       banked: 'hit', // bank or dunk: a short burst of manic face, then back to the state underneath
       charging: 'windup', // (WO22) the bomb charging a jump: lids down, a squint
+      shootEmpty: 'scare', // (WO25) a shoot press with nothing carried: a small shrug (a reaction)
     },
     bumper: { stalk: 'rest', wind: 'windup', charge: 'lunge', dizzy: 'hit', stomped: 'stomp' },
     grabber: { rest: 'rest', holding: 'steal', dizzy: 'hit', stomped: 'stomp' },
@@ -175,7 +176,8 @@ export const creatures = {
   },
   // How long a reaction shows, seconds (the lab's state lengths; 'banked' chosen for WO6; 'palSave' for WO9).
   // (WO24) blocked: a shielder's face on a block.
-  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6, blocked: 0.35 },
+  // (WO25) shootEmpty: the shrug on a shoot press with nothing carried.
+  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6, blocked: 0.35, shootEmpty: 0.3 },
 
   // --- Fitting to the sim ---
   // Each creature is scaled so its body's widest point matches its collision shape's width:
@@ -184,7 +186,7 @@ export const creatures = {
   // Extra forward lean (radians) on the player creature's body during the tackle lunge and the belly slide, on
   // top of the lunge expression's own lean (the WO2 lean, re-tuned for a creature rather than a ball).
   // windup (WO13): leaning back (negative) while the dash winds up.
-  playerLean: { tackle: 0.35, slide: 0.8, windup: -0.25 },
+  playerLean: { tackle: 0.35, slide: 0.8, windup: -0.25, aim: 0.25 }, // (WO25) aim: toward the hole while aiming a shot
   groundedBelow: 0.06, // a defender whose collision shape is this close to the floor (game units) counts as on it
   // While dizzy, the drawn body follows the physics rotation; when the sim stands it upright again the drawing
   // turns back upright over this many seconds and the feet step back down from where they flailed to.

@@ -8,6 +8,8 @@
 // - A hit cancels the charge (chargeLost).
 // - Stamina is paid on release, not at the start; a charge can't start with less than its cost.
 // - The air slam works after a charged jump.
+// (WO25) Shelved (feel.chargeJump.on false): this check switches it on. Charging at full speed with momentum
+// movement stops the player to the rooted crawl within 0.15 s (the brake is no longer scaled by rooted).
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
@@ -16,6 +18,8 @@ export default async function chargejump(game) {
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
+      // (WO25) The charged jump is shelved (off); this check switches it on.
+      psy.setTuning('feel', 'chargeJump.on', true);
       const { jumpHold } = eval(DRIVE);
       const sps = psy.stepsPerSecond;
       const T = psy.tuning();
@@ -72,6 +76,30 @@ export default async function chargejump(game) {
       for (let i = 0; i < sps / 2; i++) s = psy.advance(1);
       out.rooted = { moved: Math.abs(s.player.x - x0), charging: s.player.charging, staminaWhile: s.player.stamina };
       out.started = evs('chargeStart').length;
+
+      // (WO25) At full speed with momentum, charging stops the player (to the rooted crawl) within 0.15 s.
+      reset();
+      out.model = psy.tuning().feel.moveModel;
+      psy.feed({ stick: [1, 0] });
+      psy.advance(sps);
+      out.runSpeed = Math.hypot(psy.state().player.vx, psy.state().player.vy);
+      psy.clearEvents();
+      psy.feed({ jump: true, stick: [1, 0] });
+      s = psy.advance(1);
+      let k = 0;
+      for (; k < sps && !s.player.charging; k++) s = psy.advance(1);
+      const crawl = T.feel.playerSpeed * C.rooted + 0.05;
+      let stopSteps = -1;
+      for (let i = 1; i <= sps / 2; i++) {
+        s = psy.advance(1);
+        if (Math.hypot(s.player.vx, s.player.vy) <= crawl) {
+          stopSteps = i;
+          break;
+        }
+      }
+      out.stop = { steps: stopSteps, seconds: stopSteps / sps, crawl };
+      psy.feed({});
+      psy.advance(2 * sps);
 
       // A full charge, released: the peak; stamina paid on release.
       reset();
@@ -157,6 +185,8 @@ export default async function chargejump(game) {
     // WO21 asked for under 0.2 units; at rooted 0.12 the target speed is about 1.1 units/s, so 0.5 s covers about 0.5
     // (see QUESTIONS.md). The check holds the rule as built: well under a tenth of a normal run's 4.5 units.
     expect(r.rooted.moved < 0.7, `rooted: moved ${f(r.rooted.moved)} in 0.5 s with the stick held (want under 0.7)`);
+    expect(r.model === 'momentum' && r.runSpeed > 8 && r.stop.steps > 0 && r.stop.seconds <= 0.15,
+      `charging at full speed (${r.model}, ${f(r.runSpeed)} u/s): slowed to the rooted crawl (${f(r.stop.crawl)}) after ${f(r.stop.seconds)} s, want within 0.15 s`);
     expect(r.rooted.staminaWhile === r.max, `charging spent stamina before release (${f(r.rooted.staminaWhile)} of ${r.max})`);
     expect(r.full.fullEvents === 1 && r.full.charge >= 1, `full charge: charge ${f(r.full.charge)}, ${r.full.fullEvents} chargeFull`);
     expect(r.full.launch && r.full.staminaBefore === r.max && Math.abs(r.full.staminaBefore - r.cost - r.full.staminaAfter) < 1e-9,
@@ -170,7 +200,7 @@ export default async function chargejump(game) {
     expect(r.hit.lost === 1 && !r.hit.charging, `a hit while charging: ${r.hit.lost} chargeLost, charging ${r.hit.charging}`);
     expect(!r.short.charging && r.short.denied === 1, `short of stamina: charging ${r.short.charging}, ${r.short.denied} denials`);
     expect(r.slam.slams === 1 && r.slam.lands === 1, `slam after a charged jump: ${r.slam.slams} slams, ${r.slam.lands} landings (from z ${f(r.slam.z)}; events ${r.slam.seen.join(', ')}; ${JSON.stringify({ c: r.slam.chain, p: r.slam.phase, cd: r.slam.cd })})`);
-    return `rooted ${f(r.rooted.moved)} in 0.5 s; full charge peak ${f(r.fullPeak)} vs normal ${f(r.normalPeak)} (x${f(r.fullPeak / r.normalPeak)}); ` +
+    return `rooted ${f(r.rooted.moved)} in 0.5 s; stopped from ${f(r.runSpeed)} u/s in ${f(r.stop.seconds)} s; full charge peak ${f(r.fullPeak)} vs normal ${f(r.normalPeak)} (x${f(r.fullPeak / r.normalPeak)}); ` +
       `fill ${r.fillEmpty} steps empty, ${r.fillLoaded} carrying 10; tap peak ${f(r.tap.peak)}; ${r.cost} stamina on release`;
   } finally {
     await page.close();

@@ -281,6 +281,27 @@ export const sound = {
       { note: 11, d: 0.25, wave: 'square', vol: 0.06, absolute: true, delay: 0.1 },
     ],
     bump: [{ tone: 300, d: 0.1, wave: 'triangle', vol: 0.1, slide: 0.6 }],
+    // (WO25) Shoot: aiming (a rising tone), the arc first reaching the hole, the release, a press with nothing
+    // carried (a dry click), a shot caught by the hoop (the dunk, plus a swish).
+    aim: [{ tone: 200, d: 0.9, wave: 'triangle', vol: 0.06, slide: 2 }],
+    onTarget: [{ note: 12, d: 0.08, wave: 'sine', vol: 0.08 }],
+    shootRelease: [
+      { noise: 0.15, vol: 0.25, freq: 2200 },
+      { tone: 300, d: 0.2, wave: 'square', vol: 0.07, slide: 2.4 },
+    ],
+    shootEmpty: [{ tone: 140, d: 0.06, wave: 'square', vol: 0.06, slide: 0.7 }],
+    shotIn: [
+      { tone: 70, d: 0.55, wave: 'sine', vol: 0.7, slide: 0.4 },
+      { noise: 0.45, vol: 0.5, freq: 1400 },
+      { note: 3, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.05 },
+      { note: 4, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.08 },
+      { note: 5, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.11 },
+      { note: 6, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.14 },
+      { note: 7, absolute: true, d: 0.3, wave: 'sawtooth', vol: 0.05, delay: 0.17 },
+      { noise: 0.3, vol: 0.3, freq: 4000 },
+    ],
+    // (WO25) The rest of a swarm fleeing after one mite hurt you (the designer's pick: a falling chirp).
+    swarmFlees: [{ tone: 1400, d: 0.25, wave: 'triangle', vol: 0.05, slide: 0.5 }],
   },
   fuseHissEvery: 0.25,
   // (WO24) The swarm's buzz: retriggered this often, within buzzRange of the nearest mite, in this many loudness steps.

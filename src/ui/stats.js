@@ -9,8 +9,10 @@ export function statRows(W) {
   // (WO14) The giant's fist can end a run too.
   // (WO21) Downward: the last health can go off the edge.
   // (WO24) A spitter's direct hit can end it in the arena.
-  const endedId = { giant: 'stats.endedGiant', fell: 'stats.endedFell', spat: 'stats.endedSpat' }[s.endedBy?.why] ?? 'stats.endedCharged';
-  const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried }) : t('stats.notEnded');
+  // (WO25) The arena's touches and swats name the creature.
+  const endedId = { giant: 'stats.endedGiant', fell: 'stats.endedFell', spat: 'stats.endedSpat', touched: 'stats.endedTouched', swatted: 'stats.endedSwatted' }[s.endedBy?.why] ?? 'stats.endedCharged';
+  const kind = s.endedBy?.kind ? t('stats.kind.' + s.endedBy.kind) : '';
+  const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried, kind }) : t('stats.notEnded');
   const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch', down: 'stats.modeDown', arena: 'stats.modeArena' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
   // (WO24) The arena: time survived, score, spheres banked, the best bank, dunks by kind, the creatures met in
@@ -148,6 +150,11 @@ export function statRows(W) {
     // (WO12)
     [t('stats.airDashes'), s.airDashes],
     [t('stats.winded'), s.winded],
+    // (WO25) Shoot.
+    [t('stats.shots'), s.shots],
+    [t('stats.longShots'), s.longShots],
+    [t('stats.misses'), s.misses],
+    [t('stats.emptyPresses'), s.emptyPresses],
     [t('stats.tackles'), s.tacklesLanded],
     [t('stats.stomps'), s.stomps],
     [t('stats.swatted'), s.swatted],

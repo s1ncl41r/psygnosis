@@ -47,6 +47,10 @@ const WORDS = {
   newCreature: (e) => ['word.newCreature', 'streak', { name: t('creature.' + e.kind) }],
   blocked: () => ['word.blocked', 'plain'],
   split: () => ['word.split', 'plain'],
+  // (WO25) Shoot: a press with nothing carried, and a shot landing short or long. (A shot caught by the hoop says
+  // "Shot!" with its dunk, below.)
+  denied: (e) => (e.action === 'shoot' && e.why === 'empty' ? ['word.shootEmpty', 'plain'] : null),
+  shotMiss: (e) => [e.side === 'long' ? 'word.missLong' : 'word.missShort', 'plain'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -180,11 +184,21 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             if (e.streak > 1) say('word.streak', 'streak', hx, hy, 0, { n: e.streak });
             lastHole = [hx, hy];
             if (dunk) {
-              say('word.dunk', 'dunk', hx, hy, 0);
+              // (WO25) A shot caught by the hoop says so instead.
+              say(e.shot === 'longShot' ? 'word.longShot' : e.shot ? 'word.shot' : 'word.dunk', 'dunk', hx, hy, 0);
               hoopFlash = looks.hoopFlashTime;
             }
             break;
           }
+          // (WO25) Shoot: the release's burst at the feet, thrown back from the shot's line; a stretch.
+          case 'shootRelease':
+            sv += sq.jumpKick;
+            burst(B.shootRelease, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
+            break;
+          // (WO25) The rest of a swarm fleeing: a puff where the mite struck.
+          case 'swarmFlees':
+            burst(B.pop, e.x, e.y, 0);
+            break;
           case 'decoyPop':
             burst(B.decoyPop, e.x, e.y, e.z);
             addShake(S.decoyPop);
@@ -377,7 +391,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       const p = W.player;
       const P = looks.particles;
       // (WO21) Charging a jump: squashed down, loaded.
-      const rest = p.charging ? sq.chargeRest : p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
+      // (WO25) Aiming a shot: crouched (looks.squash.aimRest).
+      const rest = p.aim ? sq.aimRest : p.charging ? sq.chargeRest : p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
       // Semi-implicit spring, in small steps so a long frame can't blow it up.
       let left = Math.min(realDt, sq.maxFrame);
       while (left > 0) {
@@ -390,8 +405,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       }
       setSquash(playerObj, s);
 
-      // Tackle trail.
-      if (p.phase === 'tackle' && parts.length < P.trailMax) {
+      // Tackle trail. (WO25) And the streak behind a shot in flight.
+      if ((p.phase === 'tackle' || p.shot) && parts.length < P.trailMax) {
         spawnPart(mats.white, p.x, p.z + p.radius, p.y, rng.range(-P.trailSpread, P.trailSpread), rng.range(P.trailUp[0], P.trailUp[1]), rng.range(-P.trailSpread, P.trailSpread), P.trailLife);
       }
 

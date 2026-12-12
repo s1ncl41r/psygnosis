@@ -8,8 +8,9 @@
 // - A press while still rising within slamAfter of leaving the ground does nothing.
 // - Carrying under Rift rules denies the slam (why 'carrying').
 // - A dunk then a jump press within rules.style.slamWindow is a slam-dunk; a dash press there is not.
-// - The old slam button (east, K) does nothing in play; with the shelved 'split' layout it still slams in the
-//   air and charges on the ground (denied there with the charged jump off).
+// - The old slam button (east, K) is shoot in play (WO25: empty-handed, only a denial); with the shelved 'split'
+//   layout it still slams in the air and charges on the ground (denied there with the charged jump off).
+// (WO25) The charged jump is shelved (off): a press jumps at once. The tap and hold cases switch it on.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
@@ -100,7 +101,14 @@ export default async function buttons(game) {
       };
       rest();
 
-      // (WO23) A tap: no jump on the press's step; the jump comes on the release.
+      // (WO25) The charged jump shelved (the default): a press jumps on its own step.
+      psy.feed({ jump: true }, 1);
+      s = psy.advance(1);
+      out.instant = { on: F.chargeJump.on, atPress: evs('jump').length, charges: evs('chargeStart').length, left: !s.player.grounded };
+      rest();
+
+      // (WO23) With the charged jump on: a tap: no jump on the press's step; the jump comes on the release.
+      psy.setTuning('feel', 'chargeJump.on', true);
       psy.feed({ jump: true }, 1);
       s = psy.advance(1);
       const atPress = evs('jump').length;
@@ -121,6 +129,7 @@ export default async function buttons(game) {
       s = psy.advance(1);
       out.hold = { startedAfter, jumpsWhileHeld, chargeJumps: evs('chargeJump').length, jumps: evs('jump').length, left: !s.player.grounded };
       for (let i = 0; i < 4 * sps && !psy.state().player.grounded; i++) psy.advance(1);
+      psy.setTuning('feel', 'chargeJump.on', false);
       rest();
 
       // (WO23) Slam in the air: the jump button.
@@ -141,7 +150,8 @@ export default async function buttons(game) {
       for (let i = 0; i < 2 * sps && !psy.state().player.grounded; i++) psy.advance(1);
       rest();
 
-      // (WO23) The old slam button in play: nothing, on the ground or in the air.
+      // (WO23) The old slam button in play: (WO25) now shoot; empty-handed it's only a denial (why 'empty'), on the
+      // ground or in the air.
       psy.feed({ slam: true }, 1);
       psy.advance(3);
       out.eastGround = kinds();
@@ -155,6 +165,7 @@ export default async function buttons(game) {
 
       // The shelved 'split' layout: east slams in the air, charges on the ground (denied with the charge off).
       psy.setTuning('feel', 'controls', 'split');
+      psy.setTuning('feel', 'chargeJump.on', true);
       psy.feed({ jump: true });
       s = psy.advance(1);
       for (let i = 0; i < 18; i++) s = psy.advance(1);
@@ -176,7 +187,6 @@ export default async function buttons(game) {
       psy.feed({ slam: true }, 1);
       psy.advance(2);
       out.split.denied = evs('denied').filter((e) => e.action === 'slam').length;
-      psy.setTuning('feel', 'chargeJump.on', true);
       psy.setTuning('feel', 'controls', 'x');
       return out;
     }, DRIVE);
@@ -291,7 +301,9 @@ export default async function buttons(game) {
     expect(sa.slams === 1 && sa.slamming && sa.airDashes === 0 && sa.jumps === 0, `jump pressed in the air: ${sa.slams} slams (slamming ${sa.slamming}), ${sa.airDashes} air dashes, ${sa.jumps} jumps; want a slam`);
     const e = r.early;
     expect(e.rising && e.slams === 0 && e.kinds === '', `a press while rising inside slamAfter ${e.slamAfter} s: ${e.slams} slams, events [${e.kinds}] (rising ${e.rising}); want nothing`);
-    expect(r.eastGround === '' && r.eastAir === '', `the old slam button in play: ground [${r.eastGround}], air [${r.eastAir}]; want nothing`);
+    expect(r.eastGround === 'denied:shoot' && r.eastAir === 'denied:shoot', `the old slam button (now shoot) empty-handed: ground [${r.eastGround}], air [${r.eastAir}]; want only a shoot denial`);
+    const ins = r.instant;
+    expect(!ins.on && ins.atPress === 1 && ins.charges === 0 && ins.left, `charged jump off: a press gave ${ins.atPress} jumps on its step, ${ins.charges} charges (left the ground ${ins.left}); want the jump at once`);
     const sp = r.split;
     expect(sp.airSlams === 1 && sp.charges === 1 && sp.charging && sp.denied === 1, `split layout: ${sp.airSlams} air slams, ${sp.charges} charges (charging ${sp.charging}), ${sp.denied} denials with the charge off; want 1, 1, 1`);
     const c = dunks.carrying;
@@ -302,7 +314,7 @@ export default async function buttons(game) {
     expect(doubled.owned >= 1 && p1.join() === 'doubleJump' && p2.join() === 'slam', `double jump owned (${doubled.owned}): first air press [${p1.join(', ')}], second [${p2.join(', ')}]; want doubleJump, then slam`);
     return `ground dash winds up, tackles ${g.delay.toFixed(3)} s later; ramp cancels the wind-up; one air dash (z ${a.first.z.toFixed(2)}); ` +
       `jump: a tap jumps on release, a hold charges after ${h.startedAfter.toFixed(3)} s, in the air it slams (double jump first when owned), nothing inside slamAfter; ` +
-      `east does nothing in play (split: slams, charges); carrying denies the slam; dunk + jump press within ${dunks.window} s = slamDunk, + dash = dunk`;
+      `east is shoot in play, empty-handed a denial (split: slams, charges); charge off jumps at once; carrying denies the slam; dunk + jump press within ${dunks.window} s = slamDunk, + dash = dunk`;
   } finally {
     await page.close();
   }

@@ -4,7 +4,8 @@
 //   tacklePressed  the dash button (players see "dash"): a press since the last sim step took one.
 //   slamPressed    the slam button (WO12: its own button, was shared with dash), likewise.
 //                  (WO23) In play it does nothing now: the slam and the charged jump moved to the jump button
-//                  (feel.controls 'x'). Kept free for a new verb (TBD); only the shelved 'split' layout reads it.
+//                  (feel.controls 'x'). (WO25) In the 'x' layout it is shoot (src/sim/shoot.js): slamPressed
+//                  starts the aim, slam held grows it. The shelved 'split' layout still reads it as slam.
 //                  On menus the east button is still "back".
 //   pause          held. pausePressed likewise.
 // Menu presses (the home between rounds, WO8; the run-over screen):

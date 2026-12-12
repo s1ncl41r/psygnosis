@@ -57,6 +57,9 @@ export const looks = {
     // (WO21) Downward and the charged jump, a front row: a patch of floor tiles (cols x rows) with an eye on it (the
     // glow colour, then the ready amber), and the charge ring empty, half and full (x, z, gaps).
     wo21: { x: -9, z: 10.4, tiles: [5, 3], eyeGap: 7, ringX: 6, ringGap: 2.2 },
+    // (WO25) The shot's aim arc, amber (off target) and white (on target), beside the charge rings: from x, each
+    // `len` long with its apex, gap apart along z.
+    wo25: { x: 13, z: 9.2, len: 5, apex: 2, gap: 2.4, startZ: 0.5 },
     // (WO22) The bomb's row: load is the spheres carried in its "big load" and "ready" columns.
     wo22: { load: 12 },
   },
@@ -272,6 +275,7 @@ export const looks = {
     windupRest: 0.82,
     // (WO21) While charging a jump: squashed down, loaded.
     chargeRest: 0.7,
+    aimRest: 0.8, // (WO25) crouched while aiming a shot
     chargeJumpKick: 9, // (WO21) the charged jump's launch: a bigger stretch than a jump
     // Kicks to the spring's speed: stretch on jump; squash on landing, per unit of impact speed.
     jumpKick: 5,
@@ -400,6 +404,8 @@ export const looks = {
     plant: { count: 6, mat: 'white', speed: 4, at: 0.1, spread: 1.2 },
     // (WO12) The air dash's puff, thrown backward (spread as the plant's); a Leaper's leap; a swat.
     airDash: { count: 6, mat: 'white', speed: 3, at: 0, spread: 1.2 },
+    // (WO25) A shot's release: dust at the feet, thrown back from its line.
+    shootRelease: { count: 8, mat: 'white', speed: 4, at: 0, spread: 1.2 },
     // (WO13) The dash wind-up: a little dust at the feet as the player digs in.
     dashCharge: { count: 3, mat: 'white', speed: 2, at: 0 },
     leap: { count: 6, mat: 'white', speed: 4, at: 0.1 },
@@ -440,6 +446,17 @@ export const looks = {
   // (WO21) The charged jump's ring round the feet: radius, line width, opacity; it fills white to amber (the
   // colours below) as the charge builds, and flashes white for flashTime seconds when full.
   charge: { radius: 0.9, width: 0.1, opacity: 0.8, lift: 0.04, segments: 48, empty: 0xffffff, full: 0xf2b63c, flashTime: 0.25, flashGrow: 0.35 },
+  // (WO25) The shot's aim: an arc of dashes from the player to where it lands, and a ring there. Amber, turning
+  // bright white and pulsing while the landing point is on the hole. dashLen: share of each dash's slot drawn;
+  // ring: its radius and width; pulse: per second, and how far the opacity dips; lean: how far the player leans
+  // toward the hole (radians).
+  shoot: {
+    arc: { dashes: 20, width: 0.08, color: 0xf2b63c, opacity: 0.8, dashLen: 0.55, lift: 0.05 },
+    ring: { radius: 0.6, width: 0.08, segments: 40 },
+    onColor: 0xffffff,
+    pulse: { rate: 6, dip: 0.35 },
+    lean: 0.25,
+  },
   // (WO21) Downward. camFall: how fast (per second) the camera's height eases to the current floor (or after a
   // falling player). Tiles: a gap between drawn tiles (a hairline of seam, so the floor reads as tiles). The eye: a
   // glowing ring (tube), its pulse (rate per second, size), its glow colours, and the cracks in the tiles under it

@@ -166,7 +166,9 @@ export function updateDefenders(W) {
     }
     if (d.leaving) {
       const e = nearestExit(W, d);
-      if (steer(W, d, e[0], e[1], ctx.speed, W.rules.leaveGrip) < W.rules.exitReach) {
+      // (WO25) A fleeing mite (its swarm-mate hurt you) runs at swarm.fleeSpeed.
+      const speed = d.flee ? ctx.speed * W.rules.swarm.fleeSpeed : ctx.speed;
+      if (steer(W, d, e[0], e[1], speed, W.rules.leaveGrip) < W.rules.exitReach) {
         W.emit({ type: 'leave', id: d.id, x: d.x, y: d.y });
         removeDefender(W, d);
       }

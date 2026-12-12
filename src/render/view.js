@@ -15,6 +15,7 @@ import { createEffects } from './effects.js';
 import { createStack } from './stack.js';
 import { createStaminaRing } from './staminaRing.js';
 import { createChargeRing } from './chargeRing.js';
+import { createAimArc } from './aimArc.js';
 import { createFloors } from './floors.js';
 import { slamPower } from '../sim/down.js';
 import { createCreatureLayer } from './creatures/index.js';
@@ -145,6 +146,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const stack = createStack(looks, rules);
   const stamina = createStaminaRing(scene, looks, mats);
   const chargeRing = createChargeRing(scene, looks, mats);
+  // (WO25) The shot's aim arc.
+  const aimArc = createAimArc(scene, looks, mats);
   const floors = createFloors(scene, looks, rules, mats);
   // (WO21) The camera's height (sim z): the current floor's top, or after a player falling below it; eased at
   // looks.down.camFall. shifts: the sim origin moves (Downward) seen so far.
@@ -208,9 +211,11 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     // not leaving, not latched; not a grabber unless grabbers hurt), lying on the court.
     const touch = g.children[2];
     if (touch) {
-      // (WO24) Never under the arena's creatures: none of them hurts by touch.
-      const hurts = !!W.match?.sudden && d.type !== 'pal' && !NO_HURT_TOUCH.has(d.type) && d.dizzy <= 0 && !d.leaving && !d.latched &&
-        (d.type !== 'grabber' || rules.sudden.grabberHurts);
+      // (WO24) Never under the arena's creatures: none of them hurts by touch. (WO25) Except in the arena with
+      // rules.arena.touchHurts, where everything but a grabber hurts.
+      const arena = W.mode === 'arena' && rules.arena.touchHurts;
+      const hurts = (!!W.match?.sudden || arena) && d.type !== 'pal' && (arena || !NO_HURT_TOUCH.has(d.type)) && d.dizzy <= 0 && !d.leaving && !d.latched &&
+        (d.type !== 'grabber' || (!arena && rules.sudden.grabberHurts));
       touch.visible = hurts;
       touch.position.y = looks.rings.lift - dz;
     }
@@ -303,6 +308,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       placeAt(player, x, y, z);
       stamina.update(W, x, y, z, dt);
       chargeRing.update(W, x, y, z, dt);
+      aimArc.update(W, x, y, z, dt);
       // (WO21) Downward: the floors, the eye lit amber when the slam you'd make now would break through.
       const F = W.down?.floors[0];
       const ready = !!F && slamPower(rules, W.chain.length, Math.max(p.peak, z)) >= F.strength;
@@ -312,14 +318,16 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       const lunging = p.phase === 'tackle' || p.airDashLeft > 0;
       // (WO13) The dash wind-up leans back.
       const winding = p.phase === 'windup';
-      setLean(player, lunging ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : winding ? looks.windupLean : 0);
+      // (WO25) Aiming a shot leans toward the hole (the player faces it).
+      const aiming = !!p.aim;
+      setLean(player, lunging ? looks.tackleLean : p.phase === 'slide' ? looks.slideLean : winding ? looks.windupLean : aiming ? looks.shoot.lean : 0);
       const shown = !(p.safe > 0 && p.phase !== 'tackle' && Math.sin(time * looks.safeBlinkRate) > 0);
       player.visible = shown && !art;
       if (art) {
         const PL = creatures.playerLean;
         beings.update(W, lerpPos(alpha), dt, time, follow.camera, {
           squash: effects.squash,
-          lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : winding ? PL.windup : 0,
+          lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : winding ? PL.windup : aiming ? PL.aim : 0,
           visible: shown,
           // Between rounds of the timed loop (WO8) the court stands still, as when paused. (WO16: the target
           // loop's clear and pick keep moving.)
@@ -522,6 +530,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       streaming.length = 0;
       stamina.reset();
       chargeRing.reset();
+      aimArc.reset();
       floors.reset();
       spit.reset();
       shieldFlash.clear();

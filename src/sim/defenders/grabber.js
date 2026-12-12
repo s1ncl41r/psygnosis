@@ -7,7 +7,7 @@
 
 import { daze } from '../actions.js';
 import { findBlock, lostForGood, removeBlock, removeBody } from '../loot.js';
-import { hasTwist } from '../owned.js';
+import { grabbersSteal, hasTwist } from '../owned.js';
 import { nearestExit, steer } from './common.js';
 import { inZone, postOf, steerToPost } from './defence.js';
 
@@ -129,7 +129,9 @@ export function updateGrabber(W, d, ctx) {
     // (WO17) Rift rules, the player empty-handed (the zone): grabbers race the player to ground spheres too.
     const zone = inZone(W);
     const [target, bd] = decoy ? [decoy, 0] : nearest(W, d, (b) => !b.decoy && ((b.state === 'loose' && b.noPick <= 0) || (zone && b.state === 'ground')));
-    if (!decoy && bd > g.blockSightRange && W.chain.length) {
+    // (WO25) In the arena grabbers are scavengers (rules.arena.grabberSteals false): they never press the carrier,
+    // only go for loose and scattered spheres (and ground ones in the zone).
+    if (!decoy && bd > g.blockSightRange && W.chain.length && grabbersSteal(W)) {
       press(W, d, ctx, fast, greedy);
     } else if (target) {
       if (grabAt(W, d, ctx, target, fast)) return;

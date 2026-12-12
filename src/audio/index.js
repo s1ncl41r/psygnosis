@@ -9,7 +9,8 @@ const EVENT_SOUNDS = {
   land: (e, s) => (e.speed >= s.landMinSpeed ? ['land', 0, e.speed] : null),
   pickup: (e) => ['pickup', e.n],
   bank: (e) => ['bank', e.n],
-  dunk: (e) => ['dunk', e.n],
+  // (WO25) A shot caught by the hoop is the dunk with a swish (shotIn).
+  dunk: (e) => [e.shot ? 'shotIn' : 'dunk', e.n],
   hit: () => ['hit'],
   bonk: () => ['bonk'],
   tackle: () => ['whoosh'],
@@ -22,7 +23,8 @@ const EVENT_SOUNDS = {
   hug: () => ['hug'],
   drop: () => ['drop'],
   // (WO12) A move denied for lack of stamina sighs instead.
-  denied: (e) => [e.winded ? 'winded' : 'denied'],
+  // (WO25) Shoot with nothing carried clicks dry.
+  denied: (e) => [e.winded ? 'winded' : e.action === 'shoot' && e.why === 'empty' ? 'shootEmpty' : 'denied'],
   // The loop (WO8).
   tick: () => ['tick'],
   buzzer: () => ['buzzer'],
@@ -102,6 +104,11 @@ const EVENT_SOUNDS = {
   nibble: () => ['nibble'],
   mitePop: () => ['mitePop'],
   newCreature: () => ['newCreature'],
+  // (WO25) Shoot, and a swarm fleeing.
+  aim: () => ['aim'],
+  onTarget: () => ['onTarget'],
+  shootRelease: () => ['shootRelease'],
+  swarmFlees: () => ['swarmFlees'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).

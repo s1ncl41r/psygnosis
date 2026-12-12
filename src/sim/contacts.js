@@ -1,18 +1,22 @@
 // Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
-import { block, cancelDashWindup, daze, fling, hitStop, hurt, knockLoose, peel, shieldFaces, swat, swatTouch, wave } from './actions.js';
-import { disarmed, effectOn, ownedCount, owns, suddenOn } from './owned.js';
+import { block, cancelDashWindup, cancelShoot, daze, fling, hitStop, hurt, knockLoose, peel, pop, shieldFaces, swat, swatTouch, wave } from './actions.js';
+import { disarmed, effectOn, ownedCount, owns, touchHurtsOn } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-// (WO24) Types whose touch never costs health, even on the pitch's three touches.
+// (WO24) Types whose touch never costs health, even on the pitch's three touches. (WO25) In the arena with
+// rules.arena.touchHurts, they hurt like the rest.
 export const NO_HURT_TOUCH = new Set(['spitter', 'splitter', 'splitling', 'shielder', 'mite']);
+const arenaTouch = (W) => W.mode === 'arena' && !!W.rules.arena.touchHurts;
 
 // (WO24) A touch that knocks spheres off a carrier: a splitter's or splitling's bump, a mite's nibble, a shielder's
 // shove (only from its front: the carrier is also knocked back). Each waits its own cooldown. Returns whether it did.
+// (WO25) Not where touch hurts: there the hit's scatter is how you lose spheres.
 function looseTouch(W, a) {
   const r = W.rules;
   const p = W.player;
+  if (touchHurtsOn(W)) return false;
   if (a.dizzy > 0 || a.leaving || a.popped || !W.chain.length) return false;
   if (a.type === 'splitter' || a.type === 'splitling') {
     if (a.touchCd > 0) return false;
@@ -50,14 +54,32 @@ function looseTouch(W, a) {
 // touch only steals), not while attacking (the dash's lunge and slide, or a slam; disarmed by carrying, the dash
 // is only a dodge, so it doesn't count), and not on its head (a head is a step, not a touch: the player's centre
 // above the defender's middle). pcz: the player's centre height.
+// (WO25) The same rule in the arena (rules.arena.touchHurts), where every creature but the grabber hurts.
 function touchHurts(W, a, pcz) {
   const p = W.player;
-  if (!suddenOn(W) || p.safe > 0 || a.dizzy > 0 || a.leaving || a.latched) return false;
-  // (WO24) The arena's creatures never hurt by touch.
-  if (NO_HURT_TOUCH.has(a.type)) return false;
-  if (a.type === 'grabber' && !W.rules.sudden.grabberHurts) return false;
+  if (!touchHurtsOn(W) || p.safe > 0 || a.dizzy > 0 || a.leaving || a.latched || a.popped) return false;
+  const arena = arenaTouch(W);
+  // (WO24) The arena's creatures don't hurt by touch, except in the arena with touchHurts (WO25).
+  if (!arena && NO_HURT_TOUCH.has(a.type)) return false;
+  if (a.type === 'grabber' && (arena || !W.rules.sudden.grabberHurts)) return false;
   if (!disarmed(W) && (p.phase === 'tackle' || p.phase === 'slide' || p.slamming)) return false;
-  return pcz <= a.z + a.r * 0.5;
+  // Not landing on its head: the player's centre is no higher than halfway up its top, or (WO25: a mite is shorter
+  // than the player's radius) the player's lowest point is below its middle.
+  return pcz <= a.z + a.r * 0.5 || pcz - p.radius < a.z;
+}
+
+// (WO25) A mite that hurt the player explodes (a pop), and every other mite of its swarm flees: it runs to the
+// nearest exit at swarm.fleeSpeed and leaves, harmless (leaving).
+function miteStrikes(W, a) {
+  pop(W, a);
+  let fled = 0;
+  for (const q of W.defenders) {
+    if (q.type !== 'mite' || q.swarm !== a.swarm || q === a || q.popped || q.leaving) continue;
+    q.leaving = true;
+    q.flee = true;
+    fled++;
+  }
+  W.emit({ type: 'swarmFlees', swarm: a.swarm, n: fled, x: a.x, y: a.y });
 }
 
 // Tackle hit: thrown and dizzy, once per tackle.
@@ -124,8 +146,8 @@ export function updateContacts(W, actions) {
       p.leaperSafe <= 0 && pd < a.r + p.radius + r.touchReach
     ) {
       swat(W, a);
-      // (WO20) On the pitch's three touches the swat costs a touch as well.
-      if (suddenOn(W) && p.safe <= 0) {
+      // (WO20) On the pitch's three touches the swat costs a touch as well. (WO25) And in the arena.
+      if (touchHurtsOn(W) && p.safe <= 0) {
         swatTouch(W, a);
         if (W.over) return;
       }
@@ -194,18 +216,24 @@ export function updateContacts(W, actions) {
           a.st = 'stalk';
           a.cd = r.bumper.hitCooldown;
         }
-        hurt(W, a, { charge, why: 'touched' });
+        // (WO25) A shielder's touch from its front is its shove: it knocks you back harder.
+        const shove = a.type === 'shielder' && shieldFaces(W, a, p.x, p.y);
+        if (shove) W.emit({ type: 'shove', id: a.id, x: p.x, y: p.y });
+        hurt(W, a, { charge, why: charge ? 'charged' : 'touched', ...(shove ? { knock: r.shielder.shove, up: r.shielder.shoveUp } : {}) });
+        // (WO25) A mite that hurts you explodes, and the rest of its swarm flees.
+        if (a.type === 'mite') miteStrikes(W, a);
         if (W.over) return;
         continue;
       }
       // (WO24) A bump, a nibble or a shove knocks spheres off a carrier.
       if (looseTouch(W, a)) continue;
-      if (a.type === 'hugger' && !suddenOn(W) && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
+      if (a.type === 'hugger' && !touchHurtsOn(W) && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
         a.latched = true;
         W.physics.setGhost(a.body, true);
         a.tm = r.hugger.clingTime;
         a.popT = r.hugger.firstShake;
         cancelDashWindup(W);
+        cancelShoot(W);
         W.emit({ type: 'hug', id: a.id, x: p.x, y: p.y });
         continue;
       }
@@ -214,8 +242,8 @@ export function updateContacts(W, actions) {
         daze(W, a, r.grabber.dropDizzy, null);
         fling(W, a, p.x, p.y, r.grabber.dropThrow, r.grabber.dropUp);
       }
-      // (WO20) On the pitch's three touches the touch rule above has already judged a charge.
-      if (a.st === 'charge' && p.safe <= 0 && !suddenOn(W)) {
+      // (WO20) On the pitch's three touches (WO25: and the arena's) the touch rule above has already judged a charge.
+      if (a.st === 'charge' && p.safe <= 0 && !touchHurtsOn(W)) {
         a.st = 'stalk';
         a.cd = r.bumper.hitCooldown;
         hurt(W, a);

@@ -28,6 +28,14 @@ import { hurt, scatter } from './actions.js';
 import { downSnapshot, initDown, updateDown } from './down.js';
 import { newArena, updateArena } from './arena.js';
 import { updateBlobs } from './defenders/spitter.js';
+import { aimEnd, shotHole } from './shoot.js';
+
+// (WO25) The aim's hole and landing point, for the renderer's arc.
+function aimSnapshot(W, p) {
+  const h = W.holes[p.aim.hole] ?? shotHole(W, p);
+  const e = aimEnd(W, p, h, p.aim.dist);
+  return { hx: h.x, hy: h.y, ex: e.ex, ey: e.ey, apex: W.feel.shoot.apex + W.feel.shoot.apexPer * p.aim.dist };
+}
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on
 // the pitch against a team of the ladder; (WO21) 'down' is Downward, the floors you dunk through; (WO24) 'arena' is
@@ -132,10 +140,15 @@ export function newStats(mode) {
     blocked: 0,
     splits: 0,
     spitHits: 0,
+    // (WO25) Shoot: shots in, long shots among them, misses, B presses with nothing carried.
+    shots: 0,
+    longShots: 0,
+    misses: 0,
+    emptyPresses: 0,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
-    // (WO21) charging: holding a charged jump.
-    stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0, charging: 0 },
+    // (WO21) charging: holding a charged jump. (WO25) aiming and shooting (the shot's flight).
+    stateTime: { still: 0, run: 0, air: 0, windup: 0, tackle: 0, slide: 0, slam: 0, hugged: 0, planting: 0, charging: 0, aiming: 0, shooting: 0 },
   };
 }
 
@@ -233,7 +246,8 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
   if (W.match?.sudden) W.hp = W.maxHp = rules.sudden.hits;
   // by: (WO20) what did it (a defender), if anything.
   W.endRun = (why, carried, by) => {
-    W.stats.endedBy = { why, carried };
+    // (WO25) kind: the creature that did it, for the arena's touches.
+    W.stats.endedBy = { why, carried, kind: by?.type ?? null };
     // (WO20) On the pitch's three touches the last touch is out: a retry, not the end.
     if (W.match?.sudden) {
       matchOut(W, by, carried);
@@ -303,6 +317,8 @@ function resetPlayer(W) {
     // (WO12) Stamina is full at the start of each round.
     stamina: W.feel.stamina.max, staminaWait: 0, airDashes: W.feel.airDash.perJump, airDashLeft: 0,
     swatted: false, leaperSafe: 0,
+    // (WO25)
+    aim: null, shot: null,
   });
 }
 
@@ -403,6 +419,7 @@ function runCommands(W) {
       p.x = p.prevX = c.x;
       p.y = p.prevY = c.y;
       p.vx = p.vy = p.vz = 0;
+      p.shot = null;
     }
   }
   W.commands.length = 0;
@@ -572,6 +589,9 @@ export function snapshot(W) {
       charging: p.charging, charge: p.charge, peak: p.peak,
       // (WO24)
       inPuddle: !!p.inPuddle,
+      // (WO25) The aim (and where it lands) and the shot in flight.
+      aim: p.aim ? { ...p.aim, ...aimSnapshot(W, p) } : null,
+      shot: p.shot ? { ...p.shot } : null,
     },
     // (WO21) Downward: the floor, both floors' eyes, strengths and tiles left; else null.
     down: W.down ? downSnapshot(W) : null,

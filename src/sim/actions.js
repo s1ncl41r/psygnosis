@@ -46,6 +46,17 @@ export function cancelDashWindup(W) {
   W.emit({ type: 'dashCancel', x: p.x, y: p.y });
 }
 
+// (WO25) A hit, a swat or a hugger latching on loses a shot's aim (nothing spent: 'shootLost') and knocks the
+// player out of a shot's flight (it's no longer a shot: no catch, no miss).
+export function cancelShoot(W) {
+  const p = W.player;
+  if (p.aim) {
+    p.aim = null;
+    W.emit({ type: 'shootLost', x: p.x, y: p.y });
+  }
+  p.shot = null;
+}
+
 export function findDefender(W, id) {
   return W.defenders.find((d) => d.id === id) ?? null;
 }
@@ -259,6 +270,7 @@ export function hurt(W, src, opts = {}) {
   p.planting = false;
   p.airDashLeft = 0;
   cancelDashWindup(W);
+  cancelShoot(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   W.emit({ type: 'hit', by: d.id, kind: d.type ?? null, charge: opts.charge ?? true, windup: d.lastWindup ?? null, lost, carried, x: p.x, y: p.y });
   if (counts && W.hp <= 0) W.endRun(opts.why ?? 'charged', carried, d);
@@ -294,6 +306,7 @@ export function swat(W, d) {
   p.swatted = true;
   p.leaperSafe = L.swatSafe;
   cancelDashWindup(W);
+  cancelShoot(W);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
   const blocks = scatter(W, L.swatBlocks);
   W.stats.swatted++;

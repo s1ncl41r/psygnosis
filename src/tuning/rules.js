@@ -291,6 +291,7 @@ export const rules = {
     separationPush: 6, // ...pushed apart this hard
     nibbleCd: 1.5, // (WO24) seconds a mite waits after a nibble
     spawnSpread: 0.9, // the mites appear within this of the exit
+    fleeSpeed: 1.4, // (WO25) of defender speed: after one mite hurts you, the rest run to the nearest exit and leave
   },
   mite: {
     radius: 0.18, // (WO24)
@@ -421,6 +422,14 @@ export const rules = {
     // (WO24) Each new defender is drawn from the types that have joined, weighted.
     weights: { bumper: 3, grabber: 3, hugger: 2, leaper: 2, spitter: 2, splitter: 2, shielder: 2, swarm: 1 },
     stylePer: 0.5, // (WO24) a bank's points: n x (1 + stylePer x style value) x streak
+    // (WO25) Touch hurts: touching any creature but a grabber costs health (unless it's your attack, on its head,
+    // or it's dizzy). A hit's scatter is how you lose spheres: the creatures' own sphere-taking touches are off.
+    // false: the WO24 arena (bumps, nibbles and shoves knock spheres loose; nothing hurts by touch).
+    touchHurts: true,
+    // (WO25) false: grabbers never steal from you; they scavenge loose and scattered spheres. true: WO24.
+    grabberSteals: false,
+    // (WO25) Bumpers take no post in the arena: they stalk you and wind up within bumper.windupRange. false: WO24.
+    bumpersHunt: true,
   },
   // (WO21) The front end (src/ui/frontEnd.js): the modes it lists, each with its hash word and its variants (the
   // first is the default and writes no word), then the options every mode takes. Choosing writes the words, joined
@@ -563,7 +572,8 @@ export const rules = {
   // Every bank is classed as one style move, the most stylish (highest value) that applies.
   // Style earned = value x blocks in that bank (only in mode 'run').
   style: {
-    value: { walkIn: 0, dashIn: 1, dunk: 2, slamDunk: 3, stompDunk: 4 }, // (WO8)
+    // (WO8) (WO25) shot: a shot caught by the hoop (as a dunk); longShot: one from feel.shoot.longFrom or further.
+    value: { walkIn: 0, dashIn: 1, dunk: 2, slamDunk: 3, stompDunk: 4, shot: 2, longShot: 3 },
     stompWindow: 1, // (WO8) a dunk within this many seconds of a stomp is a stomp-dunk
     // A dunk drives the player straight down, so a slam can't start once the dunk has happened. A slam press
     // (WO12: the slam button) this many seconds after a dunk (or slamming as it happens) makes it a slam-dunk.

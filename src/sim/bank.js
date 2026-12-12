@@ -24,6 +24,18 @@ export function updateBank(W) {
   if (!W.chain.length) return;
   // (WO21) Downward: the eye only takes a slam (src/sim/down.js); walking in or dunking does nothing.
   if (W.mode === 'down') return;
+  // (WO25) A shot in flight banks only if it's on target, caught by its hoop on the way down; a miss flies over.
+  if (p.shot) {
+    const s = p.shot;
+    const h = W.holes[s.hole];
+    if (s.on && h && p.vz <= 0 && Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius) {
+      p.shot = null;
+      W.stats.shots++;
+      if (s.long) W.stats.longShots++;
+      bank(W, true, h, s.long ? 'longShot' : 'shot');
+    }
+    return;
+  }
   const hole = W.holes.find((h) => Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius);
   if (!hole) return;
   const centre = p.z + p.radius;
@@ -31,7 +43,8 @@ export function updateBank(W) {
   else if (centre < r.bankMaxHeight) bank(W, false, hole);
 }
 
-function bank(W, dunk, hole) {
+// shot: (WO25) 'shot' or 'longShot' when a shot was caught by the hoop (a dunk), else null.
+function bank(W, dunk, hole, shot = null) {
   const r = W.rules;
   const p = W.player;
   const n = W.chain.length;
@@ -62,7 +75,7 @@ function bank(W, dunk, hole) {
   }
   // The loop (WO8): loot into the wallet, and the bank's style move (read before the dunk changes the player).
   lootOnBank(W, n, value);
-  styleOnBank(W, dunk, n, hole);
+  styleOnBank(W, dunk, n, hole, shot);
   if (dunk) {
     s.dunks++;
     p.vx = 0;
@@ -85,7 +98,7 @@ function bank(W, dunk, hole) {
   // value: toward the target (one decimal); reach: the wave's reach (the dunk ring grows to it).
   W.emit({
     type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y, hx: hole.x, hy: hole.y, main: hole.main,
-    value: Math.round(value * 10) / 10, reach, rift, arena,
+    value: Math.round(value * 10) / 10, reach, rift, arena, shot,
     // (WO17) grow: how much the dunk's shake and rumble grow with the load; big: "MONSTER!" too.
     grow: dunk && rift ? 1 + R.feelPer * n : 1, big: dunk && rift && n >= R.bigDunk,
   });

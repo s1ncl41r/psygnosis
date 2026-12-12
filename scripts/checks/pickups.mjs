@@ -86,7 +86,9 @@ export default async function pickups(game) {
         let s = settle();
         let peak = 0;
         // (WO23) A full jump: held through the tap window, then let go.
-        const hold = Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2;
+        // (WO25: with the charged jump off, the jump fires on the press: hold it to the peak, moon gravity included.)
+        const F = psy.tuning().feel;
+        const hold = F.chargeJump.on ? Math.ceil(F.chargeJump.tapTime * psy.stepsPerSecond) + 2 : 2 * psy.stepsPerSecond;
         for (let i = 0; i < 150; i++) {
           psy.feed({ jump: i < hold });
           s = psy.advance(1);

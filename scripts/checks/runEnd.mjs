@@ -62,7 +62,8 @@ export default async function runEnd(game) {
     expect(screen.shown, 'the run-over screen did not show');
     for (const id of LOOP_ROWS) expect(screen.rows.includes(text(id)), `the run-over screen has no "${text(id)}" row`);
     const moveRows = screen.rows.filter((k) => k.startsWith(text('stats.styleBanks').split('{')[0]));
-    expect(moveRows.length === 5, `${moveRows.length} style-bank rows, want 5`);
+    // (WO25) Seven style moves: the shot and the long shot join the five.
+    expect(moveRows.length === 7, `${moveRows.length} style-bank rows, want 7`);
     expect(clips.length === 1 && LOOP_ROWS.every((id) => clips[0].includes(text(id))), 'Copy run stats did not copy the loop stats');
     expect(!again.over && again.hp === again.maxHp && again.run.round === 1 && again.run.wallet.loot === 0 && !overAfter,
       `the south button did not start a new run: over ${again.over}, health ${again.hp}, round ${again.run.round}, screen ${overAfter}`);

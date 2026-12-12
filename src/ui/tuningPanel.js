@@ -27,6 +27,14 @@ const GROUPS = [
     ['tune.controls', 'feel', 'controls', { off: 'x', on: 'split' }],
     ['tune.tapTime', 'feel', 'chargeJump.tapTime', 0, 0.2, 0.01],
     ['tune.slamAfter', 'feel', 'slamAfter', 0, 0.4, 0.02],
+    // (WO25) Shoot (B / K).
+    ['tune.shootMin', 'feel', 'shoot.min', 1, 6, 0.25],
+    ['tune.shootMax', 'feel', 'shoot.max', 6, 20, 0.5],
+    ['tune.shootFill', 'feel', 'shoot.fill', 0.3, 2, 0.05],
+    ['tune.shootLoadSlow', 'feel', 'shoot.loadSlow', 0, 0.1, 0.005],
+    ['tune.shootApex', 'feel', 'shoot.apex', 1, 8, 0.25],
+    ['tune.shootCatch', 'feel', 'shoot.catch', 0.5, 3, 0.1],
+    ['tune.shootStop', 'feel', 'shoot.stopTime', 0, 0.5, 0.02],
   ]],
   // (WO12) Stamina: jumping and dashing use it.
   ['tune.stamina', [
@@ -37,6 +45,7 @@ const GROUPS = [
     ['tune.staminaAirDash', 'feel', 'stamina.airDash', 0, 100, 5],
     ['tune.staminaRegen', 'feel', 'stamina.regen', 5, 150, 5],
     ['tune.staminaRegenDelay', 'feel', 'stamina.regenDelay', 0, 2, 0.05],
+    ['tune.staminaShoot', 'feel', 'stamina.shoot', 0, 100, 5],
   ]],
   // (WO10) The momentum movement test. A row whose min is { off, on } is a checkbox setting one of two values.
   ['tune.momentum', [
@@ -197,6 +206,10 @@ const arenaGroup = (rules) => [
   ['tune.arenaBaseEvery', 'rules', 'arena.base.every', 5, 60, 1],
   ['tune.arenaBaseMax', 'rules', 'arena.base.max', 2, 18, 1],
   ['tune.arenaStylePer', 'rules', 'arena.stylePer', 0, 1, 0.05],
+  // (WO25) Touch hurts, grabbers as scavengers, bumpers hunting: all three off is the WO24 arena.
+  ['tune.arenaTouchHurts', 'rules', 'arena.touchHurts', { off: false, on: true }],
+  ['tune.arenaGrabberSteals', 'rules', 'arena.grabberSteals', { off: false, on: true }],
+  ['tune.arenaBumpersHunt', 'rules', 'arena.bumpersHunt', { off: false, on: true }],
   ...rules.arena.roster.flatMap((r, i) => [
     [['tune.rosterOn', { name: ['creature.' + r.type] }], 'rules', `arena.roster.${i}.on`, { off: false, on: true }],
     [['tune.rosterAt', { name: ['creature.' + r.type] }], 'rules', `arena.roster.${i}.at`, 0, 300, 5],

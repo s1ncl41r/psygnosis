@@ -1,9 +1,9 @@
 {
   "title": { "text": "Psygnosis", "where": "Browser tab title, and the top bar", "note": "The game's name. Keep it short; it shows in the tab." },
   "hint.controls": {
-    "text": "Move: left stick or WASD · Jump: south button or Space (tap: jump · hold: charge, let go to launch · in the air: slam) · Dash (air dash in the air): west button, or Shift or J · Pause: Start or Esc · Restart (pitch): Select or R",
+    "text": "Move: left stick or WASD · Jump: south button or Space (in the air: slam) · Dash (air dash in the air): west button, or Shift or J · B / K · hold: aim at the hole · release: shoot · Pause: Start or Esc · Restart (pitch): Select or R",
     "where": "Top bar, after the title",
-    "note": "Grey-box control reminder (WO23: jump, the charged jump and the slam are all on the jump button; the east button is free for now). South and west are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X). Select is the View button on an Xbox pad (WO20: it restarts an attempt on the pitch). Keep the key and button names if you translate."
+    "note": "Grey-box control reminder (WO23: jump and the slam are on the jump button; WO25: the charged jump is shelved, and the east button (B on an Xbox pad) shoots). South and west are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X). Select is the View button on an Xbox pad (WO20: it restarts an attempt on the pitch). Keep the key and button names if you translate."
   },
   "pause.title": { "text": "Paused", "where": "Middle of the screen while paused", "note": "One word. Shown over the frozen court." },
 
@@ -44,6 +44,10 @@
   "hud.tackle": { "text": "DASH", "where": "HUD bottom right", "note": "The ground move (called tackle in code); players see dash (WO12)." },
   "hud.tackleKeys": { "text": "Shift or J / pad west", "where": "HUD bottom right, after DASH", "note": "WO12: the dash button." },
   "hud.slam": { "text": "SLAM", "where": "HUD bottom right", "note": "" },
+  "hud.jumpKeysNoCharge": { "text": "Space / pad south · in the air: slam", "where": "HUD bottom right, after JUMP, with the charged jump off", "note": "WO25: the charged jump is shelved; a press jumps at once, and in the air it double-jumps (if you have one) or slams." },
+  "hud.shoot": { "text": "SHOOT", "where": "HUD bottom right (WO25)", "note": "" },
+  "hud.shootKeys": { "text": "B / K · hold: aim at the hole · release: shoot", "where": "HUD bottom right, after SHOOT (WO25)", "note": "B is the pad's east button (an Xbox pad's B)." },
+  "hud.shootNeeds": { "text": "needs spheres", "where": "HUD bottom right, the shoot line while carrying nothing (WO25)", "note": "Shown in place of ready." },
   "hud.slamKeys": { "text": "K / pad east · hold: charge", "where": "HUD bottom right, after SLAM, with the shelved split controls", "note": "WO12: the slam has its own button. WO21: held on the ground it charges a jump. WO23: only shown with the split layout." },
   "hud.ready": { "text": "ready", "where": "HUD bottom right, when a move is off cooldown", "note": "" },
   "hud.seconds": { "text": "{s} s", "where": "HUD bottom right, seconds left on a cooldown", "note": "{s} has one decimal." },
@@ -565,5 +569,31 @@
   "tune.shieldArc": { "text": "Shield arc (degrees)", "where": "Tuning slider, Creatures group (WO24)", "note": "Hits from inside this arc of its front bounce off. The drawn shield keeps its built size." },
   "tune.shieldTurn": { "text": "Shielder turn speed", "where": "Tuning slider, Creatures group (WO24)", "note": "Radians per second toward you." },
   "tune.swarmCount": { "text": "Mites per swarm", "where": "Tuning slider, Creatures group (WO24)", "note": "" },
-  "tune.swarmNibble": { "text": "Mite nibble cooldown (seconds)", "where": "Tuning slider, Creatures group (WO24)", "note": "" }
+  "tune.swarmNibble": { "text": "Mite nibble cooldown (seconds)", "where": "Tuning slider, Creatures group (WO24)", "note": "" },
+  "word.shootEmpty": { "text": "Empty!", "where": "Floating word over the player on a shoot press with nothing carried (WO25)", "note": "Plain style." },
+  "word.shot": { "text": "Shot!", "where": "Floating word over the hole when a shot is caught by the hoop (WO25)", "note": "Dunk style." },
+  "word.longShot": { "text": "Long shot!", "where": "Floating word over the hole when a shot from far out is caught (WO25)", "note": "Dunk style. From feel.shoot.longFrom (8) or further." },
+  "word.missShort": { "text": "Short!", "where": "Floating word over the player when a shot lands short of the hole (WO25)", "note": "Plain style." },
+  "word.missLong": { "text": "Long!", "where": "Floating word over the player when a shot flies past the hole (WO25)", "note": "Plain style." },
+  "style.shot": { "text": "shot", "where": "Style move name: run stats (WO25)", "note": "A shot caught by the hoop: a dunk of everything carried." },
+  "style.longShot": { "text": "long shot", "where": "Style move name: run stats (WO25)", "note": "A shot from 8 or further caught by the hoop." },
+  "stats.shots": { "text": "Shots in", "where": "Run stats row (WO25)", "note": "Shots caught by the hoop, long shots included." },
+  "stats.longShots": { "text": "Long shots in", "where": "Run stats row (WO25)", "note": "" },
+  "stats.misses": { "text": "Shots missed", "where": "Run stats row (WO25)", "note": "Landed short or long, still carrying." },
+  "stats.emptyPresses": { "text": "Shoot pressed with nothing carried", "where": "Run stats row (WO25)", "note": "" },
+  "stats.state.aiming": { "text": "aiming a shot", "where": "Run stats state name (WO25)", "note": "Holding B on the ground with spheres." },
+  "stats.state.shooting": { "text": "in a shot's flight", "where": "Run stats state name (WO25)", "note": "" },
+  "tune.shootMin": { "text": "Shot distance at the press", "where": "Tuning slider, Feel group (WO25)", "note": "Units." },
+  "tune.shootMax": { "text": "Shot distance, fully aimed", "where": "Tuning slider, Feel group (WO25)", "note": "Units. The shot's range cap." },
+  "tune.shootFill": { "text": "Seconds to full aim", "where": "Tuning slider, Feel group (WO25)", "note": "Empty-handed; slower with a load." },
+  "tune.shootLoadSlow": { "text": "Aim slowed per sphere carried", "where": "Tuning slider, Feel group (WO25)", "note": "Fill time x (1 + this x spheres)." },
+  "tune.shootApex": { "text": "Shot arc height", "where": "Tuning slider, Feel group (WO25)", "note": "Above the takeoff, plus a little per unit of distance." },
+  "tune.shootCatch": { "text": "Hoop catches within", "where": "Tuning slider, Feel group (WO25)", "note": "How close to the hole's centre the arc must end to count." },
+  "tune.shootStop": { "text": "Stop dead within (seconds)", "where": "Tuning slider, Feel group (WO25)", "note": "Aiming (and charging a jump) brakes a full-speed run to a stop in this time." },
+  "tune.staminaShoot": { "text": "Shoot cost", "where": "Tuning slider, Stamina group (WO25)", "note": "Paid on release." },
+  "stats.endedTouched": { "text": "Touched by a {kind} while carrying {n}", "where": "Run stats, ended-by value (WO25)", "note": "{kind}: the creature (a stats.kind name). {n}: the spheres carried." },
+  "stats.endedSwatted": { "text": "Swatted by a Leaper while carrying {n}", "where": "Run stats, ended-by value (WO25)", "note": "{n}: the spheres carried." },
+  "tune.arenaTouchHurts": { "text": "Touch hurts", "where": "Tuning checkbox, Arena group (WO25)", "note": "Off: the WO24 arena (bumps, nibbles and shoves knock spheres loose, and nothing hurts by touch)." },
+  "tune.arenaGrabberSteals": { "text": "Grabbers steal from you", "where": "Tuning checkbox, Arena group (WO25)", "note": "Off: they only scavenge loose and scattered spheres." },
+  "tune.arenaBumpersHunt": { "text": "Bumpers hunt", "where": "Tuning checkbox, Arena group (WO25)", "note": "Off: bumpers take lane posts (WO24)." }
 }

@@ -41,7 +41,9 @@ export default async function leaper(game) {
         const coil = { events: evs('coil').length, st: coiled.st, dist: Math.hypot(coiled.x - s.player.x, coiled.y - s.player.y) };
         psy.advance(10);
         // (WO23) A full jump: held through the tap window, then let go.
-        psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * sps) + 2);
+        // (WO25: with the charged jump off, the jump fires on the press: hold it to the peak.)
+        const F = psy.tuning().feel;
+        psy.feed({ jump: true }, F.chargeJump.on ? Math.ceil(F.chargeJump.tapTime * sps) + 2 : Math.ceil((F.jumpPower / F.gravity) * sps) + 2);
         const path = [];
         for (let i = 0; i < 2 * sps; i++) {
           s = psy.advance(1);

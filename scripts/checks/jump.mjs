@@ -11,7 +11,7 @@ export default async function jump(game) {
   try {
     const result = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
-      const { jumpHold } = eval(DRIVE);
+      const { jumpFull } = eval(DRIVE);
       // Feed jump for `reads` reads, then step until it has left the ground and come back.
       function hop(reads) {
         psy.clearEvents();
@@ -37,7 +37,7 @@ export default async function jump(game) {
         const end = psy.advance(10).player;
         return { leftGround, peak, airSteps: steps + 1, end, jumps, charged, waited };
       }
-      const full = hop(jumpHold());
+      const full = hop(jumpFull());
       psy.advance(60);
       const tap = hop(1);
       return { full, tap, hz: psy.stepsPerSecond };

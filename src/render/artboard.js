@@ -16,6 +16,7 @@ import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 import { buildStaminaRing, setStaminaRing } from './staminaRing.js';
 import { buildChargeRing, setChargeRing } from './chargeRing.js';
+import { buildAimArc, setAimArc } from './aimArc.js';
 import { buildEye } from './floors.js';
 import { createGiantHead } from './giant/index.js';
 import { buildGlove } from './giant/glove.js';
@@ -393,6 +394,24 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     ring.position.set(A21.ringX + k * A21.ringGap, looks.charge.lift, A21.z);
     scene.add(ring);
   });
+  // (WO25) The shot's aim arc: off target (amber) and on target (white).
+  const A25 = AB.wo25;
+  [false, true].forEach((on, k) => {
+    const arc = buildAimArc(looks, mats);
+    const z = A25.z + k * A25.gap;
+    setAimArc(arc, looks, A25.x, z, A25.startZ, A25.x + A25.len, z, A25.apex, on);
+    scene.add(arc.group);
+  });
+  // (WO25) The release's dust, frozen, thrown back (toward -x) from the arc's start.
+  const SR = looks.bursts.shootRelease;
+  for (let i = 0; i < SR.count; i++) {
+    const m = new THREE.Mesh(partGeo, mats[SR.mat]);
+    const a = Math.PI + (i / (SR.count - 1) - 0.5) * SR.spread;
+    const r = 0.3 + (i % 2) * 0.3;
+    m.position.set(A25.x + Math.cos(a) * r, SR.at + 0.15 + (i % 3) * 0.12, A25.z + Math.sin(a) * r);
+    m.rotation.set(a, a * 2, 0);
+    scene.add(m);
+  }
 
   // (WO14) The giant, shrunk to fit: his eyes calm, delighted, furious and bored; the glove open and as a fist.
   const giants = [];

@@ -7,6 +7,7 @@
 //   dazes it; a dunk of bigDunk (6) knocks it down from the front, where a smaller dunk is blocked.
 // - Swarm: count mites; a mite's touch knocks 1 sphere loose, then waits nibbleCd; a slam wave pops the mites it
 //   reaches.
+// (WO25) Run with the arena's three WO25 switches off (touchHurts, grabberSteals, bumpersHunt): the WO24 arena.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
 
@@ -19,6 +20,11 @@ export default async function creatures2(game) {
       const sps = psy.stepsPerSecond;
       const rules = psy.tuning().rules;
       const out = {};
+      // (WO25) The WO24 arena these behaviours belong to: touch doesn't hurt, grabbers steal, bumpers take posts.
+      // (The WO25 touches are checked in arena.mjs.)
+      psy.setTuning('rules', 'arena.touchHurts', false);
+      psy.setTuning('rules', 'arena.grabberSteals', true);
+      psy.setTuning('rules', 'arena.bumpersHunt', false);
       const fresh = (x = -8, y = 8) => {
         psy.restart('arena');
         psy.command({ type: 'set', hp: 50, maxHp: 50, pickups: false });

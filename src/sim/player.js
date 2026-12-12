@@ -6,7 +6,8 @@
 import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
-import { disarmed, effectOn, playerGravityScale, suddenOn } from './owned.js';
+import { pressShoot, shotLanded, updateAim } from './shoot.js';
+import { disarmed, effectOn, playerGravityScale, touchHurtsOn } from './owned.js';
 
 // windup (WO13): the short charge between the dash press and the tackle.
 export const PHASE = Object.freeze({ none: 'none', windup: 'windup', tackle: 'tackle', slide: 'slide' });
@@ -72,6 +73,9 @@ export function createPlayer(W, radius, x, y) {
     // release is a full normal jump.
     pressT: -1,
     pressHeld: false,
+    // (WO25) Shoot: the aim while B is held on the ground, and the committed flight after the release (shoot.js).
+    aim: null,
+    shot: null,
     prevX: x, prevY: y, prevZ: 0,
   };
 }
@@ -187,7 +191,8 @@ function startTackle(W, p, move) {
   p.hitThisTackle = [];
   p.planting = false;
   // (WO20) On the pitch's three touches a disarmed dash (carrying) is only a dodge: it isn't safe from touches.
-  if (!(suddenOn(W) && disarmed(W))) p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
+  // (WO25) The same in the arena, where touch hurts too.
+  if (!(touchHurtsOn(W) && disarmed(W))) p.safe = Math.max(p.safe, feel.tackleTime + rules.tackleSafeExtra);
   W.emit({ type: 'tackle', dir: [dir[0], dir[1]], x: p.x, y: p.y });
   // A tackle throws off anything clinging on.
   W.onTackleStart(p);
@@ -325,10 +330,37 @@ function steerMomentum(W, p, move, speedFactor, dt) {
   p.vy = Math.sin(dir) * speed;
 }
 
+// (WO25) Aiming a shot, or charging a jump: brake hard toward target (a velocity), at a rate that stops a full-speed
+// run within feel.shoot.stopTime, whatever the movement model and the load.
+function hardStop(W, p, tx, ty, dt) {
+  const rate = W.feel.playerSpeed / Math.max(1e-3, W.feel.shoot.stopTime);
+  const dx = tx - p.vx;
+  const dy = ty - p.vy;
+  const m = Math.hypot(dx, dy);
+  const k = m > rate * dt ? (rate * dt) / m : 1;
+  p.vx += dx * k;
+  p.vy += dy * k;
+}
+
 function steer(W, p, move, speedFactor0, dt) {
   const { feel } = W;
   // (WO21) Charging a jump roots you: you can turn but barely move.
   const speedFactor = p.charging ? speedFactor0 * feel.chargeJump.rooted : speedFactor0;
+  // (WO25) The shot's flight is committed: it holds its line (gravity does the rest).
+  if (p.shot) {
+    p.planting = false;
+    p.vx = p.shot.vx;
+    p.vy = p.shot.vy;
+    return;
+  }
+  // (WO25) Aiming stops you dead; charging a jump stops you to its rooted crawl (the WO21 brake was scaled by
+  // rooted under momentum, so a full-speed run slid through the whole charge).
+  if ((p.aim || p.charging) && p.grounded && p.phase === PHASE.none) {
+    p.planting = false;
+    const k = p.aim ? 0 : feel.playerSpeed * speedFactor;
+    hardStop(W, p, move[0] * k, move[1] * k, dt);
+    return;
+  }
   // A plant lasts only on the ground, outside a tackle, slide or slam.
   const momentum = feel.moveModel === 'momentum' && p.grounded && p.phase === PHASE.none && !p.slamming;
   if (!momentum) p.planting = false;
@@ -491,7 +523,20 @@ export function playerIntent(W, raw, speedFactor, jumpFactor) {
   const dt = W.dt;
   // (WO23) The 'x' layout reads the jump button for the jump, the charge and the slam; 'split' (WO12-22,
   // shelved) keeps the slam and the charge on their own button.
-  const actions = feel.controls === 'split' ? raw : xControls(W, p, raw);
+  const actions = { ...(feel.controls === 'split' ? raw : xControls(W, p, raw)) };
+  // (WO25) In the 'x' layout the old slam button (B / K) is shoot.
+  const shootPressed = feel.controls !== 'split' && !!raw.slamPressed;
+  const shootHeld = feel.controls !== 'split' && !!raw.slam;
+  // (WO25) The shot's flight is committed: no air dash, double jump or slam. Aiming: no move, jump or dash.
+  if (p.shot || p.aim) {
+    const why = p.shot ? 'shot' : 'aim';
+    if (actions.tacklePressed) W.emit({ type: 'denied', action: p.shot ? 'airDash' : 'tackle', why });
+    if (actions.jumpPressed || actions.slamPressed) W.emit({ type: 'denied', action: actions.slamPressed ? 'slam' : 'jump', why });
+    actions.tacklePressed = false;
+    actions.jumpPressed = false;
+    actions.slamPressed = false;
+    p.jumpBuffered = 0;
+  }
   p.prevX = p.x;
   p.prevY = p.y;
   p.prevZ = p.z;
@@ -518,6 +563,9 @@ export function playerIntent(W, raw, speedFactor, jumpFactor) {
     else pressDash(W, p, actions.move);
   }
   if (actions.slamPressed && !claimSlamDunk(W)) pressSlam(W, p);
+  // (WO25) Shoot: a B press starts the aim; held it grows, let go it launches.
+  if (shootPressed) pressShoot(W, p);
+  updateAim(W, p, shootHeld, (action, cost) => spend(W, p, action, cost));
   updateCharge(W, p, actions, jumpFactor);
   steer(W, p, actions.move, speedFactor, dt);
   advancePhase(W, p, actions.move, dt);
@@ -525,7 +573,8 @@ export function playerIntent(W, raw, speedFactor, jumpFactor) {
   tryJump(W, p, jumpFactor, actions.jumpPressed);
 
   // While planted the player keeps facing the way they were moving, so the skid reads as a skid.
-  if (p.phase === PHASE.none && !p.slamming && !p.planting && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
+  // (WO25) Aiming faces the hole (shoot.js).
+  if (p.phase === PHASE.none && !p.slamming && !p.planting && !p.aim && Math.hypot(p.vx, p.vy) > feel.faceMinSpeed) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
   // (WO16) The moon pickup: the player's body falls with less gravity.
@@ -581,6 +630,8 @@ function land(W, p, speed) {
   p.airDashLeft = 0;
   p.swatted = false;
   p.staminaWait = W.feel.stamina.regenDelay;
+  // (WO25) Landing from a shot the hoop didn't catch: a miss, still carrying.
+  shotLanded(W, p);
   if (p.slamming) {
     p.slamming = false;
     p.slamCooldown = W.feel.slamCooldown;
@@ -594,6 +645,9 @@ function land(W, p, speed) {
 
 // The player's state name, for run stats.
 export function playerState(p, clinging) {
+  // (WO25)
+  if (p.shot) return 'shooting';
+  if (p.aim) return 'aiming';
   if (p.slamming) return 'slam';
   if (p.charging) return 'charging';
   if (p.phase !== PHASE.none) return p.phase;

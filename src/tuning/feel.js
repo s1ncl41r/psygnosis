@@ -113,13 +113,39 @@ export const feel = {
     regenDelay: 0.35,
     // (WO21) The charged jump: paid when it launches; charging can't start with less than this.
     chargeJump: 45,
+    // (WO25) Shoot: paid on release; aiming can't start with less than this.
+    shoot: 35,
+  },
+
+  // (WO25) Shoot (B / the old slam button / K, the 'x' layout): hold on the ground with spheres to aim at the nearest
+  // hole (you stop dead and turn to it); the shot's distance grows with the hold; let go and your body launches on
+  // a fixed arc to that point. Landing within `catch` of the hole is a shot: a dunk of everything you carry.
+  shoot: {
+    // The shot's distance at the press (units)...
+    min: 2,
+    // ...growing to this...
+    max: 12,
+    // ...after this many seconds held, times (1 + loadSlow x spheres carried): heavier aims slower.
+    fill: 0.9,
+    loadSlow: 0.03,
+    // The arc's apex above the takeoff: apex + apexPer x distance.
+    apex: 3.5,
+    apexPer: 0.12,
+    // The arc's end within this of the hole's centre: caught by the hoop (a shot).
+    catch: 1.4,
+    // A shot from at least this far is a long shot.
+    longFrom: 8,
+    // Aiming (and, WO25, charging a jump) brakes from full speed to a stop within this many seconds, whatever the
+    // movement model, not scaled by weight.
+    stopTime: 0.12,
   },
 
   // (WO21) The charged jump: hold the slam button on the ground to charge, let go to launch higher and further.
   // All modes. It is movement, so carrying (Rift rules) doesn't disarm it.
   chargeJump: {
-    // Off: the slam button on the ground is denied, as before WO21.
-    on: true,
+    // Off: the slam button on the ground is denied, as before WO21. (WO25) Shelved (off): a jump press jumps at
+    // once; its code and tuning are kept, and the Feel group's checkbox brings it back.
+    on: false,
     // Seconds to full charge, empty-handed...
     fill: 0.7,
     // ...times (1 + loadSlow x spheres carried): heavier charges slower.
@@ -242,5 +268,8 @@ export const feel = {
     split: { strong: 0.2, weak: 0.4, ms: 80 },
     nibble: { strong: 0, weak: 0.2, ms: 40 },
     shove: { strong: 0.5, weak: 0.4, ms: 140 },
+    // (WO25) Shoot: the release, and a press with nothing carried.
+    shootRelease: { strong: 0.2, weak: 0.4, ms: 90 },
+    shootEmpty: { strong: 0, weak: 0.15, ms: 40 },
   },
 };

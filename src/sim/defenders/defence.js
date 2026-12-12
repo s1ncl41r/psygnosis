@@ -48,7 +48,9 @@ function postsFor(W, stance) {
   const p = W.player;
   const H = defendedHole(W);
   const posts = new Map();
-  const active = W.defenders.filter((d) => !d.leaving && d.type in ROLE_ORDER).sort((a, b) => a.id - b.id);
+  // (WO25) In the arena bumpers hunt (rules.arena.bumpersHunt): no post, so they stalk and wind up within windupRange.
+  const hunt = W.mode === 'arena' && W.rules.arena.bumpersHunt;
+  const active = W.defenders.filter((d) => !d.leaving && d.type in ROLE_ORDER && !(hunt && d.type === 'bumper')).sort((a, b) => a.id - b.id);
   let f;
   if (stance === 'carry') {
     f = carryPosts(W, active, H, p, posts);

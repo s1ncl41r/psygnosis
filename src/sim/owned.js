@@ -34,6 +34,11 @@ export const disarmed = (W) => riftOn(W) && W.chain.length > 0;
 // so the tuning panel's switch takes effect at the next match).
 export const suddenOn = (W) => !!W.match?.sudden;
 
+// (WO25) Whether touching a creature hurts: the pitch's three touches, and the arena (rules.arena.touchHurts).
+export const touchHurtsOn = (W) => suddenOn(W) || (W.mode === 'arena' && !!W.rules.arena.touchHurts);
+// (WO25) Whether grabbers steal from the player: not in the arena unless rules.arena.grabberSteals.
+export const grabbersSteal = (W) => W.mode !== 'arena' || !!W.rules.arena.grabberSteals;
+
 // (WO17) A bank's value under Rift rules: a walk-in's spheres are worth walkValue each; a dunk of n is worth
 // n x (1 + loadBonus x (n - 1)). Without Rift, the sphere count.
 export function bankValue(W, n, dunk) {

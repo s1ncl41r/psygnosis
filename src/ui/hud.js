@@ -101,7 +101,7 @@ export function createHud(stage, looks) {
   // (WO24) The arena: the score big, the time survived and the streak under it, the newest creature named briefly.
   el('hudArena', `<span id="hudArenaScore"></span><div id="hudArenaLine"></div><div id="hudNewcomer"></div>`);
   el('hudBL', `<span id="hudCounts"></span>`);
-  el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
+  el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div><div id="hudShoot"></div>`);
   // (WO16) What you carry: a big number at the bottom centre. (WO20) A medal pip beside it once the load is worth
   // silver or gold as a dunk.
   el('hudCarry', `<span id="hudCarryN"></span><i id="hudCarryMedal" hidden></i><br><span id="hudCarryLbl"></span>`);
@@ -150,6 +150,8 @@ export function createHud(stage, looks) {
   function onEvents(events) {
     // (WO16) A bank empties what's carried without it counting as a loss.
     if (events.some((e) => e.type === 'bank' || e.type === 'dunk' || e.type === 'targetReached' || e.type === 'roundStart')) bankedSince = true;
+    // (WO25) Shoot pressed with nothing carried: the carried count shakes and flashes red.
+    if (events.some((e) => e.type === 'denied' && e.action === 'shoot' && e.why === 'empty')) flash('lose');
     // (WO24) A newcomer to the arena is named under the score for looks.hud.newcomerSecs (counted in sim time).
     const nc = events.findLast((e) => e.type === 'newCreature');
     if (nc) newcomer = { kind: nc.kind, until: null };
@@ -301,11 +303,22 @@ export function createHud(stage, looks) {
       cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown, disarmedNow);
       // (WO21) Downward: the slam spends what you carry, so carrying never disarms it.
       const split = W.feel.controls === 'split';
-      if (layout !== W.feel.controls) {
-        layout = W.feel.controls;
-        $('hudJump').innerHTML = `<b>${t('hud.jump')}</b> ${t(split ? 'hud.jumpKeysSplit' : 'hud.jumpKeys')}`;
+      // (WO25) With the charged jump shelved, the jump line drops "hold: charge".
+      const lay = W.feel.controls + (W.feel.chargeJump.on ? '+charge' : '');
+      if (layout !== lay) {
+        layout = lay;
+        const jumpKeys = split ? 'hud.jumpKeysSplit' : W.feel.chargeJump.on ? 'hud.jumpKeys' : 'hud.jumpKeysNoCharge';
+        $('hudJump').innerHTML = `<b>${t('hud.jump')}</b> ${t(jumpKeys)}`;
       }
       cooldown($('hudSlam'), t('hud.slam'), t(split ? 'hud.slamKeys' : 'hud.slamKeysX'), p.slamCooldown, disarmedNow && W.mode !== 'down');
+      // (WO25) Shoot (the 'x' layout's B): ready with spheres, "needs spheres" (dim) without.
+      const shoot = $('hudShoot');
+      shoot.hidden = split;
+      if (!split) {
+        const has = W.chain.length > 0;
+        shoot.innerHTML = `<b>${t('hud.shoot')}</b> ${t('hud.shootKeys')} &nbsp; ${has ? t('hud.ready') : t('hud.shootNeeds')}`;
+        shoot.style.opacity = has ? '1' : '0.45';
+      }
     },
   };
 }

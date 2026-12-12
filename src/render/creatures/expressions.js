@@ -23,6 +23,8 @@ export function createExpressionPicker(T) {
         else if (e.type === 'palSave') react(e.id, S.pal.saving, R.palSave);
         // (WO24) A shielder blocking shows it on its face.
         else if (e.type === 'blocked') react(e.id, S.shielder.blocked, R.blocked);
+        // (WO25) Shoot pressed with nothing carried: a small shrug.
+        else if (e.type === 'denied' && e.action === 'shoot' && e.why === 'empty') react('player', S.player.shootEmpty, R.shootEmpty);
       }
     },
     // Real seconds: reactions run out on screen time.

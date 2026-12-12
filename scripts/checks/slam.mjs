@@ -10,11 +10,15 @@ async function fromPeak(game, slam) {
   try {
     const r = await page.evaluate(([slam, DRIVE]) => {
       const psy = globalThis.__psy;
-      const { jumpHold } = eval(DRIVE);
-      psy.feed({ jump: true }, jumpHold());
+      const { jumpFull } = eval(DRIVE);
+      psy.feed({ jump: true }, jumpFull());
       let s = psy.advance(1);
       for (let i = 0; i < 60 && s.player.grounded; i++) s = psy.advance(1);
       while (s.player.vz > 0) s = psy.advance(1);
+      // (WO25) Jump is still held at the peak (the jump fires on the press now): let go for a step, so the slam's
+      // press is a new press.
+      psy.feed({});
+      s = psy.advance(1);
       const peak = s.player.z;
       psy.clearEvents();
       psy.feed(slam ? { jump: true } : {}, slam ? 1 : Infinity);

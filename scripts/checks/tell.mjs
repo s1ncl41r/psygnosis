@@ -5,6 +5,7 @@
 // (WO15) He is shelved, so the bumper run is the game as played (no giant), and his part runs the same 90 s on a
 // second page opened with #giant, as a player would bring him back.
 // (WO24) The default sandbox has a spitter too: every direct hit from its blobs comes after its full wind-up.
+// (WO25) And the arena, where touch hurts and bumpers hunt: every charge hit after its full wind-up.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 
 const SECONDS = 90;
@@ -135,7 +136,37 @@ export default async function tell(game) {
   for (const h of pc) {
     expect(h.kind === 'bumper' && h.windup >= p.windup - 1e-9, `pitch: a charge touch at tick ${h.tick} from ${h.kind} ${h.by} after only ${h.windup?.toFixed(3)} s of wind-up (seed ${seed})`);
   }
+  // (WO25) The arena, touch hurting and bumpers hunting: the player still, health held high, bumpers only. Every
+  // charge that hurts comes after the full wind-up; idle touches (charge: false) aren't charges.
+  const { page: ap, errors: ae } = await openGame(game, { mode: 'arena', scene: 'default' });
+  let a;
+  try {
+    a = await ap.evaluate((seconds) => {
+      const psy = globalThis.__psy;
+      const R = psy.tuning().rules;
+      R.arena.roster.forEach((e, i) => psy.setTuning('rules', `arena.roster.${i}.on`, e.type === 'bumper'));
+      psy.restart('arena');
+      psy.command({ type: 'set', hp: 999, maxHp: 999, arenaT: 60 });
+      psy.feed({});
+      psy.clearEvents();
+      for (let i = 0; i < seconds; i++) psy.advance(psy.stepsPerSecond);
+      const ev = psy.events();
+      return {
+        windup: R.bumperWindup,
+        hits: ev.filter((e) => e.type === 'hit').map((e) => ({ by: e.by, kind: e.kind, windup: e.windup, tick: e.tick, charge: e.charge })),
+      };
+    }, SECONDS);
+    expect(ae.length === 0, `page error (arena): ${ae[0]}`);
+  } finally {
+    await ap.close();
+  }
+  const ac = a.hits.filter((h) => h.charge);
+  expect(ac.length > 0, `in the arena no charge hit the still player in ${SECONDS} s (${a.hits.length} hits), so nothing was tested`);
+  for (const h of ac) {
+    expect(h.kind === 'bumper' && h.windup >= a.windup - 1e-9, `arena: a charge hit at tick ${h.tick} from ${h.kind} ${h.by} after only ${h.windup?.toFixed(3)} s of wind-up (seed ${seed})`);
+  }
   return `${charged.length} charge hits in ${SECONDS} s, all after a full ${r.windup} s wind-up (${r.windups} wind-ups, ${r.charges} charges), giant shelved; ` +
+    `arena: ${ac.length} charge hits (of ${a.hits.length}), all after the full wind-up; ` +
     `${spat.length} spit hits (${r.spits} spits), all after a full ${r.spitWindup} s wind-up; ` +
     `#giant: ${g.acts.length} acts, ${g.slams.length} slams, ${giant.length} hits, each after its scheme and ${g.slamAt} s; ` +
     `pitch: ${pc.length} charge touches (of ${p.hits.length}, ${p.outs} outs), all after the full wind-up`;

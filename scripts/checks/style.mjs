@@ -127,7 +127,11 @@ export default async function style(game) {
       lines.push(`${move} ${m.n}x${r.values[move]}=${e.earned}`);
     }
     expect(r.wallet === sum && r.statsStyle === sum, `style wallet grew ${r.wallet} (stats ${r.statsStyle}), want ${sum}`);
-    for (const move of Object.keys(r.values)) expect(r.banksByMove[move] === 1, `stats count ${r.banksByMove[move]} ${move} banks, want 1`);
+    // (WO25) The shot and long shot aren't driven here (shoot.mjs covers them): none counted.
+    for (const move of Object.keys(r.values)) {
+      const want = move === 'shot' || move === 'longShot' ? 0 : 1;
+      expect(r.banksByMove[move] === want, `stats count ${r.banksByMove[move]} ${move} banks, want ${want}`);
+    }
     return lines.join(', ') + `; wallet +${sum}`;
   } finally {
     await page.close();

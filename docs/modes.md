@@ -40,7 +40,9 @@ Creatures join over time (`rules.arena.roster`, seconds since the start). Each c
 | shielder | 150 | 2 | Blocks hits from its front and shoves carriers; go round or over it. Takes a lane post. |
 | swarm | 180 | 1 | Seven mites that nibble spheres off you; any hit pops the ones it reaches. Counts as two slots. |
 
-The base count starts at 3 and adds one every 25 s up to 12; what you carry adds more (heat) up to 16; the arena holds at most 18. Only a bumper's charge and a spitter's direct hit cost health.
+The base count starts at 3 and adds one every 25 s up to 12; what you carry adds more (heat) up to 16; the arena holds at most 18.
+
+(WO25) Touch hurts in the arena (`rules.arena.touchHurts`): every creature but a grabber costs 1 health on touch, unless the touch is your attack (empty-handed dash or slam), a landing on its head, or it's dizzy. A hit scatters 4 spheres. Grabbers only scavenge loose spheres (`grabberSteals` off). A mite that touches you pops and the rest of its swarm flees. Bumpers hunt instead of taking posts (`bumpersHunt`). All three switches off is the WO24 arena; they're checkboxes in the Arena group.
 
 ## Shelved modes
 
@@ -53,7 +55,7 @@ Not on the front end or the mode button; their code and tuning are kept.
 
 ## Controls (WO23)
 
-`feel.controls` is `'x'`: the jump button does it all. On the ground a tap jumps and a hold charges a jump; in the air a press slams, or double-jumps if one is left. The old slam button (pad east, K) does nothing in play and is "back" on menus. `'split'` (WO12-22: slam and charge on east / K) is shelved, and the tuning panel's Feel group can switch to it for comparison.
+`feel.controls` is `'x'`: the jump button jumps; in the air a press slams, or double-jumps if one is left. (WO25) The charged jump is shelved (`feel.chargeJump.on` false; a checkbox in Feel brings back hold-to-charge). The old slam button (pad east, K) is now shoot: hold to aim at the hole, release to launch; it needs spheres. It is still "back" on menus. `'split'` (WO12-22: slam and charge on east / K) is shelved, and the tuning panel's Feel group can switch to it for comparison.
 
 ## Variants
 

@@ -59,6 +59,14 @@ export const DRIVE = `(() => {
     const F = psy.tuning().feel;
     return Math.ceil(F.chargeJump.tapTime * psy.stepsPerSecond) + 2;
   };
+  // (WO25) Steps to hold jump for a full-height normal jump. With the charged jump on: as jumpHold (the release
+  // after the tap window is the full jump). With it off (shelved, the default): the jump fires on the press, and
+  // held to its peak it isn't cut. (jumpHold stays the lead the dunk-run checks were tuned with.)
+  const jumpFull = () => {
+    const F = psy.tuning().feel;
+    if (F.controls !== 'split' && F.chargeJump.on) return jumpHold();
+    return Math.ceil((F.jumpPower / F.gravity) * psy.stepsPerSecond) + 2;
+  };
   // (WO23) Press jump in the air (a slam or a double jump): one step.
   const airPress = (extra = {}) => psy.feed({ ...extra, jump: true }, 1);
   // Events of a type since the last clearEvents.
@@ -80,5 +88,5 @@ export const DRIVE = `(() => {
     psy.command({ type: 'teleport', x: o.x, y: o.y });
     return psy.advance(2);
   }
-  return { walkTo, pickUpRow, toHome, toPick, takeOrb, evs, restZ, jumper, jumpHold, airPress };
+  return { walkTo, pickUpRow, toHome, toPick, takeOrb, evs, restZ, jumper, jumpHold, jumpFull, airPress };
 })()`;

@@ -40,6 +40,8 @@
 - The arena in play (WO24): arena.mjs proves the roster, the count, the score and the save. Only playing shows whether the join times (a new kind every 30 s from 30 s), 3 + 1 every 25 s and the weights make a run that builds well, and whether the style multiplier makes dunking worth the risk.
 - The four new creatures in play (WO24): creatures2.mjs proves their rules. Only playing shows whether the spitter's puffed snout and glow read as a warning in time, whether the landing ring is clear at play distance, whether the splitter's glowing seam reads as "don't hit me", whether the shielder's shield and its turn speed (1.8 rad/s) make getting round it fun, and whether the swarm hopping reads as a crowd.
 - New sounds and effects (WO24): spitWind, spit, splat, puddleStep, splitWarn, split, splitlingPop, clang, shove, buzz, nibble, mitePop, newCreature; the blob's trail, the puddle, the shield flash, the seam glow, the mite hop; the words "{name}!", "Blocked", "Split!". sound.mjs proves each plays; only a person can judge them. Rumble for spitHit, blocked and split needs a real pad.
+- Shoot in play (WO25): shoot.mjs proves the stop, the growth, the catch, the miss, the committed flight, the hit and the swat. Only playing shows whether 2 to 12 over 0.9 s is the right range and pace, whether the catch (1.4) is generous enough to feel fair and tight enough to need aim, whether the stop-dead (0.12 s) reads as a commitment, and whether the arc's amber-to-white pulse reads at play distance. Its five sounds (aim, onTarget, shootRelease, shootEmpty, shotIn) and swarmFlees are unjudged; rumble for shootRelease and shootEmpty needs a real pad.
+- Touch hurts in the arena (WO25): arena.mjs proves each creature's touch costs 1, grabbers scavenge, a swarm is one hit and bumpers hunt. Only playing shows whether the arena is now too punishing with 5 health, and whether the touch rings on everything read in a crowd.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -162,4 +164,16 @@
   - Mites are full creatures, not instanced: a full arena (18 slots, two swarms) drew in 2.4 ms a frame on this Mac (sandbox 1.3 ms), so instancing wasn't needed.
   - Hit-stop freezes everything, the puddle's clock and the split delay included, so a split after a dash comes 0.4 s of play after the warning (0.48 s of real time with the dash's hit-stop).
   - tell.mjs: with the shielder now in front of the zone, a still player is never within a posted bumper's lane guard, so its still-player run now has Rift off. The posted bumper's tell is still checked on the pitch.
+- WO25 choices:
+  - Shoot is the east button / K only in the 'x' layout; under the shelved 'split' layout it is still slam and charge.
+  - The aim brakes at playerSpeed / stopTime in any movement model, not scaled by weight; charging a jump (shelved) uses the same brake toward its rooted crawl.
+  - A shot banks only through its catch, on the way down within the hole's radius. A miss can't bank mid-flight; landing inside the hole's circle walks in on the next step as usual.
+  - Presses during the aim or the flight (dash, jump, slam) are denied with why 'aim' or 'shot'. Downward has no hole to shoot at (denied, why 'noHole').
+  - A shielder's touch from the front uses its shove's knock-back; from the side or back it's a plain touch.
+  - A mite's touch: the "landing on a head" test let every mite through (a mite is shorter than the player's radius), so a touch now also counts when the player's lowest point is below the creature's middle. This applies everywhere touch hurts (the pitch too), but only changes anything for creatures shorter than the player.
+  - The run-over screen names the creature for an arena touch ("Touched by a splitter while carrying 3") and a swat.
+  - Splitlings born mid-run are no longer counted as roster arrivals in arena.mjs (they aren't).
+  - New sound swarmFlees (a falling chirp) for the rest of a swarm running off.
+  - The arena's touch rings now show on every creature but grabbers.
+  - creatures2.mjs runs with the three WO25 switches off, since it tests the WO24 behaviours they replace.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

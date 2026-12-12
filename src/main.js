@@ -89,7 +89,9 @@ function bootArtboard() {
 function rumbleFor(input, e) {
   const r = feel.rumble;
   // (WO19) A match won rumbles; a match lost doesn't. (WO20) Out uses its own.
-  const type = e.type === 'matchOver' ? (e.beaten ? 'matchWon' : null) : e.type;
+  // (WO25) A shoot press with nothing carried has its own light tick.
+  const type = e.type === 'matchOver' ? (e.beaten ? 'matchWon' : null)
+    : e.type === 'denied' && e.action === 'shoot' && e.why === 'empty' ? 'shootEmpty' : e.type;
   const spec = r[type];
   if (!spec || typeof spec !== 'object') return;
   // (WO17) A Rift dunk grows with its load (e.grow): stronger (the pad caps at full) and longer, up to r.maxMs.
