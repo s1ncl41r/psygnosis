@@ -69,6 +69,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
   const v3 = new THREE.Vector3();
   // (WO20) The out's red flash over the whole screen (on the words layer), fading over looks.sudden.outFlash.time.
   let flashT = 0;
+  // (WO26) The launch speed of the shot in flight (its streak's length).
+  let shotStreak = 0;
   const flashEl = wordsLayer ? document.createElement('div') : null;
   if (flashEl) {
     Object.assign(flashEl.style, {
@@ -191,10 +193,17 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
           }
           // (WO25) Shoot: the release's burst at the feet, thrown back from the shot's line; a stretch.
-          case 'shootRelease':
-            sv += sq.jumpKick;
-            burst(B.shootRelease, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
+          // (WO26) Both scale with the throw: the stretch with its speed, the dust with the hold.
+          case 'shootRelease': {
+            sv += sq.shotKickPer * (e.v ?? 0);
+            const RL = looks.shoot.release;
+            const f = e.f ?? 1;
+            const k = RL.countBase + RL.countPerF * f;
+            const ks = RL.speedBase + RL.speedPerF * f;
+            burst({ ...B.shootRelease, count: B.shootRelease.count * k, speed: B.shootRelease.speed * ks }, e.x, e.y, 0, 0, 0, Math.atan2(-e.dirY, -e.dirX));
+            shotStreak = e.v ?? 0;
             break;
+          }
           // (WO25) The rest of a swarm fleeing: a puff where the mite struck.
           case 'swarmFlees':
             burst(B.pop, e.x, e.y, 0);
@@ -405,8 +414,10 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       }
       setSquash(playerObj, s);
 
-      // Tackle trail. (WO25) And the streak behind a shot in flight.
-      if ((p.phase === 'tackle' || p.shot) && parts.length < P.trailMax) {
+      // Tackle trail. (WO25) And the streak behind a shot in flight: (WO26) more particles (a longer streak) the
+      // faster the throw, one more per looks.shoot.streakPer of launch speed.
+      const trail = p.phase === 'tackle' ? 1 : p.shot ? Math.max(1, Math.round(shotStreak / looks.shoot.streakPer)) : 0;
+      for (let i = 0; i < trail && parts.length < P.trailMax; i++) {
         spawnPart(mats.white, p.x, p.z + p.radius, p.y, rng.range(-P.trailSpread, P.trailSpread), rng.range(P.trailUp[0], P.trailUp[1]), rng.range(-P.trailSpread, P.trailSpread), P.trailLife);
       }
 

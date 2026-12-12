@@ -169,7 +169,8 @@ export default async function tuning(game) {
     const wo24 = ['spitter.range', 'spitter.windup', 'spitter.flight', 'spitter.puddle.time', 'splitter.split.count', 'splitter.split.life',
       'shielder.shieldArc', 'shielder.turnRate', 'swarm.count', 'swarm.nibbleCd'];
     // WO25: 7 shoot sliders in Feel, and the shoot's stamina cost in Stamina (8 there now).
-    const wo25 = ['shoot.min', 'shoot.max', 'shoot.fill', 'shoot.loadSlow', 'shoot.apex', 'shoot.catch', 'shoot.stopTime', 'stamina.shoot'];
+    // (WO26) apex shelved; angle, gravityScale and kick added.
+    const wo25 = ['shoot.min', 'shoot.max', 'shoot.fill', 'shoot.loadSlow', 'shoot.angle', 'shoot.gravityScale', 'shoot.kick', 'shoot.catch', 'shoot.stopTime', 'stamina.shoot'];
     expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length + wo24.length + wo25.length,
       `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16, ${wo17.length} in Rift, ${wo24.length} in Creatures and ${wo25.length} for shoot`);
     for (const key of wo25) expect(sliders.some((s) => s.name === 'feel.' + key), `no slider for feel.${key}`);

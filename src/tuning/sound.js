@@ -283,7 +283,8 @@ export const sound = {
     bump: [{ tone: 300, d: 0.1, wave: 'triangle', vol: 0.1, slide: 0.6 }],
     // (WO25) Shoot: aiming (a rising tone), the arc first reaching the hole, the release, a press with nothing
     // carried (a dry click), a shot caught by the hoop (the dunk, plus a swish).
-    aim: [{ tone: 200, d: 0.9, wave: 'triangle', vol: 0.06, slide: 2 }],
+    // (WO26) The aim's tone swells a little as it rises (swell: the volume it grows to, x vol).
+    aim: [{ tone: 200, d: 0.9, wave: 'triangle', vol: 0.06, slide: 2, swell: 1.6 }],
     onTarget: [{ note: 12, d: 0.08, wave: 'sine', vol: 0.08 }],
     shootRelease: [
       { noise: 0.15, vol: 0.25, freq: 2200 },
@@ -304,6 +305,10 @@ export const sound = {
     swarmFlees: [{ tone: 1400, d: 0.25, wave: 'triangle', vol: 0.05, slide: 0.5 }],
   },
   fuseHissEvery: 0.25,
+  // (WO26) A swelling tone peaks this far through its length; a shot's release plays at volume x (base + perF x the
+  // hold fraction).
+  swellAt: 0.9,
+  shootReleaseGain: { base: 0.6, perF: 0.4 },
   // (WO24) The swarm's buzz: retriggered this often, within buzzRange of the nearest mite, in this many loudness steps.
   buzzEvery: 0.28,
   buzzRange: 8,

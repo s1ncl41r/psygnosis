@@ -107,7 +107,8 @@ const EVENT_SOUNDS = {
   // (WO25) Shoot, and a swarm fleeing.
   aim: () => ['aim'],
   onTarget: () => ['onTarget'],
-  shootRelease: () => ['shootRelease'],
+  // (WO26) Louder with the hold: volume x (base + perF x f).
+  shootRelease: (e, s) => ['shootRelease', 0, 0, 0, s.shootReleaseGain.base + s.shootReleaseGain.perF * (e.f ?? 1)],
   swarmFlees: () => ['swarmFlees'],
 };
 
@@ -119,7 +120,8 @@ export function createAudio(sound, onPlay = null) {
 
   const note = (n) => sound.base * 2 ** (sound.scale[Math.min(n, sound.scale.length - 1)] / 12);
 
-  function tone(f, d, wave, vol, slide, delay = 0) {
+  // swell: (WO26) optional; the volume grows to vol x swell over the tone (to sound.swellAt of it), then fades.
+  function tone(f, d, wave, vol, slide, delay = 0, swell = 0) {
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -127,6 +129,7 @@ export function createAudio(sound, onPlay = null) {
     o.frequency.setValueAtTime(f, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(sound.minFreq, f * slide), t + d);
     g.gain.setValueAtTime(vol * sound.volume, t);
+    if (swell) g.gain.linearRampToValueAtTime(vol * swell * sound.volume, t + d * sound.swellAt);
     g.gain.exponentialRampToValueAtTime(0.001, t + d);
     o.connect(g);
     g.connect(ctx.destination);
@@ -157,17 +160,18 @@ export function createAudio(sound, onPlay = null) {
   }
 
   // Play a recipe by sound id. n: stack height or blocks banked. speed: impact speed. at: (WO19) seconds from now
-  // to start (the medal chimes follow one another).
-  function play(id, n = 0, speed = 0, at = 0) {
+  // to start (the medal chimes follow one another). gain: (WO26) scales every layer's volume (a shot's release
+  // with its hold).
+  function play(id, n = 0, speed = 0, at = 0, gain = 1) {
     if (!ctx || sound.volume <= 0) return;
     const recipe = sound.recipes[id];
     if (!recipe) return;
     onPlay?.(id);
     for (const L of recipe) {
       // (WO22) volPerSphere: louder with n (the fuse's hiss with the load).
-      const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed + (L.volPerSphere ?? 0) * n);
+      const vol = gain * Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed + (L.volPerSphere ?? 0) * n);
       const delay = at + (L.delay ?? 0);
-      if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, delay);
+      if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, delay, L.swell);
       else if (L.noise !== undefined) noise(L.noise, vol, L.freq, delay);
       else if (L.note !== undefined) tone(note((L.absolute ? 0 : n) + L.note) * (L.mult ?? 1), L.d, L.wave, vol, L.slide, delay);
       else if (L.arp !== undefined) {

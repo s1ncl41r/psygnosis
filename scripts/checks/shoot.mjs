@@ -7,6 +7,8 @@
 // - No air dash, double jump or slam during the flight.
 // - A hit cancels the aim; a Leaper can swat the flight.
 // - In the air, a press is denied with why 'air'.
+// (WO26) The hold sets the launch speed (the distance follows): a soft hold is a quick short hop landing at its
+// distance, a full hold lands at max in about 0.7 s, and flight time and speed grow with the hold.
 // In the sandbox (its hole at the centre), on the 'x' controls.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { DRIVE } from '../lib/drive.mjs';
@@ -55,8 +57,11 @@ export default async function shoot(game) {
         }
         return s;
       };
-      // Steps of holding for the aim to reach dist, carrying n.
-      const stepsFor = (dist, n) => Math.round(((dist - S.min) / (S.max - S.min)) * S.fill * (1 + S.loadSlow * n) * sps);
+      // Steps of holding for the aim to reach dist, carrying n. (WO26) The hold sets the speed and the distance
+      // goes with its square: d = (sqrt(min) + (sqrt(max) - sqrt(min)) f)^2, so f = (sqrt(d) - sqrt(min)) /
+      // (sqrt(max) - sqrt(min)).
+      const fracFor = (dist) => (Math.sqrt(dist) - Math.sqrt(S.min)) / (Math.sqrt(S.max) - Math.sqrt(S.min));
+      const stepsFor = (dist, n) => Math.round(fracFor(dist) * S.fill * (1 + S.loadSlow * n) * sps);
       // Release and step until grounded again (or a dunk); returns the state.
       const release = (maxSteps = 3 * sps, extra = null) => {
         psy.feed({});
@@ -149,6 +154,24 @@ export default async function shoot(game) {
       out.arenaDefenders = psy.state().defenders.length;
       mode = 'sandbox';
 
+      // (WO26) Flights by hold: a short hold (3) and a full one (12), each released toward the hole from far enough
+      // out to miss short. Landing spot, flight time and launch speed.
+      const flight = (dist, from) => {
+        reset();
+        carryAt(3, from, 0);
+        let st = hold(dist >= S.max ? Math.ceil(S.fill * (1 + S.loadSlow * 3) * sps) + 2 : stepsFor(dist, 3));
+        const aimDist = st.player.aim?.dist ?? null;
+        psy.feed({});
+        st = psy.advance(1);
+        const rel = evs('shootRelease')[0] ?? null;
+        const x0 = rel?.x ?? null;
+        let steps = 1;
+        for (; steps < 3 * sps && !(st.player.grounded && !st.player.shot && steps > 2); steps++) st = psy.advance(1);
+        return { aimDist, v: rel?.v ?? null, landed: x0 === null ? null : Math.abs(st.player.x - x0), seconds: steps / sps, miss: evs('shotMiss').length };
+      };
+      out.soft = flight(3, -15);
+      out.hard = flight(S.max, -15);
+
       // Short: from 9 away, released at 3: lands near 6 out, still carrying, a miss.
       reset();
       carryAt(3, 9, 0);
@@ -234,6 +257,15 @@ export default async function shoot(game) {
         `${name}: dunk ${JSON.stringify(sh.dunk && { shot: sh.dunk.shot, n: sh.dunk.n })}, carried after ${sh.carried}; want a dunk of 3, shot '${move}'`);
       expect(sh.styles.includes(move), `${name}: style moves ${sh.styles.join(', ')}, want ${move}`);
     }
+    // (WO26) The throw: a soft hold is a quick, short hop that lands at its distance (WO25's lob took about 1.7 s
+    // for any distance); a full hold lands at max in about 0.7 s; flight time and launch speed grow with the hold.
+    for (const [name, fl, d] of [['soft hold', r.soft, 3], ['full hold', r.hard, S.max]]) {
+      expect(fl.miss === 1 && Math.abs(fl.landed - d) < 0.4 && Math.abs(fl.aimDist - d) < 0.2,
+        `${name}: aimed ${f(fl.aimDist)}, landed ${f(fl.landed)} from the takeoff, want ${d} (${fl.miss} misses)`);
+    }
+    expect(r.soft.seconds < 0.6, `soft hold: flew ${f(r.soft.seconds)} s, want a quick hop (under 0.6 s)`);
+    expect(Math.abs(r.hard.seconds - 0.7) < 0.12, `full hold: flew ${f(r.hard.seconds)} s, want about 0.7`);
+    expect(r.hard.seconds > r.soft.seconds && r.hard.v > r.soft.v, `flight time and speed grow with the hold: ${f(r.soft.seconds)} s at ${f(r.soft.v)} vs ${f(r.hard.seconds)} s at ${f(r.hard.v)}`);
     expect(r.short.miss?.side === 'short' && r.short.carried === 3 && r.short.dunks === 0 && Math.abs(r.short.x - 6) < 0.8,
       `short: landed at (${f(r.short.x)}, ${f(r.short.y)}) carrying ${r.short.carried}, miss ${JSON.stringify(r.short.miss)}, ${r.short.dunks} dunks`);
     expect(r.flight.airDash === 0 && r.flight.doubleJump === 0 && r.flight.slam === 0 && r.flight.denied >= 3 && r.flight.miss === 1,

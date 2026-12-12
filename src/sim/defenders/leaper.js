@@ -89,7 +89,8 @@ function leap(W, d) {
   const p = W.player;
   const T = L.leapTime / freezeScale(W);
   const g = W.feel.gravity;
-  const pg = g * playerGravityScale(W);
+  // (WO26) A shot in flight falls faster (shoot.gravityScale).
+  const pg = g * playerGravityScale(W) * (p.shot ? W.feel.shoot.gravityScale : 1);
   const tx = p.x + p.vx * T;
   const ty = p.y + p.vy * T;
   const tz = Math.max(p.radius, p.z + p.radius + p.vz * T - (pg * T * T) / 2);

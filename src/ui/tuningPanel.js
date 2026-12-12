@@ -32,7 +32,10 @@ const GROUPS = [
     ['tune.shootMax', 'feel', 'shoot.max', 6, 20, 0.5],
     ['tune.shootFill', 'feel', 'shoot.fill', 0.3, 2, 0.05],
     ['tune.shootLoadSlow', 'feel', 'shoot.loadSlow', 0, 0.1, 0.005],
-    ['tune.shootApex', 'feel', 'shoot.apex', 1, 8, 0.25],
+    // (WO26) The throw's angle, its gravity, its launch kick. (WO25's apex slider is gone with the shelved lob.)
+    ['tune.shootAngle', 'feel', 'shoot.angle', 25, 60, 1],
+    ['tune.shootGravity', 'feel', 'shoot.gravityScale', 0.8, 2, 0.05],
+    ['tune.shootKick', 'feel', 'shoot.kick', 0, 0.2, 0.01],
     ['tune.shootCatch', 'feel', 'shoot.catch', 0.5, 3, 0.1],
     ['tune.shootStop', 'feel', 'shoot.stopTime', 0, 0.5, 0.02],
   ]],

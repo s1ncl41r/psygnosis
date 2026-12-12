@@ -98,7 +98,9 @@ function rumbleFor(input, e) {
   const grow = e.grow ?? 1;
   const amount = (e.type === 'land' ? Math.min(1, e.speed / r.landFullSpeed) : 1) * grow;
   const k = feel.rumbleScale * amount;
-  input.rumble(spec.strong * k, spec.weak * k, Math.min(r.maxMs, spec.ms * grow));
+  // (WO26) A shot's release: the strong motor grows with the hold.
+  const strong = spec.strong + (spec.strongPerF ?? 0) * (e.f ?? 0);
+  input.rumble(strong * k, spec.weak * k, Math.min(r.maxMs, spec.ms * grow));
 }
 
 async function bootGame() {

@@ -28,13 +28,14 @@ import { hurt, scatter } from './actions.js';
 import { downSnapshot, initDown, updateDown } from './down.js';
 import { newArena, updateArena } from './arena.js';
 import { updateBlobs } from './defenders/spitter.js';
-import { aimEnd, shotHole } from './shoot.js';
+import { aimEnd, shotApex, shotHole } from './shoot.js';
 
 // (WO25) The aim's hole and landing point, for the renderer's arc.
 function aimSnapshot(W, p) {
   const h = W.holes[p.aim.hole] ?? shotHole(W, p);
   const e = aimEnd(W, p, h, p.aim.dist);
-  return { hx: h.x, hy: h.y, ex: e.ex, ey: e.ey, apex: W.feel.shoot.apex + W.feel.shoot.apexPer * p.aim.dist };
+  // (WO26) The apex of the real throw at this distance.
+  return { hx: h.x, hy: h.y, ex: e.ex, ey: e.ey, apex: shotApex(W.feel.shoot, p.aim.dist) };
 }
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on

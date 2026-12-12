@@ -120,6 +120,9 @@ export const feel = {
   // (WO25) Shoot (B / the old slam button / K, the 'x' layout): hold on the ground with spheres to aim at the nearest
   // hole (you stop dead and turn to it); the shot's distance grows with the hold; let go and your body launches on
   // a fixed arc to that point. Landing within `catch` of the hole is a shot: a dunk of everything you carry.
+  // (WO26) A throw: the hold builds the launch speed, and the distance is what that speed carries at `angle`. The
+  // launch speeds (about 7.3 to 17.8 at gravity 26 and 40 degrees) are worked out from min and max, so those stay
+  // the distances you tune.
   shoot: {
     // The shot's distance at the press (units)...
     min: 2,
@@ -128,7 +131,16 @@ export const feel = {
     // ...after this many seconds held, times (1 + loadSlow x spheres carried): heavier aims slower.
     fill: 0.9,
     loadSlow: 0.03,
-    // The arc's apex above the takeoff: apex + apexPer x distance.
+    // (WO26) The launch angle above the ground (degrees).
+    angle: 40,
+    // (WO26) Gravity during the shot, times the jump's: a little snappier. Flight time 2 v sin(angle) / g: about
+    // 0.29 s for 2 units and 0.70 s for 12.
+    gravityScale: 1.25,
+    // (WO26) The launch kick: the first `kick` seconds ease the ground speed in from kickFrom of it to all of it (a
+    // push, not a teleport).
+    kick: 0.08,
+    kickFrom: 0.6,
+    // (WO25, shelved in WO26: the fixed lob, unused) The arc's apex above the takeoff: apex + apexPer x distance.
     apex: 3.5,
     apexPer: 0.12,
     // The arc's end within this of the hole's centre: caught by the hoop (a shot).
@@ -269,7 +281,8 @@ export const feel = {
     nibble: { strong: 0, weak: 0.2, ms: 40 },
     shove: { strong: 0.5, weak: 0.4, ms: 140 },
     // (WO25) Shoot: the release, and a press with nothing carried.
-    shootRelease: { strong: 0.2, weak: 0.4, ms: 90 },
+    // (WO26) Stronger with the hold: strong + strongPerF x the hold fraction.
+    shootRelease: { strong: 0.1, strongPerF: 0.3, weak: 0.4, ms: 90 },
     shootEmpty: { strong: 0, weak: 0.15, ms: 40 },
   },
 };

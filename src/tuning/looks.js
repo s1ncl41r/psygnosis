@@ -276,6 +276,7 @@ export const looks = {
     // (WO21) While charging a jump: squashed down, loaded.
     chargeRest: 0.7,
     aimRest: 0.8, // (WO25) crouched while aiming a shot
+    shotKickPer: 0.25, // (WO26) the release's stretch: this x the launch speed
     chargeJumpKick: 9, // (WO21) the charged jump's launch: a bigger stretch than a jump
     // Kicks to the spring's speed: stretch on jump; squash on landing, per unit of impact speed.
     jumpKick: 5,
@@ -456,6 +457,12 @@ export const looks = {
     onColor: 0xffffff,
     pulse: { rate: 6, dip: 0.35 },
     lean: 0.25,
+    // (WO26) The arc's dashes flow toward the landing point at min..max dashes a second with the hold.
+    flow: { min: 0.5, max: 3 },
+    // (WO26) The release's dust: burst count x (countBase + countPerF x the hold), speed likewise. The streak behind
+    // a shot in flight: particles a frame at its launch speed per streakPer (more, so longer, when faster).
+    release: { countBase: 0.5, countPerF: 1, speedBase: 0.6, speedPerF: 0.8 },
+    streakPer: 6,
   },
   // (WO21) Downward. camFall: how fast (per second) the camera's height eases to the current floor (or after a
   // falling player). Tiles: a gap between drawn tiles (a hairline of seam, so the floor reads as tiles). The eye: a

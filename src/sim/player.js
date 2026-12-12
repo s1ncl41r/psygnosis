@@ -6,7 +6,7 @@
 import { cancelDashWindup, scatter, wave } from './actions.js';
 import { claimSlamDunk } from './style.js';
 import { trampolineUnder } from './props.js';
-import { pressShoot, shotLanded, updateAim } from './shoot.js';
+import { pressShoot, shotLanded, shotVelocity, updateAim } from './shoot.js';
 import { disarmed, effectOn, playerGravityScale, touchHurtsOn } from './owned.js';
 
 // windup (WO13): the short charge between the dash press and the tackle.
@@ -346,11 +346,10 @@ function steer(W, p, move, speedFactor0, dt) {
   const { feel } = W;
   // (WO21) Charging a jump roots you: you can turn but barely move.
   const speedFactor = p.charging ? speedFactor0 * feel.chargeJump.rooted : speedFactor0;
-  // (WO25) The shot's flight is committed: it holds its line (gravity does the rest).
+  // (WO25) The shot's flight is committed: it holds its line (gravity does the rest). (WO26) Eased in over the kick.
   if (p.shot) {
     p.planting = false;
-    p.vx = p.shot.vx;
-    p.vy = p.shot.vy;
+    shotVelocity(W, p);
     return;
   }
   // (WO25) Aiming stops you dead; charging a jump stops you to its rooted crawl (the WO21 brake was scaled by
@@ -578,7 +577,8 @@ export function playerIntent(W, raw, speedFactor, jumpFactor) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
   // (WO16) The moon pickup: the player's body falls with less gravity.
-  const gScale = playerGravityScale(W);
+  // (WO26) A shot in flight falls at shoot.gravityScale on top.
+  const gScale = playerGravityScale(W) * (p.shot ? feel.shoot.gravityScale : 1);
   W.physics.setGravityScale(p.body, gScale);
   p.fallSpeed = -(p.vz - feel.gravity * gScale * dt);
   W.physics.setVel(p.body, p.vx, p.vy, p.vz);
