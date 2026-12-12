@@ -29,6 +29,13 @@ export const looks = {
     // past this share of the leg's length lowers the model inside the body until it reaches; dropEase: how fast (a
     // second) it eases back up.
     legs: { hip: 0.3, knee: 0.5, bend: 1, crouch: 0.04, reach: 0.97, dropEase: 1 },
+    // (WO31) How much of the body's lean and squash the model shows (the dash leans the body about 1.1 radians and
+    // squashes it; in full, the model tipped and pancaked from its base).
+    body: {
+      leanKeep: 0.35, // share of the body's lean shown: 1 is the full lean (WO30), 0 stays upright
+      squashKeep: 0.6, // share of the body's squash shown, upright and keeping its volume: 1 is all of it, 0 none
+      centreAt: 0.6, // it squashes about this share of the way up its body, from the feet to the stalk base
+    },
     // Stalks: the model's points above base of sy, one per side, bending from the base (more toward the tip) on a
     // spring (stiffness, damping). wobble scales all of it. pull: tips pulled back (radians, of wobble) at pullAt units
     // a second or faster. sway: idle sway forward [amount of wobble, rate], side [amount, rate]. kick: radians a second

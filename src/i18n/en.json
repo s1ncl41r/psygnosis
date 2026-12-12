@@ -585,6 +585,8 @@
   "tune.claySquash": { "text": "Squash amount", "where": "Tuning slider, Clay group (WO28)", "note": "How much of the gummy squash and stretch clay keeps (0 none, 1 all). Clay motion only." },
   "tune.claySquashBack": { "text": "Squash back (per second)", "where": "Tuning slider, Clay group (WO28)", "note": "How fast a squash comes back to shape. Clay motion only; dents fade on their own clock." },
   "tune.playerModel": { "text": "Generated player model", "where": "Tuning checkbox, View group (WO30)", "note": "The player drawn as the generated 3D model (on) or the gummy player (off). Changes at once." },
+  "tune.modelLeanKeep": { "text": "Model lean kept", "where": "Tuning slider, View group (WO31)", "note": "Share of the body's lean (the dash, slide, wind-up) the generated model shows: 1 all, 0 upright." },
+  "tune.modelSquashKeep": { "text": "Model squash kept", "where": "Tuning slider, View group (WO31)", "note": "Share of the body's squash the generated model shows: 1 all, 0 none." },
   "tune.claySmear": { "text": "Smear", "where": "Tuning checkbox, Clay group (WO28)", "note": "The stretched clay blob trailing a dash, charge, leap or shot (shelved: off)." },
   "tune.spitterRange": { "text": "Spitter range", "where": "Tuning slider, Creatures group (WO24)", "note": "It fires when you're this close." },
   "tune.spitterWindup": { "text": "Spitter wind-up (seconds)", "where": "Tuning slider, Creatures group (WO24)", "note": "Its tell before every spit." },

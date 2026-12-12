@@ -258,13 +258,36 @@ export function dressCreature(c, gltf, M) {
   holder.scale.setScalar(kRoot / c.S);
   holder.position.y = -c.stand / c.S;
   holder.add(pivot);
+  // (WO31) Between the body and the holder: unsquash undoes the body's squash (first, so there is no shear), unlean
+  // takes back all but leanKeep of the body's lean (about the body's origin), and squash puts back squashKeep of the
+  // squash, upright, about centreAt of the way up the model's body (raised there, its content lowered back).
+  const BD = M.body;
+  const unsquash = new THREE.Group();
+  const unlean = new THREE.Group();
+  const squash = new THREE.Group();
+  const squashed = new THREE.Group();
+  const centreY = (-c.stand + BD.centreAt * (c.stand + c.H * c.S)) / c.S;
+  squash.position.y = centreY;
+  squashed.position.y = -centreY;
+  unsquash.add(unlean);
+  unlean.add(squash);
+  squash.add(squashed);
+  squashed.add(holder);
+  const bodyGroups = () => {
+    const bs = c.body.scale;
+    unsquash.scale.set(c.S / bs.x, c.S / bs.y, c.S / bs.z);
+    unlean.rotation.x = -(1 - BD.leanKeep) * c.body.rotation.x;
+    const q = 1 + (bs.y / c.S - 1) * BD.squashKeep;
+    const w = 1 / Math.sqrt(Math.max(q, 1e-3));
+    squash.scale.set(w, q, w);
+  };
   // Hide the creature's own drawn parts, except the eyes (now in the pivot); the animator shows the mouth again
   // every frame, so they are hidden again after it.
   const hidden = c.body.children.slice();
   for (const l of c.legs) hidden.push(...[l.up, l.lo, l.knee, l.footM, l.ta, l.ank].filter(Boolean));
   const hide = () => { for (const o of hidden) o.visible = false; };
   hide();
-  c.body.add(holder);
+  c.body.add(unsquash);
 
   // Where the game's rest stance puts each ankle, and where the model's own stance does (root frame, lab units): the
   // game's feet are moved by the difference, so the model keeps its own stance and the game's stepping.
@@ -350,6 +373,7 @@ export function dressCreature(c, gltf, M) {
 
   function update(dt) {
     hide();
+    bodyGroups();
     time += dt;
     const h = Math.min(dt, T.maxFrame);
     fwd.set(Math.sin(c.heading), 0, Math.cos(c.heading));
