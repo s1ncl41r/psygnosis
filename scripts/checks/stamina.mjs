@@ -30,8 +30,9 @@ export default async function stamina(game) {
       const air = [];
       for (let k = 0; k < 4; k++) {
         const jumps = evs('jump').length;
+        // (WO23) A tap jumps on its release, the step after the press.
         psy.feed({ jump: true }, 1);
-        s = psy.advance(1);
+        s = psy.advance(2);
         const jumped = evs('jump').length > jumps;
         tries.push({ jumped, stamina: s.player.stamina });
         if (!jumped) break;
@@ -50,7 +51,8 @@ export default async function stamina(game) {
 
       // On the ground: no refill for regenDelay, then a refill.
       const landed = s.player.stamina;
-      const delaySteps = Math.floor(F.regenDelay * sps) - 1;
+      // (WO23) Less one more step: the 4th try waited a step for its release.
+      const delaySteps = Math.floor(F.regenDelay * sps) - 2;
       for (let i = 0; i < delaySteps; i++) s = psy.advance(1);
       out.ground = { landed, afterDelay: s.player.stamina };
       for (let i = 0; i < sps / 2; i++) s = psy.advance(1);
@@ -67,7 +69,7 @@ export default async function stamina(game) {
 
       // Spend some, then end the round and buy the trampoline: the next round starts full, with it on the court.
       psy.feed({ jump: true }, 1);
-      s = psy.advance(1);
+      s = psy.advance(2);
       out.spentBeforeRound = s.player.stamina;
       toHome();
       psy.command({ type: 'set', style: 100, offer: ['trampoline', 'magnetSlam', 'overtime'] });
@@ -83,7 +85,7 @@ export default async function stamina(game) {
       psy.advance(sps);
       for (let k = 0; k < 2; k++) {
         psy.feed({ jump: true }, 1);
-        s = psy.advance(1);
+        s = psy.advance(2);
         for (let i = 0; i < 3 * sps && !s.player.grounded; i++) s = psy.advance(1);
         s = psy.advance(1);
       }

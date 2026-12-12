@@ -1,9 +1,9 @@
 {
   "title": { "text": "Psygnosis", "where": "Browser tab title, and the top bar", "note": "The game's name. Keep it short; it shows in the tab." },
   "hint.controls": {
-    "text": "Move: left stick or WASD · Jump: south button or Space (hold for height) · Dash (air dash in the air): west button, or Shift or J · Slam (in the air): east button or K · Charged jump: hold east or K on the ground, let go · Pause: Start or Esc · Restart (pitch): Select or R",
+    "text": "Move: left stick or WASD · Jump: south button or Space (tap: jump · hold: charge, let go to launch · in the air: slam) · Dash (air dash in the air): west button, or Shift or J · Pause: Start or Esc · Restart (pitch): Select or R",
     "where": "Top bar, after the title",
-    "note": "Grey-box control reminder (WO12: dash and slam on separate buttons). South, west and east are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X), east slams (B). Select is the View button on an Xbox pad (WO20: it restarts an attempt on the pitch). Keep the key and button names if you translate."
+    "note": "Grey-box control reminder (WO23: jump, the charged jump and the slam are all on the jump button; the east button is free for now). South and west are the pad's face buttons by position: south jumps (A on an Xbox pad), west dashes (X). Select is the View button on an Xbox pad (WO20: it restarts an attempt on the pitch). Keep the key and button names if you translate."
   },
   "pause.title": { "text": "Paused", "where": "Middle of the screen while paused", "note": "One word. Shown over the frozen court." },
 
@@ -38,11 +38,13 @@
   "hud.defenders": { "text": "DEFENDERS", "where": "HUD bottom left", "note": "Defenders on the court." },
   "hud.banked": { "text": "BANKED", "where": "HUD bottom left", "note": "Blocks banked this run." },
   "hud.jump": { "text": "JUMP", "where": "HUD bottom right", "note": "" },
-  "hud.jumpKeys": { "text": "Space / pad south", "where": "HUD bottom right, after JUMP", "note": "" },
+  "hud.jumpKeys": { "text": "Space / pad south · tap: jump · hold: charge · in the air: slam", "where": "HUD bottom right, after JUMP", "note": "WO23: the jump button does it all. A tap jumps; held on the ground it charges a jump; pressed in the air it slams (or double-jumps, if you have one)." },
+  "hud.jumpKeysSplit": { "text": "Space / pad south", "where": "HUD bottom right, after JUMP, with the shelved split controls", "note": "WO23: the WO12-22 layout (slam and charge on their own button), kept for comparison in the tuning panel." },
+  "hud.slamKeysX": { "text": "Space / pad south (in the air)", "where": "HUD bottom right, after SLAM", "note": "WO23: the slam is on the jump button, pressed in the air." },
   "hud.tackle": { "text": "DASH", "where": "HUD bottom right", "note": "The ground move (called tackle in code); players see dash (WO12)." },
   "hud.tackleKeys": { "text": "Shift or J / pad west", "where": "HUD bottom right, after DASH", "note": "WO12: the dash button." },
   "hud.slam": { "text": "SLAM", "where": "HUD bottom right", "note": "" },
-  "hud.slamKeys": { "text": "K / pad east · hold: charge", "where": "HUD bottom right, after SLAM", "note": "WO12: the slam has its own button. WO21: held on the ground it charges a jump." },
+  "hud.slamKeys": { "text": "K / pad east · hold: charge", "where": "HUD bottom right, after SLAM, with the shelved split controls", "note": "WO12: the slam has its own button. WO21: held on the ground it charges a jump. WO23: only shown with the split layout." },
   "hud.ready": { "text": "ready", "where": "HUD bottom right, when a move is off cooldown", "note": "" },
   "hud.seconds": { "text": "{s} s", "where": "HUD bottom right, seconds left on a cooldown", "note": "{s} has one decimal." },
   "hud.round": { "text": "ROUND {n}", "where": "HUD top middle, over the round timer (run)", "note": "{n} is the round number." },
@@ -486,7 +488,10 @@
   "stats.endedFell": { "text": "Fell off the edge carrying {n}", "where": "Run stats, ended-by value (WO21)", "note": "{n} is the spheres carried." },
   "stats.chargeJumps": { "text": "Charged jumps", "where": "Run stats row (WO21)", "note": "Jumps launched from a charge (hold slam on the ground)." },
   "stats.state.charging": { "text": "charging a jump", "where": "Run stats state name (WO21)", "note": "Holding slam on the ground." },
-  "tune.chargeJumpOn": { "text": "Charged jump (hold slam on the ground)", "where": "Tuning checkbox, Feel group (WO21)", "note": "Off: slam on the ground is denied, as before WO21." },
+  "tune.chargeJumpOn": { "text": "Charged jump (hold jump on the ground)", "where": "Tuning checkbox, Feel group (WO21)", "note": "WO23: held on the jump button (on the slam button with the split controls). Off: a jump press jumps at once." },
+  "tune.controls": { "text": "Old split controls (slam and charge on east / K)", "where": "Tuning checkbox, Feel group (WO23)", "note": "Off (the default): everything on the jump button. On: the WO12-22 layout, kept to compare." },
+  "tune.tapTime": { "text": "Tap window before a charge (seconds)", "where": "Tuning slider, Feel group (WO23)", "note": "A jump press released within this is a jump; held longer, it charges. 0: jumps at once, never charges." },
+  "tune.slamAfter": { "text": "No slam this soon after a jump (seconds)", "where": "Tuning slider, Feel group (WO23)", "note": "A jump press while still rising this soon after leaving the ground is ignored, so mashing jump doesn't slam." },
   "tune.chargeFill": { "text": "Charge time (seconds to full)", "where": "Tuning slider, Feel group (WO21)", "note": "Empty-handed; carrying makes it slower." },
   "tune.chargeUp": { "text": "Charged jump height (extra at full)", "where": "Tuning slider, Feel group (WO21)", "note": "0.75: a full charge jumps with 1.75 x the jump power." },
   "tune.chargeForward": { "text": "Charged jump push forward", "where": "Tuning slider, Feel group (WO21)", "note": "Speed added along the stick at full charge." },

@@ -1,4 +1,6 @@
 // The charged jump (WO21): hold slam on the ground to charge, let go to launch.
+// (WO23) Now on the jump button: a press on the ground waits feel.chargeJump.tapTime, then charges while held. Each
+// charge below holds jump until charging starts, then counts its steps from there.
 // - Rooted while charging: the stick held for 0.5 s barely moves you (rooted x target speed).
 // - A full charge peaks at least 1.6 x a normal held jump's peak.
 // - Carrying 10 fills slower, by loadSlow per sphere.
@@ -7,12 +9,14 @@
 // - Stamina is paid on release, not at the start; a charge can't start with less than its cost.
 // - The air slam works after a charged jump.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
+import { DRIVE } from '../lib/drive.mjs';
 
 export default async function chargejump(game) {
   const { page, errors } = await openGame(game, { mode: 'sandbox', scene: 'empty' });
   try {
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
+      const { jumpHold } = eval(DRIVE);
       const sps = psy.stepsPerSecond;
       const T = psy.tuning();
       const C = T.feel.chargeJump;
@@ -43,18 +47,20 @@ export default async function chargejump(game) {
         }
         return peak;
       };
-      // Charge for steps while feeding state, return the state then.
+      // Hold jump until a charge starts (the tap window; at most a second), then charge for steps more while
+      // feeding extra. Returns the state then.
       const charge = (steps, extra = {}) => {
-        psy.feed({ slam: true, ...extra });
-        let s = psy.state();
+        psy.feed({ jump: true, ...extra });
+        let s = psy.advance(1);
+        for (let i = 0; i < sps && !s.player.charging && !evs('denied').length; i++) s = psy.advance(1);
         for (let i = 0; i < steps; i++) s = psy.advance(1);
         return s;
       };
 
-      // A normal held jump.
+      // A normal full jump (held through the tap window, released before the charge counts).
       reset();
-      psy.feed({ jump: true });
-      psy.advance(1);
+      psy.feed({ jump: true }, jumpHold());
+      for (let i = 0; i < sps && psy.state().player.grounded; i++) psy.advance(1);
       out.normalPeak = peakOf();
       psy.feed({});
 
@@ -62,7 +68,7 @@ export default async function chargejump(game) {
       reset();
       let s = charge(1);
       const x0 = s.player.x;
-      psy.feed({ slam: true, stick: [1, 0] });
+      psy.feed({ jump: true, stick: [1, 0] });
       for (let i = 0; i < sps / 2; i++) s = psy.advance(1);
       out.rooted = { moved: Math.abs(s.player.x - x0), charging: s.player.charging, staminaWhile: s.player.stamina };
       out.started = evs('chargeStart').length;
@@ -79,9 +85,8 @@ export default async function chargejump(game) {
 
       // Carrying 10: the fill takes longer.
       const fillSteps = () => {
-        psy.feed({ slam: true });
+        let st = charge(0);
         let n = 0;
-        let st = psy.state();
         while (st.player.charge < 1 && n < 5 * sps) {
           st = psy.advance(1);
           n++;
@@ -128,7 +133,8 @@ export default async function chargejump(game) {
         if (s.player.vz <= 0 && !s.player.grounded) break;
       }
       psy.clearEvents();
-      psy.feed({ slam: true }, 1);
+      // (WO23) The slam: the jump button pressed in the air.
+      psy.feed({ jump: true }, 1);
       psy.advance(1);
       psy.feed({});
       for (let i = 0; i < 2 * sps && !evs('slamLand').length; i++) psy.advance(1);
@@ -142,12 +148,12 @@ export default async function chargejump(game) {
       psy.clearEvents();
       out.fillLoaded = fillSteps();
       return out;
-    });
+    }, DRIVE);
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     const f = (n) => n.toFixed(2);
     const { C } = r;
-    expect(r.started === 1 && r.rooted.charging, `holding slam on the ground: ${r.started} chargeStart, charging ${r.rooted.charging}`);
+    expect(r.started === 1 && r.rooted.charging, `holding jump on the ground: ${r.started} chargeStart, charging ${r.rooted.charging}`);
     // WO21 asked for under 0.2 units; at rooted 0.12 the target speed is about 1.1 units/s, so 0.5 s covers about 0.5
     // (see QUESTIONS.md). The check holds the rule as built: well under a tenth of a normal run's 4.5 units.
     expect(r.rooted.moved < 0.7, `rooted: moved ${f(r.rooted.moved)} in 0.5 s with the stick held (want under 0.7)`);

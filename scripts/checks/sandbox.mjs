@@ -49,10 +49,7 @@ export default async function sandbox(game) {
     await page.click('#modeBtn');
     const pitchMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
     const inPitch = await shown();
-    // (WO21) Then Downward (no bar), then back to the sandbox.
-    await page.click('#modeBtn');
-    const downMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
-    const inDown = await shown();
+    // (WO23) Downward is shelved and skipped: from the pitch, back to the sandbox.
     await page.click('#modeBtn');
     const backMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
     const backAgain = await shown();
@@ -75,8 +72,8 @@ export default async function sandbox(game) {
     expect(log.capBlocks.blocks === caps.blocks, `blocks reached ${log.capBlocks.blocks}, cap ${caps.blocks}`);
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
     expect(runMode === 'run', 'the mode button did not switch to the run');
-    expect(pitchMode === 'pitch' && downMode === 'down' && backMode === 'sandbox', `the mode button went run -> ${pitchMode} -> ${downMode} -> ${backMode}, want pitch, down, then sandbox`);
-    expect(inSandbox && !inRun && !inPitch && !inDown && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, pitch ${inPitch}, down ${inDown}, sandbox again ${backAgain}; want shown, hidden, hidden, hidden, shown`);
+    expect(pitchMode === 'pitch' && backMode === 'sandbox', `the mode button went run -> ${pitchMode} -> ${backMode}, want pitch, then sandbox (Downward shelved)`);
+    expect(inSandbox && !inRun && !inPitch && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, pitch ${inPitch}, sandbox again ${backAgain}; want shown, hidden, hidden, shown`);
     return `all 11 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
   } finally {
     await page.close();

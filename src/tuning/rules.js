@@ -313,7 +313,8 @@ export const rules = {
   // health, heat, death) are 'endless': shelved, never offered, reachable with ?mode=endless.
   // (WO19) 'pitch': a one-way attack on a long pitch against a ladder of creature teams (src/sim/match.js).
   // (WO21) 'down': Downward (a test): each floor an arena, dunk through it to fall to the next (src/sim/down.js).
-  modes: { offered: ['sandbox', 'run', 'pitch', 'down'], shelved: ['endless'] },
+  // (WO23) Downward is shelved: off the front end and the mode button; #down still boots it.
+  modes: { offered: ['sandbox', 'run', 'pitch'], shelved: ['endless', 'down'] },
   // (WO21) The front end (src/ui/frontEnd.js): the modes it lists, each with its hash word and its variants (the
   // first is the default and writes no word), then the options every mode takes. Choosing writes the words, joined
   // by '+', as the page hash and reloads, so main.js's hash handling does the rest. Text in src/i18n/en.json under
@@ -323,7 +324,8 @@ export const rules = {
       { id: 'sandbox', word: 'sandbox', variants: [] },
       { id: 'run', word: 'run', variants: [{ id: 'rift', word: null }, { id: 'classic', word: 'classic' }, { id: 'timed', word: 'timed' }] },
       { id: 'pitch', word: 'pitch', variants: [{ id: 'sudden', word: null }, { id: 'trips', word: 'trips' }] },
-      { id: 'down', word: 'down', variants: [] },
+      // (WO23) Shelved: the menu skips it; its word still boots it (#down).
+      { id: 'down', word: 'down', variants: [], shelved: true },
     ],
     options: [
       { id: 'movement', values: [{ id: 'momentum', word: null }, { id: 'grip', word: 'grip' }] },

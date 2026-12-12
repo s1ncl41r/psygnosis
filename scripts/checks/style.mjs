@@ -10,7 +10,7 @@ export default async function style(game) {
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
-      const { walkTo, pickUpRow, evs } = eval(DRIVE);
+      const { walkTo, pickUpRow, evs, jumper, jumpHold } = eval(DRIVE);
       const rules = psy.tuning().rules;
       const out = {};
       // Pick up n blocks away from the bank, then go to (x, y) standing still.
@@ -41,8 +41,13 @@ export default async function style(game) {
         const bank = evs('bank')[0] ?? evs('dunk')[0] ?? null;
         return { style: evs('style'), kind: bank?.type ?? null, points: bank?.points ?? null, n: bank?.n ?? 0 };
       };
-      // A run at the bank from (0, 8), jumping (held) a few units out: a dunk.
-      const runAndJump = (i, s) => ({ stick: [0, -1], jump: Math.hypot(s.player.x, s.player.y) < rules.bankRadius + 2.6 });
+      // A run at the bank from (0, 8), a full jump a few units out: a dunk. (WO23: the jump button's press is held
+      // through the tap window, so it starts that much further out.) Make a fresh one per run.
+      const lead = (jumpHold() / psy.stepsPerSecond) * psy.tuning().feel.playerSpeed;
+      const runAndJumpOf = () => {
+        const jump = jumper();
+        return (i, s) => ({ stick: [0, -1], jump: jump(Math.hypot(s.player.x, s.player.y) < rules.bankRadius + 2.6 + lead) });
+      };
 
       const wallet0 = psy.state().run.wallet.style;
       // walk-in
@@ -50,17 +55,20 @@ export default async function style(game) {
       // dash-in: a tackle from outside the circle that reaches it during the lunge or slide.
       out.dashIn = { n: load(2, 0, 4.4), ...until((i) => ({ stick: [0, -1], tackle: i === 0 })) };
       // dunk
-      out.dunk = { n: load(3, 0, 8), ...until(runAndJump) };
-      // slam-dunk: a dunk, then a slam press (WO12: the slam button) right after it.
+      out.dunk = { n: load(3, 0, 8), ...until(runAndJumpOf()) };
+      // slam-dunk: a dunk, then a slam press (WO12: the slam button; WO23: jump, pressed in the air) right after it.
       {
         const n = load(2, 0, 8);
         let s = psy.state();
         let pressed = false;
+        const runAndJump = runAndJumpOf();
         for (let i = 0; i < 400 && !pressed; i++) {
           psy.feed(runAndJump(i, s));
           s = psy.advance(1);
           if (evs('dunk').length) {
-            psy.feed({ slam: true }, 1);
+            psy.feed({}, 1);
+            psy.advance(1);
+            psy.feed({ jump: true }, 1);
             pressed = true;
           }
         }
@@ -69,11 +77,16 @@ export default async function style(game) {
         out.slamDunk = { n, style: evs('style'), kind: evs('dunk').length ? 'dunk' : null, points: evs('dunk')[0]?.points ?? null };
       }
       // stomp-dunk: fall onto a bumper just outside the circle, bounce (jump held) and steer into the hoop.
+      psy.feed({});
       {
         const n = load(2, 0, 7);
         psy.command({ type: 'addDefender', kind: 'bumper', at: [0, 3.1] });
         psy.advance(3);
         const d = psy.state().defenders[0];
+        // (WO23) Jump is already held on the ground before the drop, so holding it in the air isn't a press (which
+        // would slam): the bounce sees it held.
+        psy.feed({ jump: true });
+        psy.advance(1);
         psy.command({ type: 'teleport', x: d.x, y: d.y, z: 1.7 });
         psy.advance(1);
         psy.clearEvents();

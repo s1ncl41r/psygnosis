@@ -19,7 +19,7 @@ export default async function giant(game) {
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
-      const { pickUpRow, evs } = eval(DRIVE);
+      const { pickUpRow, evs, jumper, jumpHold } = eval(DRIVE);
       const sps = psy.stepsPerSecond;
       const rules = psy.tuning().rules;
       const G = rules.giant;
@@ -41,9 +41,12 @@ export default async function giant(game) {
         let jumped = false;
         let before = s.giant.temper;
         let after = null;
+        // (WO23) A full jump on the jump button, pressed that much further out for its tap window.
+        const jump = jumper();
+        const lead = (jumpHold() / sps) * psy.tuning().feel.playerSpeed;
         for (let i = 0; i < 300 && after === null; i++) {
-          if (!jumped && Math.hypot(s.player.x, s.player.y) < rules.bankRadius + 2.6) jumped = true;
-          psy.feed({ stick: [0, -1], jump: jumped });
+          if (!jumped && Math.hypot(s.player.x, s.player.y) < rules.bankRadius + 2.6 + lead) jumped = true;
+          psy.feed({ stick: [0, -1], jump: jump(jumped) });
           before = s.giant.temper;
           s = psy.advance(1);
           if (evs('dunk').length) after = s.giant.temper;

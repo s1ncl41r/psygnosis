@@ -42,11 +42,12 @@ const ARMS = `(carry) => {
   psy.command({ type: 'clearDefenders' });
   psy.advance(60);
 
-  // A slam: jump (held) to the top, then press slam.
+  // A slam: a full jump to the top, then press jump again (WO23: the slam is on the jump button).
   psy.clearEvents();
-  psy.feed({ jump: true });
-  for (let i = 0; i < 22; i++) psy.advance(1);
-  psy.feed({ jump: true, slam: true }, 1);
+  const hold = Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2;
+  psy.feed({ jump: true }, hold);
+  for (let i = 0; i < 22 + hold; i++) psy.advance(1);
+  psy.feed({ jump: true }, 1);
   psy.advance(1);
   psy.feed({});
   for (let i = 0; i < 90 && !psy.state().player.grounded; i++) psy.advance(1);

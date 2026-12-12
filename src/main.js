@@ -162,8 +162,8 @@ async function bootGame() {
     // (WO21) What's running, for the front end's check (a page without the check hook).
     document.documentElement.dataset.mode = mode;
   }
-  // (WO19) The button cycles the offered modes: sandbox -> run -> pitch -> sandbox. The shelved endless mode goes
-  // to the sandbox.
+  // (WO19) The button cycles the offered modes: sandbox -> run -> pitch -> sandbox. The shelved modes (endless,
+  // and WO23 Downward) go to the sandbox.
   modeBtn.addEventListener('click', () => {
     modeBtn.blur();
     const offered = rules.modes.offered;

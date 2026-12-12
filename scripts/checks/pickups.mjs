@@ -85,11 +85,13 @@ export default async function pickups(game) {
       const jumpPeak = () => {
         let s = settle();
         let peak = 0;
+        // (WO23) A full jump: held through the tap window, then let go.
+        const hold = Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2;
         for (let i = 0; i < 150; i++) {
-          psy.feed({ jump: true });
+          psy.feed({ jump: i < hold });
           s = psy.advance(1);
           peak = Math.max(peak, s.player.z);
-          if (i > 10 && s.player.grounded) break;
+          if (i > hold + 10 && s.player.grounded) break;
         }
         psy.feed({});
         return peak;

@@ -36,6 +36,7 @@
 - The front end with a real pad (WO21): frontend.mjs drives it with the keyboard. Try the d-pad and the stick (left and right change a variant) on real hardware, and the pause menu's Front end item.
 - New sounds and effects (WO21): charge, chargeFull, chargeJump, breakthrough, bomb, floorReached, knockout; the charge ring (white to amber, a flash when full), the crouch while charging, the eye's pulse and amber "ready" glow, the tile debris, the floor words. sound.mjs proves each plays; only a person can judge them. Rumble for chargeFull, chargeJump, breakthrough and bomb needs a real pad.
 - The bomb in play (WO22, looks only, no checks run): the bomb recipe and builder parts (body colour override, dark-body limbs and grin, copper feet, cap, fuse, cracks shell), the fuse's sway on the antenna spring, the spark trickle and burst, the burn, the swell and its snap back, the cracks opening at the power bar's mark, the charging squint, the gutter on a hurt, the mode switch rebuilding the player creature. Two new sounds, fuseHiss (looping while carrying) and cracksOpen, played by the audio's bomb loop from the world, not from sim events. Worth a check next time: the player creature is the bomb only in down mode, and building it applies every shader patch with no console errors (creatures.mjs's patch test, with the bomb added).
+- Everything on the jump button (WO23): buttons.mjs and chargejump.mjs prove the rules. Only a real pad shows whether the tap window (0.09 s) feels like lag on a jump, whether a mashed second press ever slams by accident (slamAfter 0.12 s), and whether holding to charge is easy to find. The east button now does nothing in play: try it on a pad to confirm nothing fires.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -142,4 +143,14 @@
   - fuseHiss and cracksOpen are played by the audio from the world each frame (Downward only, never while paused or over), because the sim has no event for them and the work order kept the sim unchanged.
   - The art board's bomb row: resting, charging (spark flared), carrying 12 (swollen, fuse burnt short), and ready (cracks open); plus a swatch of the metal look.
 - Check pages and a live page (WO21): a check page won't boot within 20 s while another page of the game is open and running (the frontend check's menu page, or down.mjs's first page). Both checks now close or park the other page first. Likely the software-drawn browser sharing its time; worth knowing if a check ever opens two pages.
+- Three jump heights on one button (WO23): a quick tap (released before 0.09 s) is the short hop, 0.83 high; a press held just past the tap window is the full jump, 2.52; held longer it charges (7.75 at full). The full jump lives in a narrow band, from 0.09 s to about 0.2 s of holding (when the charge passes minCharge). If full jumps come out as hops or as small charged jumps, widen it: raise chargeJump.tapTime, or raise chargeJump.minCharge.
+- WO23 choices:
+  - A pending slam-dunk is claimed before the double jump: a jump press just after a dunk is the slam-dunk even with a double jump owned.
+  - A double jump you can't pay for is skipped: out of stamina, an air press slams instead of being refused.
+  - A press while falling below slamMinHeight is buffered as a jump for landing, as before.
+  - A press in coyote time jumps at once (no tap window, no charge): you've just left an edge.
+  - The tap window is dropped if you leave the ground before it's decided (a hit, the top of a ramp); a dash press also cancels it.
+  - If a charge can't start (short of stamina), holding past the window gives a full jump on release.
+  - The old layout is a checkbox in Feel, "Old split controls (slam and charge on east / K)", which sets feel.controls to 'split'.
+  - Downward's own rule (a slam while carrying is never disarmed) is unchanged, and it now applies to the jump button's slam there.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

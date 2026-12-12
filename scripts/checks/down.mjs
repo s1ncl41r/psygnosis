@@ -19,9 +19,10 @@ const HELPERS = `({
   },
   slamFrom(psy, x, y, z) {
     psy.command({ type: 'teleport', x, y, z });
-    psy.advance(2);
+    // (WO23) The slam is the jump button in the air: wait out coyote time first, or the press is a late jump.
+    psy.advance(Math.ceil(psy.tuning().feel.coyoteTime * psy.stepsPerSecond) + 2);
     psy.clearEvents();
-    psy.feed({ slam: true }, 1);
+    psy.feed({ jump: true }, 1);
     psy.advance(1);
     psy.feed({});
     const done = () => psy.events().find((e) => e.type === 'breakthrough' || e.type === 'bomb' || e.type === 'slamLand');

@@ -122,6 +122,7 @@ export function createFrontEnd(stage, config, go) {
     };
     const modes = list(t('front.modes'));
     config.modes.forEach((m, i) => {
+      if (m.shelved) return; // (WO23) shelved modes aren't offered; their hash word still works
       const v = m.variants[variant[i]];
       addRow(modes, { kind: 'mode', i }, t(`front.${m.id}.name`), t(`front.${m.id}.desc`), v ? t(`front.${m.id}.${v.id}`) : '');
     });

@@ -3,6 +3,9 @@
 //   jump           held. jumpPressed: a press since the last sim step took one.
 //   tacklePressed  the dash button (players see "dash"): a press since the last sim step took one.
 //   slamPressed    the slam button (WO12: its own button, was shared with dash), likewise.
+//                  (WO23) In play it does nothing now: the slam and the charged jump moved to the jump button
+//                  (feel.controls 'x'). Kept free for a new verb (TBD); only the shelved 'split' layout reads it.
+//                  On menus the east button is still "back".
 //   pause          held. pausePressed likewise.
 // Menu presses (the home between rounds, WO8; the run-over screen):
 //   upPressed, downPressed   d-pad, the stick pushed past feel.menuStick, or W/S and the arrow keys

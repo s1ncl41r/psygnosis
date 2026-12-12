@@ -65,7 +65,11 @@ export default async function frontend(game) {
     await visit(base);
     expect(await menuOpen(), 'a page with no hash did not show the front end');
 
-    // Rows: 0 sandbox, 1 run, 2 pitch, 3 down, 4 movement, 5 giant.
+    // (WO23) Downward is shelved: not on the menu.
+    const listed = await page.evaluate(() => document.getElementById('frontEnd')?.textContent ?? '');
+    expect(!/Downward/.test(listed), 'the front end still lists Downward');
+
+    // Rows: 0 sandbox, 1 run, 2 pitch, 3 movement, 4 giant.
     const cases = [
       { down: 0, right: 0, hash: 'sandbox', mode: 'sandbox' },
       { down: 1, right: 0, hash: 'run', mode: 'run', check: { rift: true, loop: 'target' } },
@@ -73,7 +77,6 @@ export default async function frontend(game) {
       { down: 1, right: 2, hash: 'run+timed', mode: 'run', check: { loop: 'timed' } },
       { down: 2, right: 0, hash: 'pitch', mode: 'pitch', check: { sudden: true } },
       { down: 2, right: 1, hash: 'pitch+trips', mode: 'pitch', check: { sudden: false } },
-      { down: 3, right: 0, hash: 'down', mode: 'down' },
     ];
     const seen = [];
     for (const c of cases) {
@@ -88,11 +91,17 @@ export default async function frontend(game) {
       }
       seen.push('#' + got.hash);
     }
-    // An option: movement to grip (row 4, right), then up to the sandbox and start it.
+    // (WO23) #down still boots the shelved Downward.
+    await visit(base + '#down');
+    const downMode = await page.evaluate(() => document.documentElement.dataset.mode);
+    expect(downMode === 'down', `#down booted ${downMode}, want down`);
+    seen.push('#down');
+
+    // An option: movement to grip (row 3, right), then up to the sandbox and start it.
     await visit(base + '#menu');
-    for (let i = 0; i < 4; i++) await tap('ArrowDown');
+    for (let i = 0; i < 3; i++) await tap('ArrowDown');
     await tap('ArrowRight');
-    for (let i = 0; i < 4; i++) await tap('ArrowUp');
+    for (let i = 0; i < 3; i++) await tap('ArrowUp');
     await pressAndReload('Enter');
     const hash = await page.evaluate(() => globalThis.location.hash.slice(1));
     expect(hash === 'sandbox+grip', `movement set to grip, then the sandbox: wrote #${hash}, want #sandbox+grip`);

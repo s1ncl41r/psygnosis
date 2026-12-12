@@ -40,7 +40,8 @@ export default async function leaper(game) {
         const coiled = s.defenders.find((d) => d.id === id);
         const coil = { events: evs('coil').length, st: coiled.st, dist: Math.hypot(coiled.x - s.player.x, coiled.y - s.player.y) };
         psy.advance(10);
-        psy.feed({ jump: true });
+        // (WO23) A full jump: held through the tap window, then let go.
+        psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * sps) + 2);
         const path = [];
         for (let i = 0; i < 2 * sps; i++) {
           s = psy.advance(1);

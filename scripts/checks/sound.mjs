@@ -63,7 +63,8 @@ export default async function sound(game) {
       const half = psy.tuning().rules.lootRadius; // (WO16) spheres
       const p = psy.state().player;
       psy.command({ type: 'addBlocks', at: [p.x + 1.6, p.y, half + 0.01] });
-      psy.feed({ jump: true }, 20);
+      // (WO23) A full jump: held through the tap window, not long enough to make it a charged jump.
+      psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2);
       psy.advance(90);
       psy.feed({ stick: [1, 0] });
       psy.advance(30);

@@ -23,6 +23,10 @@ const GROUPS = [
     ['tune.chargeForward', 'feel', 'chargeJump.forward', 0, 12, 0.5],
     ['tune.chargeLoadSlow', 'feel', 'chargeJump.loadSlow', 0, 0.2, 0.01],
     ['tune.staminaChargeJump', 'feel', 'stamina.chargeJump', 0, 100, 5],
+    // (WO23) Everything on the jump button: the tap window, the slam's mash guard, and the old split layout.
+    ['tune.controls', 'feel', 'controls', { off: 'x', on: 'split' }],
+    ['tune.tapTime', 'feel', 'chargeJump.tapTime', 0, 0.2, 0.01],
+    ['tune.slamAfter', 'feel', 'slamAfter', 0, 0.4, 0.02],
   ]],
   // (WO12) Stamina: jumping and dashing use it.
   ['tune.stamina', [

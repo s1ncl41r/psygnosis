@@ -125,7 +125,8 @@ export function createHud(stage, looks) {
     void carryN.offsetWidth; // restart the animation
     carryN.classList.add(cls);
   };
-  $('hudJump').innerHTML = `<b>${t('hud.jump')}</b> ${t('hud.jumpKeys')}`;
+  // (WO23) The key hints follow the button layout: 'x' (everything on jump) or 'split' (WO12-22, shelved).
+  let layout = '';
   let pips = -1;
   let last = '';
 
@@ -277,7 +278,12 @@ export function createHud(stage, looks) {
       const disarmedNow = riftOn(W) && W.chain.length > 0;
       cooldown($('hudTackle'), t('hud.tackle'), t('hud.tackleKeys'), p.tackleCooldown, disarmedNow);
       // (WO21) Downward: the slam spends what you carry, so carrying never disarms it.
-      cooldown($('hudSlam'), t('hud.slam'), t('hud.slamKeys'), p.slamCooldown, disarmedNow && W.mode !== 'down');
+      const split = W.feel.controls === 'split';
+      if (layout !== W.feel.controls) {
+        layout = W.feel.controls;
+        $('hudJump').innerHTML = `<b>${t('hud.jump')}</b> ${t(split ? 'hud.jumpKeysSplit' : 'hud.jumpKeys')}`;
+      }
+      cooldown($('hudSlam'), t('hud.slam'), t(split ? 'hud.slamKeys' : 'hud.slamKeysX'), p.slamCooldown, disarmedNow && W.mode !== 'down');
     },
   };
 }

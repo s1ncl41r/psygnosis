@@ -132,9 +132,20 @@ export const feel = {
     minCharge: 0.15,
     // While charging, ground speed x this: you can turn but barely move.
     rooted: 0.12,
+    // (WO23, the 'x' layout) On the ground a jump press released within this many seconds is a jump (fired on the
+    // release); held this long, it starts charging. 0: a press jumps at once and holding never charges.
+    tapTime: 0.09,
   },
 
-  // Slam (the slam button in the air; WO12: its own button, was the tackle button).
+  // (WO23) Which button does what. 'x': the jump button does it all (tap: jump; hold on the ground: charge; in
+  // the air: double jump if left, else slam); the old slam button does nothing in play (kept free for a new verb).
+  // 'split' (WO12-22, shelved): the slam and the charge on the east button / K.
+  controls: 'x',
+  // (WO23, 'x') A jump press while still rising in the first this-many seconds off the ground is ignored, so a
+  // mashed jump doesn't slam by accident.
+  slamAfter: 0.12,
+
+  // Slam (the slam button in the air; WO12: its own button, was the tackle button; WO23: the jump button).
   // Lowest height (of the ball's lowest point) a slam can start from.
   slamMinHeight: 0.4,
   // Downward speed a slam sets.

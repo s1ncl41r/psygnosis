@@ -67,6 +67,11 @@ export function createPlayer(W, radius, x, y) {
     chargeFullSent: false,
     // (WO21) The highest z since leaving the ground (Downward's slam power uses it); 0 on the ground.
     peak: 0,
+    // (WO23) The 'x' layout: seconds the jump button has been held since a press on the ground that hasn't yet
+    // become a jump or a charge (-1: none pending); held: the press outlasted tapTime but couldn't charge, so its
+    // release is a full normal jump.
+    pressT: -1,
+    pressHeld: false,
     prevX: x, prevY: y, prevZ: 0,
   };
 }
@@ -406,12 +411,77 @@ function tryJump(W, p, jumpFactor, pressedNow) {
   W.onJump(p);
 }
 
+// (WO23) The 'x' layout: everything on the jump button. Turns this step's raw actions into what the rest of
+// playerIntent reads (jumpPressed and jump for the jump, slamPressed for the slam, slam for holding a charge); the
+// old slam button does nothing in play.
+//  On the ground a press waits: released within tapTime it's a jump (fired on the release, so the jump cut makes
+//  it the short hop); still held at tapTime it starts the charged jump, whose release launches it. If the charge
+//  can't start (out of stamina, mid-dash), the release is a full normal jump.
+//  In the air a press claims a pending slam-dunk, else double-jumps if one is left (and the stamina is there to
+//  pay for it), else slams; ignored while
+//  still rising in the first slamAfter seconds off the ground; too low to slam and falling, it is buffered as a
+//  jump for the landing (as before).
+//  Inside coyote time (just walked off) a press jumps at once.
+function xControls(W, p, a) {
+  const { feel } = W;
+  const C = feel.chargeJump;
+  const out = { ...a, jumpPressed: false, slamPressed: false, slam: false };
+  const delay = C.on && C.tapTime > 0;
+  if (p.charging) {
+    out.slam = a.jump;
+    out.jump = false;
+    return out;
+  }
+  if (p.pressT >= 0) {
+    const offGround = !p.grounded && !(!p.jumping && p.sinceGrounded <= feel.coyoteTime);
+    if (p.phase !== PHASE.none || p.slamming || offGround) {
+      p.pressT = -1; // a dash took over, or the ground went (a hit, a ramp's top) before it was decided
+      p.pressHeld = false;
+    } else if (!a.jump) {
+      out.jumpPressed = true;
+      p.pressT = -1;
+      if (p.pressHeld) { p.pressHeld = false; out.jumpNoCut = true; }
+      out.jump = false;
+      return out;
+    } else {
+      p.pressT += W.dt;
+      if (p.pressT >= C.tapTime && !p.pressHeld && p.grounded) {
+        startCharge(W, p);
+        if (p.charging) { p.pressT = -1; out.slam = true; } else p.pressHeld = true;
+      }
+      out.jump = false;
+      return out;
+    }
+  }
+  if (!a.jumpPressed) return out;
+  const canCoyote = !p.jumping && p.sinceGrounded <= feel.coyoteTime;
+  if (p.grounded) {
+    if (!delay) { out.jumpPressed = true; return out; }
+    p.pressT = 0;
+    p.pressHeld = false;
+    out.jump = false;
+    return out;
+  }
+  if (canCoyote) { out.jumpPressed = true; return out; }
+  if (claimSlamDunk(W)) return out;
+  // A double jump only if it can be paid for: out of stamina, the press slams instead of being refused.
+  const canPay = effectOn(W, 'stamina') || p.stamina >= feel.stamina.doubleJump;
+  if (p.airJumps > 0 && !p.swatted && !p.slamming && p.phase === PHASE.none && canPay) { out.jumpPressed = true; return out; }
+  if (p.vz > 0 && p.sinceGrounded < feel.slamAfter) return out;
+  if (!p.slamming && p.vz <= 0 && p.z <= feel.slamMinHeight) { out.jumpPressed = true; return out; }
+  out.slamPressed = true;
+  return out;
+}
+
 // Before the physics step: decide what the player wants and hand the velocity to its body.
 // speedFactor and jumpFactor come from the world (carried weight, clinging huggers).
-export function playerIntent(W, actions, speedFactor, jumpFactor) {
+export function playerIntent(W, raw, speedFactor, jumpFactor) {
   const p = W.player;
   const { feel } = W;
   const dt = W.dt;
+  // (WO23) The 'x' layout reads the jump button for the jump, the charge and the slam; 'split' (WO12-22,
+  // shelved) keeps the slam and the charge on their own button.
+  const actions = feel.controls === 'split' ? raw : xControls(W, p, raw);
   p.prevX = p.x;
   p.prevY = p.y;
   p.prevZ = p.z;
@@ -423,8 +493,8 @@ export function playerIntent(W, actions, speedFactor, jumpFactor) {
   p.airDashLeft = Math.max(0, p.airDashLeft - dt);
   p.sinceStomp += dt;
   p.jumpBuffered = actions.jumpPressed ? feel.jumpBuffer : Math.max(0, p.jumpBuffered - dt);
-  // (WO21) A real jump press is cut as usual when let go.
-  if (actions.jumpPressed) p.noCut = false;
+  // (WO21) A real jump press is cut as usual when let go. (WO23) Unless it was held past tapTime without charging.
+  if (actions.jumpPressed) p.noCut = !!actions.jumpNoCut;
   if (!p.grounded) p.sinceGrounded += dt;
   refill(W, p, dt);
   // (WO13) Leaving the ground (a ramp, a hit, a trampoline) ends a wind-up with no tackle.

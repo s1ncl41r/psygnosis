@@ -118,9 +118,11 @@ export default async function creatures(game) {
 
     o = await step(({ psy, until }) => {
       until((s) => s.player.phase === 'none' && s.player.tackleCooldown <= 0 && s.player.grounded, 200);
-      psy.feed({ jump: true });
+      // (WO23) A full jump (held through the tap window), then the slam: jump pressed again in the air.
+      psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2);
+      until((s) => !s.player.grounded, 30);
       until((s) => s.player.vz <= 1, 60);
-      psy.feed({ jump: true, slam: true }, 1);
+      psy.feed({ jump: true }, 1);
       psy.clearEvents();
       return until((s) => s.player.slamming, 3)?.player.slamming;
     });

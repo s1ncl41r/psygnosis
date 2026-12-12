@@ -8,20 +8,23 @@ export default async function dunk(game) {
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
-      const { pickUpRow } = eval(DRIVE);
+      const { pickUpRow, jumper, jumpHold } = eval(DRIVE);
       const rules = psy.tuning().rules;
       const stack = pickUpRow(2).chain.length;
-      // Line up below the bank, then run at it and jump a few units out, holding jump.
+      // Line up below the bank, then run at it and jump a few units out: a full jump (WO23: the press is held
+      // through the tap window, so it starts that much further out).
       psy.command({ type: 'teleport', x: 0, y: 8 });
       psy.advance(30);
       psy.clearEvents();
       let s = psy.state();
       let jumped = false;
       let maxCentre = 0;
+      const jump = jumper();
+      const lead = (jumpHold() / psy.stepsPerSecond) * psy.tuning().feel.playerSpeed;
       for (let i = 0; i < 300; i++) {
         const dist = Math.hypot(s.player.x, s.player.y);
-        if (!jumped && dist < rules.bankRadius + 2.6) jumped = true;
-        psy.feed({ stick: [0, -1], jump: jumped });
+        if (!jumped && dist < rules.bankRadius + 2.6 + lead) jumped = true;
+        psy.feed({ stick: [0, -1], jump: jump(jumped) });
         s = psy.advance(1);
         maxCentre = Math.max(maxCentre, s.player.z + s.player.radius);
         if (psy.events().some((e) => e.type === 'dunk' || e.type === 'bank')) break;

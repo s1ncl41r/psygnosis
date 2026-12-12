@@ -38,6 +38,29 @@ export const DRIVE = `(() => {
     for (let i = 0; i < maxSteps && s.run.phase !== 'home'; i++) s = psy.advance(1);
     return s;
   }
+  // (WO23) A full normal jump on the jump button. Under the 'x' layout a press waits tapTime (a release before it
+  // is the short hop); held past it, it starts a charge, and a release before minCharge is the full jump. So: hold
+  // for tapTime plus two steps, then let go. (With the old 'split' layout, or tapTime 0, hold as long as asked.)
+  // jumper() returns a function to call once a step with whether to be jumping; it returns whether jump is held.
+  function jumper() {
+    const F = psy.tuning().feel;
+    const C = F.chargeJump;
+    const hold = F.controls !== 'split' && C.on && C.tapTime > 0 ? Math.ceil(C.tapTime * psy.stepsPerSecond) + 2 : Infinity;
+    let n = -1;
+    return (go) => {
+      if (go && n < 0) n = 0;
+      if (n < 0 || !go) return false;
+      n++;
+      return n <= hold;
+    };
+  }
+  // (WO23) Steps a full normal jump's press is held (see jumper), and a tap that jumps (the short hop).
+  const jumpHold = () => {
+    const F = psy.tuning().feel;
+    return Math.ceil(F.chargeJump.tapTime * psy.stepsPerSecond) + 2;
+  };
+  // (WO23) Press jump in the air (a slam or a double jump): one step.
+  const airPress = (extra = {}) => psy.feed({ ...extra, jump: true }, 1);
   // Events of a type since the last clearEvents.
   const evs = (type) => psy.events().filter((e) => e.type === type);
   // (WO16) The target loop: bank the rest of the round's target now (set banked to one short, carry one sphere
@@ -57,5 +80,5 @@ export const DRIVE = `(() => {
     psy.command({ type: 'teleport', x: o.x, y: o.y });
     return psy.advance(2);
   }
-  return { walkTo, pickUpRow, toHome, toPick, takeOrb, evs, restZ };
+  return { walkTo, pickUpRow, toHome, toPick, takeOrb, evs, restZ, jumper, jumpHold, airPress };
 })()`;

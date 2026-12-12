@@ -19,10 +19,20 @@ A page with no hash opens the front end: a menu of the modes, their variants and
 | `sandbox` | Sandbox | `sandbox` | Every toy and creature, no rules. The sandbox bar spawns things. |
 | `run` | The run (round court) | `run` | Rounds on a round court, a pick between rounds (WO16 target rounds). |
 | `pitch` | The pitch | `pitch` | Attack a team's defence, end to end; a ladder of five teams (WO19-WO20). |
-| `down` | Downward (test) | `down` | Dunk through the floor; go deeper (WO21). The player is drawn as a bomb here (WO22, `looks.down.playerRecipe`); everywhere else, the usual player. |
-| `endless` | (shelved, not offered) | none; `?mode=endless` | The old run rules from WO3: one endless round, health, heat. |
-
 A mode word in the hash wins over `?mode=`.
+
+## Shelved modes
+
+Not on the front end or the mode button; their code and tuning are kept.
+
+| Mode | Hash word | Notes |
+|---|---|---|
+| `down` | `down` | Downward (WO21, shelved in WO23): dunk through the floor; go deeper. The player is drawn as a bomb here (WO22, `looks.down.playerRecipe`). Its own rule stays with it: a slam while carrying is never disarmed. |
+| `endless` | none; `?mode=endless` | The old run rules from WO3: one endless round, health, heat. |
+
+## Controls (WO23)
+
+`feel.controls` is `'x'`: the jump button does it all. On the ground a tap jumps and a hold charges a jump; in the air a press slams, or double-jumps if one is left. The old slam button (pad east, K) does nothing in play and is "back" on menus. `'split'` (WO12-22: slam and charge on east / K) is shelved, and the tuning panel's Feel group can switch to it for comparison.
 
 ## Variants
 

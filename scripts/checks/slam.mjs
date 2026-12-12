@@ -1,27 +1,30 @@
-// From the top of a held jump, a slam reaches the ground in fewer steps than falling without one,
+// From the top of a full jump, a slam reaches the ground in fewer steps than falling without one,
 // and a slamLand event is recorded.
+// (WO23) The slam is the jump button pressed in the air; the full jump is held through the tap window (DRIVE).
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
+import { DRIVE } from '../lib/drive.mjs';
 
-// Jump and hold to the peak; then either slam or keep falling. Returns steps from the peak to the ground.
+// Jump to the peak; then either slam or keep falling. Returns steps from the peak to the ground.
 async function fromPeak(game, slam) {
   const { page, errors } = await openGame(game);
   try {
-    const r = await page.evaluate((slam) => {
+    const r = await page.evaluate(([slam, DRIVE]) => {
       const psy = globalThis.__psy;
-      psy.feed({ jump: true });
+      const { jumpHold } = eval(DRIVE);
+      psy.feed({ jump: true }, jumpHold());
       let s = psy.advance(1);
+      for (let i = 0; i < 60 && s.player.grounded; i++) s = psy.advance(1);
       while (s.player.vz > 0) s = psy.advance(1);
       const peak = s.player.z;
       psy.clearEvents();
-      psy.feed(slam ? { jump: true, slam: true } : { jump: true });
+      psy.feed(slam ? { jump: true } : {}, slam ? 1 : Infinity);
       let steps = 0;
       while (!s.player.grounded && steps < 600) {
         s = psy.advance(1);
         steps++;
-        if (slam) psy.feed({ jump: true });
       }
       return { peak, steps, events: psy.events() };
-    }, slam);
+    }, [slam, DRIVE]);
     expect(errors.length === 0, `page error: ${errors[0]}`);
     return r;
   } finally {

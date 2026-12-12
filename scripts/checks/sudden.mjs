@@ -130,7 +130,8 @@ async function touches(game) {
       for (let i = 0; i < 4 * sps && !evs('coil').length; i++) s = psy.advance(1);
       psy.advance(10);
       const before = psy.state().hp;
-      psy.feed({ jump: true });
+      // (WO23) A full jump: held through the tap window, then let go.
+      psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * sps) + 2);
       for (let i = 0; i < 2 * sps && !evs('swat').length; i++) s = psy.advance(1);
       psy.feed({});
       s = psy.advance(3);

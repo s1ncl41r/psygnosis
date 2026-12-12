@@ -14,11 +14,11 @@ const RUN_ONE_SECOND = () => {
   psy.advance(30);
   return x1 - x0;
 };
-// Highest the player gets on a held jump.
+// Highest the player gets on a full jump (WO23: held through the tap window, then let go).
 const JUMP_PEAK = () => {
   const psy = globalThis.__psy;
   let peak = 0;
-  psy.feed({ jump: true });
+  psy.feed({ jump: true }, Math.ceil(psy.tuning().feel.chargeJump.tapTime * psy.stepsPerSecond) + 2);
   for (let i = 0; i < 90; i++) peak = Math.max(peak, psy.advance(1).player.z);
   psy.feed({});
   psy.advance(30);
@@ -121,12 +121,21 @@ export default async function tuning(game) {
       el.value = String(v);
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }, teamBefore);
-    // (WO21) The Downward group: on to Downward, its 11 sliders; none on the pitch.
-    const downRows = () => page.$$eval('#tune input[data-key^="down."]', (els) => els.length);
-    const downOnPitch = await downRows();
-    await page.click('#modeBtn');
-    await settle(page);
-    const downInDown = await downRows();
+    // (WO21) The Downward group: none on the pitch; its 11 sliders in Downward (WO23: shelved, the mode button skips
+    // it, so a page booted into it).
+    const downRows = (p) => p.$$eval('#tune input[data-key^="down."]', (els) => els.length);
+    const downOnPitch = await downRows(page);
+    let downInDown = 0;
+    {
+      const d = await openGame(game, { mode: 'down' });
+      try {
+        await d.page.click('#tuneBtn');
+        await settle(d.page);
+        downInDown = await downRows(d.page);
+      } finally {
+        await d.page.close();
+      }
+    }
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     expect(downOnPitch === 0 && downInDown === 11, `Downward sliders: ${downOnPitch} on the pitch, ${downInDown} in Downward; want 0 and 11`);
@@ -139,9 +148,10 @@ export default async function tuning(game) {
     // WO19: the pitch camera's lead in View (the Pitch group shows on the pitch only).
     // WO21: 5 charged jump sliders in Feel (fill, up, forward, loadSlow, its stamina cost) and its checkbox; the
     // Downward group shows in Downward only.
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + loop + wo16.length + wo17.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
-    for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump']) {
+    // WO23: tapTime and slamAfter sliders in Feel (and the 'split' layout checkbox).
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump', 'chargeJump.tapTime', 'slamAfter']) {
       expect(sliders.some((s) => s.name === 'feel.' + key), `no Feel slider for feel.${key}`);
     }
     expect(!sliders.some((s) => s.name.startsWith('rules.down.')), 'the run shows Downward sliders');

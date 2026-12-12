@@ -39,7 +39,7 @@ export default async function shop(game) {
   try {
     const r = await page.evaluate((DRIVE) => {
       const psy = globalThis.__psy;
-      const { toHome, evs } = eval(DRIVE);
+      const { toHome, evs, jumpHold } = eval(DRIVE);
       const rules = psy.tuning().rules;
       const S = rules.shop;
       const out = { buys: {} };
@@ -143,7 +143,9 @@ export default async function shop(game) {
       const tramp = s.props.find((q) => q.kind === 'trampoline');
       out.stats = { rerolls: s.stats.rerolls, skipped: s.stats.skipped.length };
 
-      // Double jump: jump, then press jump twice more while still in the air. One extra jump only.
+      // Double jump: jump, then press jump twice more while still in the air. One extra jump only. (WO23: the
+      // first press is held through the tap window, a full jump; the second double-jumps; the third, with no air
+      // jump left, slams.)
       psy.advance(20);
       psy.clearEvents();
       let peak = 0;
@@ -165,13 +167,22 @@ export default async function shop(game) {
       psy.advance(30);
       const dist = (st) => st.blocks.filter((b) => b.state !== 'carried').map((b) => Math.hypot(b.x - st.player.x, b.y - st.player.y));
       psy.clearEvents();
-      psy.feed({ jump: true });
-      for (let i = 0; i < 22; i++) s = psy.advance(1);
-      psy.feed({ jump: true, slam: true }, 1);
+      // (WO23) A full jump, then the slam: jump pressed again at the top. Double jump is owned by now, so the first
+      // air press double-jumps; press again at the next top.
+      psy.feed({ jump: true }, jumpHold());
+      s = psy.advance(1);
+      for (let k = 0; k < 2 && !evs('slam').length; k++) {
+        for (let i = 0; i < 60 && (s.player.grounded || s.player.vz > 0); i++) s = psy.advance(1);
+        psy.feed({ jump: true }, 1);
+        s = psy.advance(1);
+      }
       for (let i = 0; i < 60 && !evs('slamLand').length; i++) s = psy.advance(1);
       const d0 = dist(psy.state());
       for (let i = 0; i < 25; i++) s = psy.advance(1);
-      out.magnet = { slam: evs('slamLand').length, magnet: evs('magnet').length, before: d0, after: dist(s), carried: s.chain.length };
+      out.magnet = {
+        slam: evs('slamLand').length, magnet: evs('magnet').length, before: d0, after: dist(s), carried: s.chain.length,
+        seen: psy.events().map((e) => e.type + (e.action ? `:${e.action}:${e.why ?? ''}` : '')).slice(0, 12),
+      };
 
       // Trampoline: drop onto it from a little height; it launches the player high.
       psy.command({ type: 'teleport', x: tramp.x, y: tramp.y, z: 1 });
@@ -231,7 +242,7 @@ export default async function shop(game) {
     expect(r.doubleJump.jumps === 1 && r.doubleJump.doubles === 1 && r.doubleJump.grounded, `three presses gave ${r.doubleJump.jumps} jump(s) and ${r.doubleJump.doubles} double jump(s), want 1 and 1, then landing`);
     const m = r.magnet;
     const sum = (a) => a.reduce((x, y) => x + y, 0);
-    expect(m.slam === 1 && m.magnet === 1, `slam landings ${m.slam}, magnet pulls ${m.magnet}, want 1 each`);
+    expect(m.slam === 1 && m.magnet === 1, `slam landings ${m.slam}, magnet pulls ${m.magnet}, want 1 each (events: ${m.seen.join(', ')})`);
     const pulled = m.before.length - m.after.length + m.after.filter((d, i) => d < m.before[i]).length;
     expect(m.carried > 0 || sum(m.after) < sum(m.before) - 1, `magnet slam: blocks ${m.before.map((d) => d.toFixed(1)).join(',')} -> ${m.after.map((d) => d.toFixed(1)).join(',')}`);
     expect(r.trampoline.launches >= 1 && r.trampoline.peak > 4, `trampoline: ${r.trampoline.launches} launches, peak ${r.trampoline.peak.toFixed(2)}, want above 4`);
