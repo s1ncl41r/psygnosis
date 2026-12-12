@@ -44,7 +44,8 @@ function seg(m, a, b) {
 }
 
 // Where the leg's IK aims for a foot: the ankle above (and, for wiry legs, behind) the foot point `at`.
-function footToAnkle(c, l, L, fwd, dir, out, at = l.foot) {
+// (WO30) Exported: the generated player model's ankles go where this puts the game's.
+export function footToAnkle(c, l, L, fwd, dir, out, at = l.foot) {
   out.copy(at);
   if (c.bip) { out.y += c.tars * L.bipedFoot[0]; out.addScaledVector(fwd, -c.tars * L.bipedFoot[1]); }
   else if (c.wiry) { out.y += c.tars * L.wiryFoot[0]; out.addScaledVector(dir, -c.tars * L.wiryFoot[1]); }
@@ -416,7 +417,9 @@ export function animate(c, pose, dt, time, camera) {
     e.ir.position.copy(v2).multiplyScalar(Pp.iris);
     e.pu.position.copy(v2).multiplyScalar(Pp.out - pr);
     e.pu.scale.setScalar(pr);
-    e.lid.quaternion.setFromAxisAngle(e.axis, lerp(rc.eyes.lids === false ? T.lid.open : c.e.lid, T.lid.closed, blinkA));
+    // (WO30) c.lidShift: a dressed creature's lids rest at the model's own lid angle, expressions shifted from it.
+    const lidNow = c.lidShift != null ? c.e.lid + c.lidShift : rc.eyes.lids === false ? T.lid.open : c.e.lid;
+    e.lid.quaternion.setFromAxisAngle(e.axis, lerp(lidNow, T.lid.closed, blinkA));
   }
   const As = T.armSwing;
   for (const ar of c.arms) {

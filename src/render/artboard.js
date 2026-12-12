@@ -16,7 +16,8 @@ import {
 import { buildClayLights, buildLabLights, buildLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
 import { createSkins } from './materials/skins.js';
-import { standingCreature } from './creatures/index.js';
+import { playerModelUrl, standingCreature } from './creatures/index.js';
+import { dressCreature, loadModel } from './creatures/model.js';
 import { courtLayout, createRenderer } from './view.js';
 import { t, stringIds } from '../i18n/index.js';
 import { buildStaminaRing, setStaminaRing } from './staminaRing.js';
@@ -113,17 +114,30 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     const big = AB.wo22.load;
     const loadSpark = Math.min(Bm.spark.max, Bm.spark.base + Bm.spark.perSphere * big);
     const loaded = { swell: Math.min(Bm.swellMax, Bm.swell * big), burn: Math.max(Bm.minLength, 1 - Bm.burn * big), spark: loadSpark };
-    [
+    const bombs = [
       ['rest', { spark: Bm.spark.base }],
       ['windup', { spark: Bm.spark.base * Bm.chargeFlare }],
       ['carry', loaded],
       ['carry', { ...loaded, open: 1, glow: Bm.cracks.glow }],
-    ].forEach(([expr, state], k) => {
+    ];
+    bombs.forEach(([expr, state], k) => {
       const x = ((names.length + 1) / 2 + k) * G.col;
       const s = standingCreature('bomb', `bomb-${k}`, looks.playerRadius, skins, creatures, x, G.z, expr, undefined, { cracks: Bm.cracks.count, ...state }, null, clayOpts);
       scene.add(s.c.space);
       standing.push(s);
     });
+    // (WO30) The player dressed in the generated model, standing in its rest expression, once the model has loaded:
+    // beside the player row, just behind the bomb's first column (the row's left end is behind the giant's heads, its
+    // right end behind the glove's arms).
+    if (looks.playerModel.on) {
+      loadModel(playerModelUrl(looks)).then((g) => {
+        const x = ((names.length + 1) / 2) * G.col;
+        const s = standingCreature('player', 'player-model', looks.playerRadius, skins, creatures, x, G.z - G.row, names[0], undefined, null, null, clayOpts);
+        const m = dressCreature(s.c, g, looks.playerModel);
+        scene.add(s.c.space);
+        standing.push({ ...s, update: (dt, ...rest) => { s.update(dt, ...rest); m.update(dt); } });
+      }, (err) => console.warn(`player model not loaded: ${err?.message ?? err}`));
+    }
     // (WO27) The clay look's pieces, in rows left of the creature grid: each finish on a swatch ball; the mouth set
     // on the player; a dented player; a splat (squashed, its parts tucked, on its floor splat) and one reforming; a
     // bumper smearing; then a puff, a star, crumbs, worms, a floor splat and a patch of the stone wall (the craft

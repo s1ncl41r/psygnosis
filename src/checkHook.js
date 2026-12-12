@@ -65,6 +65,10 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
       // legs(): per entity id, each leg after the last frame { stretch, ahead (shares of the leg's reach),
       // starting (a step began this frame), mode ('step', 'dash', 'air' or 'tumble') }.
       legs: () => art.legs(),
+      // (WO30) model(): the generated player model after the last frame, or null while it isn't dressed (not loaded
+      // yet, or looks.playerModel.on off): { ok, nLeg, nSt, drop, legs: [{ planted (the game's foot), soleY (the
+      // model's foot), courtY, footY (the game's foot), ankleErr (the model ankle from its target), knee (degrees) }] }.
+      model: () => art.model(),
       // fog(): the scene fog's near and far, and the camera's distance to the farthest point of the court.
       fog: () => art.fog(),
       // One sim step, then animate the creatures for dt seconds without drawing (the leg check runs hundreds).

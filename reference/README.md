@@ -25,3 +25,6 @@ The "Psygnosis giant study" page, study 9 (Dec 10, 2026), which Sinclair asked t
 - Glove: `gloveFS` is a signed distance field traced in a box that follows the hand (palm, five fingers, wrist, forearm, upper arm). `fingerJoints()` bends the fingers. The arm is solved from his shoulder in the frame (`UPPER`, `FORE`, the pole, the elbow).
 - It is a free-standing page: its own court, camera, clock and randomness (`Math.random`-free but unseeded by the game). Its numbers are in world units of its own scene.
 - It loads three.js r128 from a CDN. The game uses a much newer three.js, so shader chunk names, `linearToOutputTexel`, `gl_FragDepthEXT` and colour handling will differ.
+
+## model-lab.html
+The 'Psygnosis model lab' page (Dec 12, 2026): a generated GLB model beside the lab creatures, with the game's eyes in its sockets, leg bones found from the mesh and driven by stepping, and spring stalks. The behaviour spec for WO30. Its opening-mouth code is shelved.

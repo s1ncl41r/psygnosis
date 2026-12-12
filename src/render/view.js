@@ -569,6 +569,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       },
       glow: () => beings.glow(),
       legs: () => beings.legs(),
+      model: () => beings.model(), // (WO30) the generated player model's legs, or null while it isn't dressed
       // (WO27) The look, each creature's poses struck (and its first foot and root), the craft effects alive.
       look: looks.style,
       clay: clayLook,

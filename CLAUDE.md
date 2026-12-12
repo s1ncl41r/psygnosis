@@ -12,6 +12,7 @@ Draft until Sinclair approves them. Every change is checked against these.
 
 ## Art: procedural only
 - No asset files of any kind: no models, textures, images or fonts beyond the system fonts. Every shape, material and effect is code.
+- Exception (WO30): generated creature models (GLB files) in `public/models/`. Everything else stays code: the eyes, the leg and stalk motion, effects and every other material.
 - All colours, sizes and timings live in src/tuning/ (looks.js for the art). No magic numbers in game code.
 - One material library (src/render/materials/): reuse a real material before making a new one.
 - The debug "art board" (Dev build) shows every material, shape and effect at once. Anything new appears there.

@@ -122,6 +122,7 @@ const GROUPS = [
     ['tune.camDistance', 'looks', 'camDistance', 8, 36, 1],
     ['tune.camTilt', 'looks', 'camTiltDeg', 20, 70, 1], // (WO14)
     ['tune.pitchCamLead', 'looks', 'pitchCam.lead', 0, 15, 0.5], // (WO19) the pitch only
+    ['tune.playerModel', 'looks', 'playerModel.on', { off: false, on: true }], // (WO30)
   ]],
   // (WO14) The giant: his mood and his acts.
   ['tune.giant', [

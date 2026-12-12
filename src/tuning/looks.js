@@ -9,6 +9,51 @@ export const looks = {
   // boot; the front end's Look row writes it.
   style: 'gummy',
   styles: ['gummy', 'clay'],
+  // (WO30) The generated player model (reference/model-lab.html): a Tripo GLB from public/models/, dressed over the
+  // player creature. on: shown (false: the gummy player). The creature's own eyes sit in its sockets; its legs are
+  // bones found from the mesh and driven by the game's stepping; its stalks wobble on springs. Every length below is
+  // a share of the model's own height (sy) or width (sx), so another model needs only new numbers. Downward's bomb
+  // is never dressed.
+  playerModel: {
+    on: true,
+    file: 'models/red-walker.glb', // under the build's base URL
+    // Eyes: centre at height of sy, spacing of sx either side; radius size of sy; pushed back into the socket by depth
+    // of the radius from where a ray from the front first hits the model (missDepth of the model's depth if none).
+    // lidRest: the lab's lid opening (0 shut, 1 hidden), between the lab's lid angles labLid [shut, open] (radians,
+    // on its half-sphere lid); the game's lid at rest is that same edge on its own lid (creatures.eyes.lidArc), and
+    // each expression's lid is shifted by the same amount from its rest. iris: hue in degrees. lidShade: the lids
+    // are the model's average skin colour times this.
+    eyes: { height: 0.65, spacing: 0.225, size: 0.079, depth: 0.35, lidRest: 0.68, iris: 48, labLid: [1.6208, -1.55], lidShade: 0.9, missDepth: 0.4 },
+    // Legs: the hip line at hip of sy; the knee at knee of the way from hip to ankle; bend 1 bends the knee forward
+    // (-1 back). crouch: the body is held this share of the leg's length below straight-legged. reach: a foot target
+    // past this share of the leg's length lowers the model inside the body until it reaches; dropEase: how fast (a
+    // second) it eases back up.
+    legs: { hip: 0.3, knee: 0.5, bend: 1, crouch: 0.04, reach: 0.97, dropEase: 1 },
+    // Stalks: the model's points above base of sy, one per side, bending from the base (more toward the tip) on a
+    // spring (stiffness, damping). wobble scales all of it. pull: tips pulled back (radians, of wobble) at pullAt units
+    // a second or faster. sway: idle sway forward [amount of wobble, rate], side [amount, rate]. kick: radians a second
+    // per unit a second the body's up speed changes in a frame (bounce, landings, jumps), at most kickMax. surprised:
+    // these expressions stand them up [forward, outward]; angry: these lean them forward by angry.tilt of wobble.
+    stalks: {
+      base: 0.9, wobble: 0.6, stiffness: 90, damping: 7, pull: 0.35, pullAt: 9, sway: [0.08, 1.3], side: [0.12, 0.9],
+      kick: 0.25, kickMax: 4,
+      surprised: { exprs: ['hit', 'scare'], tilt: [0.05, -0.05] },
+      angry: { exprs: ['windup', 'lunge'], tilt: 0.35 },
+    },
+    // Finding the bones (the lab's rigBuild), as shares of sy (heights) and sx (widths); depth limits of sz.
+    //  hipBand / ankleBand: the hips average the points this far below the hip line, the ankles the points this high
+    //    above the floor; both on their side, within middle of sx of the middle and depth of sz front to back.
+    //  legR: points within this of the hip-to-ankle line are the leg's (t, from 0 at the hip to 1 at the ankle, within
+    //    tRange); the leg's points reach up to legTop above the hip line.
+    //  kneeBlend: thigh to shin over this either side of the knee. foot: points within footBand above the ankle and
+    //    footR of it move with the foot; footFrom: the foot blends in over t from footFrom[0] to footFrom[1].
+    //    bodyBlend: points near the top of the leg stay partly with the body, over t from bodyBlend[0] to [1].
+    //  stalkBand: the stalk's base is the average of the points this far above the base line.
+    find: {
+      hipBand: [0.01, 0.05], ankleBand: [0.035, 0.07], middle: 0.25, depth: 0.3, legR: 0.075, tRange: [-0.2, 1.08], legTop: 0.03,
+      kneeBlend: 0.12, footBand: 0.012, footR: 0.15, footFrom: [0.88, 1.02], bodyBlend: [-0.16, 0.1], stalkBand: 0.02,
+    },
+  },
   // (WO27) The clay look. Every number it draws with; none in render code.
   clay: {
     // Two clocks: travel (position, height, turning, the camera) updates every frame; only poses step. timing:

@@ -6,7 +6,11 @@ import { buildCreature, createCreatureKit, disposeCreature } from './build.js';
 import { addDent } from './animate.js';
 import { createPoseClock } from './clock.js';
 import { createExpressionPicker } from './expressions.js';
+import { dressCreature, loadModel } from './model.js';
 import { makeRng } from '../../rng.js';
+
+// (WO30) The generated player model's file, under the build's base URL (the build uses base './').
+export const playerModelUrl = (looks) => `${import.meta.env.BASE_URL}${looks.playerModel.file}`;
 
 const q = new THREE.Quaternion();
 
@@ -92,6 +96,19 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   // mode rebuilds it (same seed, same fit radius).
   let playerRole = 'player';
   let player = make(playerRole, 'player', looks.playerRadius);
+  // (WO30) The generated model, once loaded (the gummy player is drawn until then). Loaded the first time it is
+  // switched on; a failed load keeps the gummy player.
+  const PM = looks.playerModel;
+  let model = null;
+  let loading = false;
+  function wantModel() {
+    if (!PM.on || playerRole !== 'player') return false;
+    if (!loading) {
+      loading = true;
+      loadModel(playerModelUrl(looks)).then((g) => { model = g; }, (err) => console.warn(`player model not loaded: ${err?.message ?? err}`));
+    }
+    return !!model;
+  }
   const defenders = new Map(); // id -> creature
   // (WO22) The bomb's looks state: swell (eased), cracks (0..1, eased), the gutter timer, sparks owed, and how many
   // sparks to burst on the next frame.
@@ -276,6 +293,13 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         player = make(role, 'player', looks.playerRadius);
         Object.assign(bomb, { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 });
       }
+      // (WO30) Dressed in the generated model, or not: a change rebuilds the player (same seed and fit) and dresses it.
+      const dressed = wantModel();
+      if (dressed !== !!player.model) {
+        drop(player);
+        player = make(role, 'player', looks.playerRadius);
+        if (dressed) dressCreature(player, model, PM);
+      }
       const [px, py, pz] = lerpPos(p);
       const still = extras.frozen;
       const pp = pose(player, px, py, pz, pz + p.radius, p.radius, still ? 0 : p.vx, still ? 0 : p.vy, still ? 0 : p.vz,
@@ -298,6 +322,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const pkey = `${pp.expr}|${p.phase}|${!!p.shot}|${!!p.aim}|${p.grounded}|${p.slamming}`;
       const bankFace = picker.reactionOf('player') === 'banked' ? C.mouths.banked : null;
       drive(player, 'player', pkey, pp, dt, time, camera, extras.frozen, bankFace);
+      player.model?.update(dt);
       player.space.visible = extras.visible;
       player.groundGame ??= pz;
       if (p.grounded) player.groundGame = pz;
@@ -384,6 +409,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     },
     // The top of the player's body, where the stack starts (three.js world axes).
     crown(out) {
+      // (WO30) Dressed: the top of the model's body (its stalk base line, in the middle).
+      if (player.model) return player.model.crown(out);
       out.set(0, player.H * T.crownT, 0);
       return player.body.localToWorld(out);
     },
@@ -411,6 +438,11 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const out = { player: copy(player) };
       for (const [id, c] of defenders) out[id] = copy(c);
       return out;
+    },
+    // (WO30) The dressed player's model after the last frame (for checks), or null while it isn't dressed:
+    // { ok, nLeg, nSt, drop, legs: [{ planted, soleY, courtY, footY, ankleErr, knee }] } (world units, degrees).
+    model() {
+      return player.model ? player.model.stats() : null;
     },
     glow() {
       const out = { player: player.glowNow };
