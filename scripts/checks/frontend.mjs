@@ -71,7 +71,7 @@ export default async function frontend(game) {
     const listed = await page.evaluate(() => document.getElementById('frontEnd')?.textContent ?? '');
     expect(!/Downward/.test(listed), 'the front end still lists Downward');
 
-    // Rows: 0 sandbox, 1 run, 2 pitch, 3 arena (WO24), 4 movement, 5 giant.
+    // Rows: 0 sandbox, 1 run, 2 pitch, 3 arena (WO24), 4 movement, 5 giant, 6 look (WO27: tested in clay.mjs).
     expect(/The arena \(endless\)/.test(listed), 'the front end does not list the arena');
     const cases = [
       { down: 0, right: 0, hash: 'sandbox', mode: 'sandbox' },

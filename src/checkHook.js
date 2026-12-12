@@ -9,6 +9,7 @@ import { insideBy } from './sim/court.js';
 import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 import { GIANT_PATCHES_PER_COMPILE, giantPatchReport } from './render/materials/giant.js';
+import { CLAY_PATCHES_PER_COMPILE, clayPatchReport } from './render/materials/clay.js';
 
 export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, ladder, screens, camera, onScreen, audio, soundLog, seed, tables, art, giant, spitMarks }) {
   const hook = {
@@ -75,6 +76,16 @@ export function installCheckHook({ world, input, clock, simStep, runFrame, flush
       },
       patches: () => JSON.parse(JSON.stringify(patchReport)),
       patchesPerCompile: PATCHES_PER_COMPILE,
+      // (WO27) The look ('clay' or 'gummy'); poses(): per entity id { poses struck, foot: its first leg's foot,
+      // root: where its root is drawn, clay }; clayPatches(): every clay and stone patch { compiles, applied,
+      // missing }; craft(): the craft effects alive; exposure(): the renderer's exposure now (the flicker).
+      look: art.look,
+      clay: art.clay,
+      poses: () => JSON.parse(JSON.stringify(art.poses())),
+      clayPatches: () => JSON.parse(JSON.stringify(clayPatchReport)),
+      clayPatchesPerCompile: CLAY_PATCHES_PER_COMPILE,
+      craft: () => art.craft(),
+      exposure: () => art.exposure(),
     } : null,
     // The giant (WO14), after the last drawn frame: eyes() { shown, eyes: [{ x, y }, { x, y }] } (screen
     // coordinates -1..1, +y up); patches(): his eye shader patches { compiles, applied, missing }. His mood is

@@ -5,7 +5,7 @@
 // #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
 // #pitch starts on the pitch (WO19: a one-way attack against a ladder of teams);
 // #trips plays the pitch as WO19's trips-and-clock match instead of WO20's three touches and one score;
-// (WO24) #arena starts in the arena (endless);
+// (WO24) #arena starts in the arena (endless); (WO27) #gummy draws the shelved gummy look instead of clay;
 // (WO21) #sandbox, #run and #down start in that mode (#down: Downward, the floors you dunk through); #menu opens the
 // front end, which a page with no hash (and no ?check or ?mode) also opens; the front end writes these words;
 // hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch, #pitch+trips);
@@ -62,6 +62,8 @@ if (hashWords.has('giant')) {
   looks.camTiltDeg = looks.camGiant.tiltDeg;
   looks.camDistance = looks.camGiant.distance;
 }
+// #gummy: (WO27) the shelved gummy look (wet, smooth; up to WO26) in place of the clay look.
+if (hashWords.has('gummy')) looks.style = 'gummy';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const stage = $('stage');

@@ -52,7 +52,8 @@ export default async function creatures(game) {
   // Open a page, then run steps: each runs sim code in the page, then a frame is drawn and the expressions read.
   async function withPage(fn) {
     // (WO17) #classic: the player's states include slamming while carrying, which Rift rules deny.
-    const { page, errors, consoleErrors } = await openGame(game, { hash: 'classic' });
+    // (WO27) #gummy: this check tests the gummy and fur skins (clay.mjs tests the clay look).
+    const { page, errors, consoleErrors } = await openGame(game, { hash: 'classic+gummy' });
     try {
       const art = await page.evaluate(() => !!globalThis.__psy.creatures);
       expect(art, 'the check hook has no creature report: is looks.creatureArt off?');

@@ -233,6 +233,18 @@ const creaturesGroup = [
   ['tune.swarmNibble', 'rules', 'swarm.nibbleCd', 0.2, 5, 0.1],
 ];
 
+// (WO27) The clay look: shown in that look only. Timing and between are choice rows (min is { choices }), each choice
+// labelled tune.clayChoice.<value>.
+const clayGroup = [
+  ['tune.clayTiming', 'looks', 'clay.timing', { choices: ['smooth', 'twos', 'mixed'] }],
+  ['tune.clayBetween', 'looks', 'clay.between', { choices: ['glide', 'hold'] }],
+  ['tune.clayPlayerRate', 'looks', 'clay.playerRate', 1, 4, 1],
+  ['tune.clayBoil', 'looks', 'clay.boil', 0, 3, 0.1],
+  ['tune.clayPrints', 'looks', 'clay.prints', 0, 3, 0.1],
+  ['tune.clayDents', 'looks', 'clay.dentsLast', 0.5, 10, 0.5],
+  ['tune.clayFlicker', 'looks', 'clay.flicker', { off: false, on: true }],
+];
+
 // A tuning value by path ('round.time'), and setting it.
 const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);
 function setPath(table, path, v) {
@@ -254,6 +266,7 @@ const CSS = `
 #tune label { display: grid; gap: 2px; color: var(--dim); font-size: 12px; }
 #tune label span { color: var(--ink); }
 #tune input { width: 100%; accent-color: var(--loot); }
+#tune select { width: 100%; background: var(--bg, #1b1d20); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 2px 4px; }
 #tune label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 #tune label.check input { width: auto; margin: 0; }
 #tune h2 { font-size: 12px; margin: 6px 0 0; color: var(--loot); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
@@ -279,6 +292,27 @@ function checkRow(tables, name, table, key, values) {
   return l;
 }
 
+// (WO27) A choice row: a select over values.choices, each labelled tune.clayChoice.<value>.
+function choiceRow(tables, name, table, key, values) {
+  const l = document.createElement('label');
+  const input = document.createElement('select');
+  input.dataset.table = table;
+  input.dataset.key = key;
+  for (const v of values.choices) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t('tune.clayChoice.' + v);
+    input.appendChild(o);
+  }
+  input.value = getPath(tables[table], key);
+  input.addEventListener('change', () => {
+    setPath(tables[table], key, input.value);
+    input.blur();
+  });
+  l.append(label(name), input);
+  return l;
+}
+
 // tables: { feel, rules, looks, sound, teams }. getStatsText(): the run stats as text, or null outside sandbox.
 export function createTuningPanel(stage, toggle, tables, getStatsText) {
   const style = document.createElement('style');
@@ -295,6 +329,10 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
     h.textContent = t(group);
     parent.appendChild(h);
     for (const [name, table, key, min, max, step] of sliders) {
+      if (min?.choices) {
+        parent.appendChild(choiceRow(tables, name, table, key, min));
+        continue;
+      }
       if (typeof min === 'object') {
         parent.appendChild(checkRow(tables, name, table, key, min));
         continue;
@@ -318,7 +356,9 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
 
   // (WO15) The Giant group isn't shown while he is shelved.
   const groups = GROUPS.filter(([group]) => !(group === 'tune.giant' && tables.rules.giant.shelved));
-  for (const [group, sliders] of [...groups, loopGroup(tables.rules), ['tune.creatures', creaturesGroup]]) addGroup(panel, group, sliders);
+  // (WO27) The Clay group: in the clay look only (with creature art).
+  const clay = tables.looks.creatureArt && tables.looks.style === 'clay' ? [['tune.clay', clayGroup]] : [];
+  for (const [group, sliders] of [...groups, loopGroup(tables.rules), ['tune.creatures', creaturesGroup], ...clay]) addGroup(panel, group, sliders);
   // (WO19) The Pitch group: shown in the pitch only, rebuilt for the team being played (its target and speed).
   const pitchBox = document.createElement('div');
   pitchBox.style.display = 'contents';

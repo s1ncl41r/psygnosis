@@ -84,7 +84,9 @@ export function createCreatureKit(T) {
 // recipe: one of creatures.recipes. seed: anything makeRng takes. skins: from materials/skins.js.
 // kit: from createCreatureKit. T: src/tuning/creatures.js.
 // opts: { cracks } (WO22): how many cracks the bomb's cracks shell has (looks.down.bomb.cracks.count);
-// { shieldArc } (WO24): the shield's arc in degrees (rules.shielder.shieldArc).
+// { shieldArc } (WO24): the shield's arc in degrees (rules.shielder.shieldArc);
+// { clay } (WO27): build it in plasticine: { kit: createClay(looks) (materials/clay.js), C: looks.clay }. Every
+// surface is clayMat in the clay colours and the recipe's finish; no wet glint, no see-through body, no fur shells.
 export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const rc = recipe;
   const rng = makeRng(`creature:${rc.name}:${seed}`);
@@ -112,39 +114,58 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const add = (parent, mesh) => { parent.add(mesh); return mesh; };
 
   const h = rc.body.hue / 360;
+  // (WO27) The clay look: its colours (looks.clay.colors, HSL with a hue shift), finishes and clay materials.
+  const clay = opts.clay ?? null;
+  const CL = clay?.C;
+  const CC = CL?.colors;
+  c.clay = !!clay;
+  c.clayMats = [];
+  const skin = rc.body.skin || 'smooth';
+  const glass = skin === 'translucent' && !clay;
+  const furry = skin === 'furry' && !clay;
+  const bodyFin = clay ? clay.kit.finish(skin === 'furry' ? CL.furryAs : skin === 'translucent' ? CL.translucentAs : rc.clay?.finish) : null;
+  const limbFin = CL?.limb;
+  // A clay material of this creature's (its own seed, so no two creatures' prints line up).
+  const clayM = (color, fin, extra = {}) => {
+    const m = clay.kit.clayMat(color, { seed: c.phase * 10, ...fin, ...extra });
+    c.clayMats.push(m);
+    c.solids.push(m);
+    return m;
+  };
+  const hslOf = (spec, hue) => hsl(hue + spec[0], spec[1], spec[2]);
   // (WO22) body.s and body.l, when a recipe gives them, replace the shared body colour.
-  const bodyS = rc.body.s ?? (shell ? C.bodyShelled.s : C.body.s);
-  const bodyL = rc.body.l ?? (shell ? C.bodyShelled.l : C.body.l);
-  const bodyC = hsl(h, bodyS, bodyL);
-  const shellC = hsl(h + C.shell.hueShift, C.shell.s, C.shell.l);
+  const bodyS = rc.body.s ?? (clay ? CC.body[1] : shell ? C.bodyShelled.s : C.body.s);
+  const bodyL = rc.body.l ?? (clay ? CC.body[2] : shell ? C.bodyShelled.l : C.body.l);
+  const bodyC = hsl(h + (clay ? CC.body[0] : 0), bodyS, bodyL);
+  const shellC = clay ? hslOf(CC.shell, h) : hsl(h + C.shell.hueShift, C.shell.s, C.shell.l);
   // (WO22) A dark body's limbs follow the body; its grin is drawn in the accent hue so it reads.
   const dark = bodyL < C.darkBody;
   const accH = rc.body.accent != null ? rc.body.accent / 360 : h;
-  const rimC = dark ? hsl(h, bodyS, bodyL * C.limbOfBody) : hsl(h, C.rim.s, C.rim.l);
-  const inkC = dark ? hsl(accH, C.inkOnDark.s, C.inkOnDark.l) : hsl(h, C.ink.s, C.ink.l);
+  const rimC = dark ? hsl(h, bodyS, bodyL * C.limbOfBody) : clay ? hslOf(CC.limb, h) : hsl(h, C.rim.s, C.rim.l);
+  const inkC = dark ? hsl(accH, C.inkOnDark.s, C.inkOnDark.l) : clay ? hslOf(CC.ink, h) : hsl(h, C.ink.s, C.ink.l);
   const warm = h < C.warmBelow || h > C.warmAbove;
   const footC = new THREE.Color(warm ? C.footWarm : C.footCool);
-  const inkM = solid({ color: inkC, roughness: K.ink.rough });
-  const rimM = skins.gummy(rimC, c.phase, K.rim);
-  const limbM = skins.gummy(rimC, c.phase, K.limb);
-  c.mats.push(rimM, limbM);
+  const inkM = clay ? clayM(inkC, limbFin) : solid({ color: inkC, roughness: K.ink.rough });
+  const rimM = clay ? clayM(rimC, limbFin) : skins.gummy(rimC, c.phase, K.rim);
+  const limbM = clay ? rimM : skins.gummy(rimC, c.phase, K.limb);
+  if (!clay) c.mats.push(rimM, limbM);
+  c.colorC = bodyC; // (WO27) its body colour, for its splat and crumbs
 
   // Body.
-  const skin = rc.body.skin || 'smooth';
-  const glass = skin === 'translucent';
-  const furry = skin === 'furry';
   const B = K.body;
   const wet = rc.body.wet ?? B.wetDefault;
-  const bodyM = skins.gummy(furry ? rimC : bodyC, c.phase, {
+  const bodyM = clay ? clayM(bodyC, bodyFin) : skins.gummy(furry ? rimC : bodyC, c.phase, {
     rough: K.defaults.rough - (wet - B.wetDefault) * B.wetRough, amp: B.amp, br: B.br, H,
     // (WO22) A dark body reflects less, so it stays near-black with a lacquer highlight.
     ...(dark ? { env: B.darkEnv } : {}),
     nuc: skin === 'smooth' ? sh.W * B.nucleusOfW : 0, rim: shell ? null : rimC, glass: glass ? B.glass : null,
   });
-  c.mats.push(bodyM);
+  if (!clay) c.mats.push(bodyM);
   c.bodyM = bodyM;
   const bodyG = geo(lathe(T, sh, 0, 1, 1));
   const mesh = add(c.body, new THREE.Mesh(bodyG, bodyM));
+  // (WO27) The parts that are the body itself (everything else on the body is tucked away in a splat).
+  const core = new Set([mesh]);
   if (glass) {
     // The far wall, seen through the body, then a nucleus and drifting specks inside.
     const backM = skins.gummy(hsl(h, C.back.s, C.back.l), c.phase, { ...K.back, H, back: true });
@@ -193,12 +214,20 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     c.cracks.scale.setScalar(T.crackTex.shell);
     c.cracks.visible = false;
     c.cracks.renderOrder = 4;
+    core.add(c.cracks);
   }
   if (shell) {
-    const shM = skins.gummy(shellC, c.phase, { ...K.shell, H });
-    c.mats.push(shM);
-    c.shellM = shM;
-    add(c.body, new THREE.Mesh(geo(lathe(T, sh, cut, 1, T.shellScale, true)), shM));
+    if (clay) {
+      // The shell shares the body's dents, so a stomp on top dents the cap.
+      const shM = clayM(shellC, bodyFin);
+      shM.userData.u.uDents = bodyM.userData.u.uDents;
+      core.add(add(c.body, new THREE.Mesh(geo(lathe(T, sh, cut, 1, T.shellScale, true)), shM)));
+    } else {
+      const shM = skins.gummy(shellC, c.phase, { ...K.shell, H });
+      c.mats.push(shM);
+      c.shellM = shM;
+      core.add(add(c.body, new THREE.Mesh(geo(lathe(T, sh, cut, 1, T.shellScale, true)), shM)));
+    }
   }
   const normalAt = (t, phi) => {
     const e = 0.012;
@@ -211,15 +240,24 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const n = rc.eyes.count;
   const er = rc.eyes.size * (n === 1 ? E.singleScale : 1);
   const et = rc.eyes.height;
-  const whiteM = solid({ color: C.sclera, emissive: C.sclera, emissiveIntensity: K.sclera.emissive, roughness: K.sclera.rough });
+  // (WO27) Clay eyes: cream clay balls with a glossy bead pupil and a small white glint; an iris only where the
+  // recipe names one; lids in body clay; a clay socket on rimmed eyes.
+  const Ey = CL?.eye;
+  const whiteM = clay ? clayM(Ey.white, limbFin, { rough: Ey.whiteRough })
+    : solid({ color: C.sclera, emissive: C.sclera, emissiveIntensity: K.sclera.emissive, roughness: K.sclera.rough });
   const irisC = rc.eyes.iris != null ? hsl(rc.eyes.iris / 360, C.iris.s, C.iris.l) : hsl(h + C.irisAuto.hueShift, C.irisAuto.s, C.irisAuto.l);
-  const irisM = solid({ color: irisC, emissive: irisC, emissiveIntensity: K.iris.emissive, roughness: K.iris.rough });
-  const pupilM = solid({ color: C.pupil, roughness: K.pupil.rough });
-  const glintM = new THREE.MeshBasicMaterial({ color: C.glint });
+  const irisM = clay ? clayM(irisC, limbFin) : solid({ color: irisC, emissive: irisC, emissiveIntensity: K.iris.emissive, roughness: K.iris.rough });
+  const pupilM = solid(clay ? { color: Ey.pupil, roughness: Ey.pupilRough } : { color: C.pupil, roughness: K.pupil.rough });
+  const glintM = new THREE.MeshBasicMaterial({ color: clay ? Ey.glint : C.glint });
   c.solids.push(glintM);
-  const socketM = solid({ color: hsl(h + C.socket.hueShift, C.socket.s, C.socket.l), roughness: K.socket.rough });
+  const socketM = clay ? clayM(hslOf(CC.socket, h), limbFin) : solid({ color: hsl(h + C.socket.hueShift, C.socket.s, C.socket.l), roughness: K.socket.rough });
   const lidC = shell && et > cut ? shellC : bodyC;
-  c.lidM = solid({ color: lidC.clone().multiplyScalar(C.lidDim), emissive: lidC, emissiveIntensity: K.lid.emissive, roughness: K.lid.rough, side: THREE.DoubleSide });
+  if (clay) {
+    c.lidM = clayM(lidC.clone().multiplyScalar(Ey.lidOfBody), limbFin);
+    c.lidM.side = THREE.DoubleSide;
+  } else {
+    c.lidM = solid({ color: lidC.clone().multiplyScalar(C.lidDim), emissive: lidC, emissiveIntensity: K.lid.emissive, roughness: K.lid.rough, side: THREE.DoubleSide });
+  }
   const lidG = geo(new THREE.SphereGeometry(E.lidRadius, E.lidSegments[0], E.lidSegments[1], 0, TAU, 0, PI * E.lidArc));
   for (let i = 0; i < n; i++) {
     const phi = n === 1 ? 0 : (i ? 1 : -1) * rc.eyes.spacing;
@@ -235,6 +273,8 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     add(g, new THREE.Mesh(unit, whiteM));
     const ir = add(g, new THREE.Mesh(unit, irisM));
     ir.scale.setScalar(E.iris);
+    ir.visible = !clay || rc.eyes.iris != null;
+    g.userData.animated = true;
     const pu = add(g, new THREE.Mesh(unit, pupilM));
     const gl = add(pu, new THREE.Mesh(unit, glintM));
     gl.scale.setScalar(E.glint);
@@ -249,16 +289,40 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const mt = Math.max(et - (er * M.below[0] + M.below[1]) / H, M.minT);
   c.mouth = add(c.body, new THREE.Mesh(unit, inkM));
   c.mouth.position.set(0, H * mt, surf(mt) * M.onSurface);
-  if (rc.mouth?.curve) {
-    const mw0 = Math.min((M.halfWidth * (rc.mouth.width || 1) * sh.W) / surf(mt), M.maxArc);
+  c.mouth.userData.animated = true;
+  // A curved mouth line across the face: width (of the recipe's), curve (its bend).
+  const mouthLine = (width, curve) => {
+    const mw0 = Math.min((M.halfWidth * width * sh.W) / surf(mt), M.maxArc);
     const mp = [];
     for (let j = 0; j <= M.points; j++) {
       const ma = lerp(-mw0, mw0, j / M.points);
       const mu = ma / mw0;
-      const mtt = mt + rc.mouth.curve * (M.curve[0] * mu * mu + M.curve[1] * mu) * (M.curveScale / H);
+      const mtt = mt + curve * (M.curve[0] * mu * mu + M.curve[1] * mu) * (M.curveScale / H);
       mp.push(new THREE.Vector3(Math.sin(ma) * surf(mtt) * M.lineOnSurface, H * mtt, Math.cos(ma) * surf(mtt) * M.lineOnSurface));
     }
-    c.mouthLine = add(c.body, new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mp), M.tubeSegments, M.tube, M.tubeSides)), inkM));
+    return add(c.body, new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mp), M.tubeSegments, M.tube, M.tubeSides)), inkM));
+  };
+  if (rc.mouth?.curve) c.mouthLine = mouthLine(rc.mouth.width || 1, rc.mouth.curve);
+  // (WO27) The clay mouth set: shapes replaced, never blended (the animator shows one at a time). The open shapes
+  // (grit, wide, o, oh) are the open mouth at their own size; smile is a line of its own; none hides them all.
+  if (clay) {
+    const Ms = CL.mouths.shapes;
+    c.smileLine = mouthLine((rc.mouth?.width || 1) * Ms.smile.w, Ms.smile.curve);
+    c.smileLine.visible = false;
+    c.mouthShape = 'rest';
+    // Teeth: three blunt cream clay teeth hanging from the top of the mouth.
+    if (rc.parts.teeth) {
+      const Tt = CL.teeth;
+      const tM = clayM(Tt.color, limbFin, { rough: Tt.rough });
+      c.teeth = new THREE.Group();
+      for (let i = 0; i < Tt.count; i++) {
+        const a = (i - (Tt.count - 1) / 2) * Tt.spread;
+        const tooth = add(c.teeth, new THREE.Mesh(unit, tM));
+        tooth.scale.set(...Tt.size);
+        tooth.position.set(Math.sin(a) * surf(mt) * M.lineOnSurface, H * mt - Tt.drop, Math.cos(a) * surf(mt) * M.lineOnSurface);
+      }
+      c.body.add(c.teeth);
+    }
   }
 
   // Skirt: a hem of soft nubs.
@@ -287,7 +351,7 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     }
   }
   // Fuzz: sparse fine hairs, kept off the face.
-  const hairM = solid({ color: hsl(h, C.hair.s, C.hair.l), roughness: K.hair.rough });
+  const hairM = clay ? clayM(hsl(h, C.hair.s, C.hair.l), limbFin) : solid({ color: hsl(h, C.hair.s, C.hair.l), roughness: K.hair.rough });
   if (rc.parts.fuzz) {
     const F = T.fuzz;
     const fz = geo(new THREE.ConeGeometry(F.radius, 1, 4).translate(0, 0.5, 0));
@@ -330,16 +394,26 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const thin = N > 4 ? L.thinMany : 1;
   const rad = (bip ? L.radiiBiped : wiry ? L.radiiWiry : L.radiiSoft).map((v) => v * S * (wiry ? 1 : thin));
   const ah = rc.body.accent != null ? rc.body.accent / 360 : h;
-  const accM = rc.body.accent != null ? solid({ color: hsl(ah, C.accent.s, C.accent.l), roughness: K.ink.rough }) : inkM;
+  // (WO27) In clay, antenna and knob tips are beads in the accent colour (every creature: its body hue if no accent).
+  const accM = clay ? clayM(hsl(ah, CC.accent[0], CC.accent[1]), limbFin)
+    : rc.body.accent != null ? solid({ color: hsl(ah, C.accent.s, C.accent.l), roughness: K.ink.rough }) : inkM;
+  c.accM = accM;
   let legM = limbM;
   let tipM = limbM;
   // (WO22) A dark body's soft feet are in its accent colour (the bomb's copper feet).
   let softFootM = limbM;
   if (!wiry && dark && rc.body.accent != null) {
-    softFootM = skins.gummy(hsl(accH, C.feetAccent.s, C.feetAccent.l), c.phase, K.feet);
-    c.mats.push(softFootM);
+    if (clay) softFootM = clayM(hsl(accH, C.feetAccent.s, C.feetAccent.l), limbFin);
+    else {
+      softFootM = skins.gummy(hsl(accH, C.feetAccent.s, C.feetAccent.l), c.phase, K.feet);
+      c.mats.push(softFootM);
+    }
   }
-  if (wiry) {
+  if (wiry && clay) {
+    // Clay wiry legs: rolled limbs in the limb clay; feet in the warm or cool foot colour.
+    legM = clayM(hslOf(CC.limb, ah), limbFin);
+    tipM = bip ? legM : clayM(footC, limbFin);
+  } else if (wiry) {
     legM = skins.gummy(hsl(ah, C.legWiry.s, C.legWiry.l), c.phase, { ...K.legWiry, rim: inkC });
     tipM = bip ? legM : skins.gummy(footC, c.phase, K.footWiry);
     c.mats.push(legM);
@@ -417,8 +491,8 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   // Arms: two thin arms with small hands; they act out state.
   if (rc.parts.arms) {
     const A = T.arms;
-    const armM = skins.gummy(dark ? rimC : hsl(h, C.arm.s, C.arm.l), c.phase, K.arm);
-    c.mats.push(armM);
+    const armM = clay ? clayM(dark ? rimC : hslOf(CC.arm, h), limbFin) : skins.gummy(dark ? rimC : hsl(h, C.arm.s, C.arm.l), c.phase, K.arm);
+    if (!clay) c.mats.push(armM);
     const auG = geo(limbGeo(T, ...A.upper));
     const afG = geo(limbGeo(T, ...A.lower));
     const al = A.length;
@@ -459,7 +533,7 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
         side,
         baseLocal: new THREE.Vector3(side * surf(An.at) * An.out, H * An.at, surf(An.at) * An.forward),
         mid: new THREE.Vector3(), tip: new THREE.Vector3(), mv: new THREE.Vector3(), tv: new THREE.Vector3(),
-        s1: new THREE.Mesh(aG, inkM), s2: new THREE.Mesh(aG2, inkM), bulb: new THREE.Mesh(unit, inkM), init: false,
+        s1: new THREE.Mesh(aG, inkM), s2: new THREE.Mesh(aG2, inkM), bulb: new THREE.Mesh(unit, clay ? accM : inkM), init: false,
       };
       an.bulb.scale.setScalar(An.bulb * S);
       c.world.add(an.s1, an.s2, an.bulb);
@@ -519,9 +593,9 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     c.snout = new THREE.Group();
     c.snout.position.set(0, H * mt, surf(mt) * Sn.inset);
     // Its own limb skin, seen from inside too (the tube is open).
-    const snoutM = skins.gummy(rimC, c.phase, K.limb);
+    const snoutM = clay ? clayM(rimC, limbFin) : skins.gummy(rimC, c.phase, K.limb);
     snoutM.side = THREE.DoubleSide;
-    c.mats.push(snoutM);
+    if (!clay) c.mats.push(snoutM);
     add(c.snout, new THREE.Mesh(geo(new THREE.CylinderGeometry(Sn.radius[1], Sn.radius[0], Sn.length, Sn.sides, 1, true)
       .rotateX(PI / 2).translate(0, 0, Sn.length / 2)), snoutM));
     const lip = add(c.snout, new THREE.Mesh(geo(new THREE.TorusGeometry(Sn.radius[1], Sn.lip, Sn.sides / 3, Sn.sides)), rimM));
@@ -578,11 +652,34 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     rim.position.y = H * (Sd.at + Sd.height / 2);
   }
 
+  // (WO27) Clay: the parts a splat tucks away (everything on the body but the body itself, with its rest scale;
+  // animated ones are scaled after the animator sets them), the smear blob (the lab's smear lathe: a stretched blob
+  // trailing the body, hidden until a dash, charge, leap or shot), and the clay state the animator keeps.
+  if (clay) {
+    c.parts = c.body.children.filter((o) => !core.has(o)).map((o) => ({ o, s: o.scale.clone() }));
+    const Sm = CL.smear;
+    const sp = [];
+    for (let i = 0; i <= Sm.points; i++) {
+      const t = i / Sm.points;
+      // A teardrop along +y (the tail is thin): fat at the body end (t = 0), a point at the tail.
+      sp.push(new THREE.Vector2(Math.max(Math.sin(PI * (0.5 + 0.5 * t)) * (1 - t * 0.7), 0.001), t));
+    }
+    c.smear = new THREE.Mesh(geo(new THREE.LatheGeometry(sp, T.latheSegments / 2)), clayM(bodyC, bodyFin));
+    c.smear.visible = false;
+    c.root.add(c.smear);
+    c.dents = [];
+    c.dentAt = 0;
+    Object.assign(c, { CL, mouthJit: [1, 1], poseAcc: 0, posed: false, poses: 0, smearT: 0, splat: 0, splatting: false, sqHold: 0, nudge: { tilt: 0, roll: 0, x: 0, z: 0 } });
+    c.poseRoot = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  }
+
   // No shadow-map shadows from creatures: their blob shadow replaces them.
   c.space.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   // Blob shadow radius (lab units) and the half-width used to fit the creature to its collision shape.
   c.shadowR = sh.W * S + (wiry ? len * L.shadowShare : 0);
   c.halfWidth = sh.W * S * (shell ? T.shellScale : 1);
+  // (WO27) The body's radius at height fraction t, body-local lab units (where a dent goes on its side).
+  c.radiusAt = (t) => P(t);
   // Where the body's centre and crown sit above the root (lab units, before squash).
   c.centreY = () => c.body.position.y + H * S * 0.5;
 

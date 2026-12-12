@@ -3,7 +3,8 @@
 // matches its collision shape. Also: blob shadows, the crown the stack sits on, and the grabber's gut.
 import * as THREE from 'three';
 import { buildCreature, createCreatureKit, disposeCreature } from './build.js';
-import { animate } from './animate.js';
+import { addDent } from './animate.js';
+import { createPoseClock } from './clock.js';
 import { createExpressionPicker } from './expressions.js';
 import { makeRng } from '../../rng.js';
 
@@ -31,8 +32,9 @@ function blobTexture(looks) {
 // bomb (WO22): optional { cracks: how many cracks its shell has, swell, burn, open: cracks shown at this
 // strength 0..1, spark: spark size }, for the bomb's states.
 // extra (WO24): optional pose fields for a tell (snout, recoil, seam, shieldFlash, glow).
-export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand, bomb = null, extra = null) {
-  const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T, { cracks: bomb?.cracks });
+// clay (WO27): { kit, C, clock } to build it in clay and step its poses (clock: createPoseClock), or null.
+export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand, bomb = null, extra = null, clay = null) {
+  const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T, { cracks: bomb?.cracks, clay });
   c.fit = halfWidth / c.halfWidth;
   c.space.scale.setScalar(c.fit);
   const f = c.fit;
@@ -48,20 +50,31 @@ export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, st
     }
     if (c.sparkCore) c.sparkCore.scale.setScalar((T.spark.core * (bomb.spark ?? 1)) / pose.burn);
   }
-  return { c, update: (dt, time, camera) => animate(c, pose, dt, time, camera) };
+  const clock = clay?.clock ?? createPoseClock({ clay: null }, null);
+  // o: the pose clock's options (WO27: the art board forces a mouth shape).
+  return { c, pose, update: (dt, time, camera, o) => clock.drive(c, pose, dt, time, camera, o) };
 }
 
 // scene: the three.js scene. tuning: { looks, rules, creatures }. skins: from materials/skins.js.
-export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins) {
+// clayKit (WO27): createClay(looks) (materials/clay.js) in the clay look, else null (the gummy look).
+export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins, clayKit = null) {
   const kit = createCreatureKit(T);
   const picker = createExpressionPicker(T);
   const rng = makeRng('creature-layer');
+  // (WO27) The clay look: its pose clock (its own looks stream), and what clay creatures are built with.
+  const clock = createPoseClock(looks, makeRng('clay-poses'));
+  const clayOpts = clayKit ? { kit: clayKit, C: looks.clay } : null;
+  const forced = new Set(); // 'player' or defender ids that strike a new pose on their next frame
+  const lastKey = new Map();
+  // Seconds the player stays splatted after an out (the pitch's three touches).
+  let outSplat = 0;
+  const C = looks.clay;
   const shadowTex = blobTexture(looks);
   const discGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const B = looks.blobShadow;
 
   function make(role, seed, halfWidth, opts = {}) {
-    const c = buildCreature(T.recipes[role], seed, skins, kit, T, { cracks: looks.down.bomb.cracks.count, ...opts });
+    const c = buildCreature(T.recipes[role], seed, skins, kit, T, { cracks: looks.down.bomb.cracks.count, clay: clayOpts, ...opts });
     c.fit = halfWidth / c.halfWidth;
     c.space.scale.setScalar(c.fit);
     c.shadow = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: B.opacity, depthWrite: false }));
@@ -146,6 +159,84 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   }
   let time0 = 0;
 
+  // (WO27) What the sim's events do to clay creatures: every reaction strikes a pose at once; hits and stomps dent;
+  // a wave's daze splats; a dash, a charge (by its state, below), a leap or a shot smears.
+  function clayEvents(events, W) {
+    const who = (id) => (id === 'player' ? player : defenders.get(id));
+    const smear = (key) => {
+      const c = who(key);
+      if (c?.clay) c.smearT = C.smear.poses * (c.period ?? clock.period(c, key === 'player'));
+    };
+    for (const e of events) {
+      switch (e.type) {
+        case 'hit':
+        case 'swat':
+          forced.add('player');
+          if (player.clay) addDent(player, 'hit', rng);
+          break;
+        case 'stomp':
+        case 'tackleHit':
+        case 'bonk':
+        case 'bowled': {
+          const c = who(e.id);
+          if (c?.clay) addDent(c, e.type === 'stomp' ? 'stomp' : 'hit', rng);
+          forced.add(e.id);
+          break;
+        }
+        case 'dizzy': {
+          const c = who(e.id);
+          if (c && e.wave) c.splatting = true;
+          forced.add(e.id);
+          break;
+        }
+        case 'tackle':
+        case 'shootRelease':
+          smear('player');
+          forced.add('player');
+          break;
+        case 'leap':
+          smear(e.id);
+          forced.add(e.id);
+          break;
+        case 'bank':
+        case 'dunk':
+        case 'jump':
+        case 'land':
+        case 'slamLand':
+        case 'airDash':
+        case 'dashCharge':
+        case 'stompBounce':
+          forced.add('player');
+          break;
+        case 'out':
+          outSplat = rules.sudden.outPause;
+          forced.add('player');
+          break;
+        default:
+          if (e.id != null && defenders.has(e.id)) forced.add(e.id);
+      }
+    }
+    void W;
+  }
+
+  // (WO27) One frame of a clay creature (or the gummy look's every-frame animation): strike a pose when its clock
+  // is due, its state changed (key) or an event forced one; ease its splat toward on or off.
+  function drive(c, id, key, pose, dt, time, camera, frozen, mouth) {
+    if (!c.clay) return clock.drive(c, pose, dt, time, camera);
+    const force = forced.delete(id) || lastKey.get(id) !== key;
+    lastKey.set(id, key);
+    const S = C.splat;
+    const target = c.splatting ? 1 : 0;
+    if (c.splat !== target) {
+      // Squashing in over tuck seconds, reforming over reform (seen on its poses, like everything else).
+      const step = dt / (target ? S.tuck : S.reform);
+      c.splat = target ? Math.min(1, c.splat + step) : Math.max(0, c.splat - step);
+      // Reformed: its dents smooth away.
+      if (!target && c.splat === 0) c.dents.length = 0;
+    }
+    return clock.drive(c, pose, dt, time, camera, { force, player: id === 'player', mouth, frozen });
+  }
+
   return {
     get player() {
       return player;
@@ -161,6 +252,12 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         } else if (e.type === 'hit') bomb.gutter = looks.down.bomb.gutter;
         else if (e.type === 'blocked') shieldFlash.set(e.id, looks.shieldFlash);
       }
+      if (clayOpts) clayEvents(events, W);
+    },
+    // (WO27) A creature's body colour (THREE.Color): 'player' or a defender id; null if it isn't drawn.
+    colorOf(id) {
+      const c = id === 'player' ? player : defenders.get(id);
+      return c?.colorC ?? null;
     },
     // W: the sim world. lerpPos(t): the drawn (blended) sim position of thing t, [x, y, z].
     // extras: { squash, lean, visible, frozen, windupPulse(t) }.
@@ -193,7 +290,12 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       const SP = T.states.player;
       if (player.fuse && p.charging && (pp.expr === SP.rest || pp.expr === SP.carry)) pp.expr = SP.charging;
       if (player.fuse) bombLooks(W, pp, dt, extras.ready, extras);
-      animate(player, pp, dt, time, camera);
+      // (WO27) The player splats on an out (for the out's pause) and at a run's end.
+      outSplat = Math.max(0, outSplat - dt);
+      player.splatting = outSplat > 0 || !!W.over;
+      const pkey = `${pp.expr}|${p.phase}|${!!p.shot}|${!!p.aim}|${p.grounded}|${p.slamming}`;
+      const bankFace = picker.reactionOf('player') === 'banked' ? C.mouths.banked : null;
+      drive(player, 'player', pkey, pp, dt, time, camera, extras.frozen, bankFace);
       player.space.visible = extras.visible;
       player.groundGame ??= pz;
       if (p.grounded) player.groundGame = pz;
@@ -259,7 +361,13 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
           dp.shake = [rng.range(-sh, sh), rng.range(-sh, sh)];
           dp.glow = extras.windupPulse(time);
         }
-        animate(c, dp, dt, time, camera);
+        // (WO27) A wave's splat lasts while it's dizzy; a bumper's charge smears (its state turning to charge).
+        if (c.clay) {
+          if (d.dizzy <= 0) c.splatting = false;
+          if (d.type === 'bumper' && d.st === 'charge' && c.lastSt !== 'charge') c.smearT = C.smear.poses * (c.period ?? clock.period(c, false));
+          c.lastSt = d.st;
+        }
+        drive(c, d.id, `${expr}|${d.st}|${d.dizzy > 0}|${!!d.latched}|${d.splitT > 0}`, dp, dt, time, camera, extras.frozen, null);
         c.groundGame ??= 0;
         if (grounded) c.groundGame = dz - d.r;
         placeShadow(c, dx, dy, c.groundGame, Math.max(0, dz - d.r - c.groundGame));
@@ -278,10 +386,14 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       return player.body.localToWorld(out);
     },
     // Where a grabber holds a stolen block, and how big the block is drawn there: its nucleus.
+    // (WO27) In clay the body is opaque: the block is held in front of its belly (looks.clay.gut), just outside.
     gut(id, out) {
       const c = defenders.get(id);
       if (!c) return null;
-      out.copy(c.nuc);
+      if (c.clay) {
+        const G = C.gut;
+        out.set(0, c.H * G.at, (c.radiusAt(G.at) + T.gutSize * c.sh.W * 0.5) * G.out);
+      } else out.copy(c.nuc);
       c.body.localToWorld(out);
       return T.gutSize * c.sh.W * c.S * c.fit;
     },
@@ -303,11 +415,23 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       for (const [id, c] of defenders) out[id] = c.glowNow;
       return out;
     },
+    // (WO27) Each creature's poses struck so far and its legs' first foot (for checks): { player: { poses, foot }, id: ... }.
+    poses() {
+      const one = (c) => ({ poses: c.poses ?? null, foot: c.legs[0] ? c.legs[0].foot.toArray() : null, root: c.root.position.toArray(), clay: !!c.clay });
+      const out = { player: one(player) };
+      for (const [id, c] of defenders) out[id] = one(c);
+      return out;
+    },
     reset() {
       for (const c of defenders.values()) drop(c);
       defenders.clear();
       shieldFlash.clear();
       picker.clear();
+      forced.clear();
+      lastKey.clear();
+      outSplat = 0;
+      player.splatting = false;
+      player.splat = 0;
     },
   };
 }

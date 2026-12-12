@@ -5,6 +5,8 @@ import { GLASS_FRAGMENT, GLASS_VERTEX } from './glsl/glassLoot.glsl.js';
 
 // The creature skins (WO6) are part of the library too: gummy() and fur(), in ./skins.js.
 export { createSkins, patchReport } from './skins.js';
+// (WO27) Plasticine (clayMat) and the painted stone wall (stoneMat), in ./clay.js.
+export { createClay, clayPatchReport } from './clay.js';
 // (WO14) The giant's eyes, face sprites and velvet glove, in ./giant.js.
 export { createGiantMaterials, giantPatchReport } from './giant.js';
 

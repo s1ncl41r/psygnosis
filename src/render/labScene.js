@@ -48,13 +48,23 @@ export function applyLabScene(renderer, scene, looks, mats, court) {
     Object.assign(fogNow, { near: scene.fog.near, far: scene.fog.far, courtFar: far, camera: { x: c.x, y: c.y, z: c.z } });
   }
 
-  // The court in the lab's colours.
-  mats.court.color.setHex(L.court);
-  mats.court.roughness = L.courtRoughness;
-  mats.court.envMapIntensity = L.courtEnv;
-  mats.rim.color.setHex(L.rim);
-  mats.dark.color.setHex(L.dark);
-  if (mats.line) mats.line.color.setHex(L.line);
+  if (looks.style === 'clay') {
+    // (WO27) The clay look keeps the lab's soft boxes, fog fit and specks, in its own studio colours and exposure;
+    // the court is clay (src/render/claySet.js).
+    const K = looks.clay.light;
+    renderer.toneMappingExposure = K.exposure;
+    scene.background = new THREE.Color(K.background);
+    scene.fog.color.set(K.fog);
+    mats.dark.color.setHex(L.dark);
+  } else {
+    // The court in the lab's colours.
+    mats.court.color.setHex(L.court);
+    mats.court.roughness = L.courtRoughness;
+    mats.court.envMapIntensity = L.courtEnv;
+    mats.rim.color.setHex(L.rim);
+    mats.dark.color.setHex(L.dark);
+    if (mats.line) mats.line.color.setHex(L.line);
+  }
 
   // Specks drifting slowly upward, wrapping round.
   const S = L.specks;

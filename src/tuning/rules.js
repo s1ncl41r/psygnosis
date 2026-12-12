@@ -448,6 +448,8 @@ export const rules = {
     options: [
       { id: 'movement', values: [{ id: 'momentum', word: null }, { id: 'grip', word: 'grip' }] },
       { id: 'giant', values: [{ id: 'off', word: null }, { id: 'on', word: 'giant' }] },
+      // (WO27) The look: clay (the default) or the shelved gummy look up to WO26.
+      { id: 'look', values: [{ id: 'clay', word: null }, { id: 'gummy', word: 'gummy' }] },
     ],
   },
   // (WO21) Downward. Floors are discs of square tiles with an open edge and a void below; floor k's top is gap

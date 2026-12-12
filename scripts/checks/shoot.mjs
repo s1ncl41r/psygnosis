@@ -217,8 +217,9 @@ export default async function shoot(game) {
         psy.advance(1);
         coiled = evs('coil').length > 0;
       }
-      // A short, low shot along the line to the hole, over the Leaper.
-      hold(stepsFor(4, psy.state().chain.length));
+      // A shot along the line to the hole, over the Leaper. (WO26: the hold sets the speed, so a 4-unit shot became
+      // a 0.3 s hop under the Leaper's reach; 6 flies about 1.3 high for 0.5 s and still falls short of the catch.)
+      hold(stepsFor(6, psy.state().chain.length));
       s = release(3 * sps);
       out.swat = { coiled, leaps: evs('leap').length, swats: evs('swat').length, shotAfter: !!s.player.shot, released: evs('shootRelease').length };
 

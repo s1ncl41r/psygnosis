@@ -71,6 +71,18 @@ export function buildCourt(looks, mats, layout) {
     // centre line: it has one end to get to.
     group.add(buildPitchLine(looks, mats, court.halfD * 2, false, layout.pitch.startX));
     for (const x of layout.pitch.lines) group.add(buildPitchLine(looks, mats, court.halfD * 2, true, x));
+  } else if (mats.clayStrip) {
+    // (WO27) The clay look: the markings are rolled clay strips lying on the floor.
+    const sr = looks.clay.court.strip;
+    const ring = new THREE.Mesh(flatOn(new THREE.TorusGeometry(looks.markRingRadius, sr, 8, 96)), mats.clayStrip);
+    ring.position.y = sr * 0.5;
+    ring.receiveShadow = true;
+    group.add(ring);
+    if (!round) {
+      const line = new THREE.Mesh(new THREE.CapsuleGeometry(sr, court.halfD * 2, 4, 8).rotateX(Math.PI / 2), mats.clayStrip);
+      line.position.y = sr * 0.5;
+      group.add(line);
+    }
   } else {
     mark(new THREE.RingGeometry(looks.markRingRadius - lw / 2, looks.markRingRadius + lw / 2, 64), mats.rim, 0, 0, lift);
     // A centre line says "two ends": only the shelved rectangle has one.
@@ -85,6 +97,14 @@ export function buildCourt(looks, mats, layout) {
 // (WO19) A line across the pitch at x (sim axes), `length` long, markWidth wide: the start line (the rim's
 // material) or a faint formation line (the moving hole's faint material).
 export function buildPitchLine(looks, mats, length, faint, x = 0) {
+  // (WO27) The clay look: the start line is a rolled clay strip.
+  if (!faint && mats.clayStrip) {
+    const sr = looks.clay.court.strip;
+    const strip = new THREE.Mesh(new THREE.CapsuleGeometry(sr, length, 4, 8).rotateX(Math.PI / 2), mats.clayStrip);
+    strip.position.set(x, sr * 0.5, 0);
+    strip.name = 'startLine';
+    return strip;
+  }
   const m = new THREE.Mesh(flatOn(new THREE.PlaneGeometry(looks.markWidth, length)), faint ? mats.holeTrack : mats.rim);
   m.position.set(x, looks.markLift * (faint ? 3 : 1), 0);
   m.receiveShadow = !faint;

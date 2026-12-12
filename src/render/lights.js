@@ -39,6 +39,24 @@ export function buildLabLights(looks, court) {
   return group;
 }
 
+// (WO27) The clay look's studio: a warm key with soft shadows, a cool rim and a hemisphere fill (looks.clay.light).
+// group.userData.key is the key light; userData.keyIntensity its base intensity (the flicker shifts it).
+export function buildClayLights(looks, court) {
+  const L = looks.clay.light;
+  const group = new THREE.Group();
+  group.name = 'lights';
+  group.add(new THREE.HemisphereLight(L.hemi.sky, L.hemi.ground, L.hemi.intensity));
+  const key = new THREE.DirectionalLight(L.key.color, L.key.intensity);
+  key.position.copy(new THREE.Vector3(...L.key.from).normalize().multiplyScalar(looks.sunDistance));
+  fitShadow(key, looks, court, looks.sunDistance);
+  const rim = new THREE.DirectionalLight(L.rim.color, L.rim.intensity);
+  rim.position.set(...L.rim.from);
+  group.add(key, key.target, rim);
+  group.userData.key = key;
+  group.userData.keyIntensity = L.key.intensity;
+  return group;
+}
+
 // court: from the sim's court helper (src/sim/court.js), so the shadows cover whatever shape it is.
 // The grey-box rig: shelved while looks.creatureArt is on.
 export function buildLights(looks, court) {

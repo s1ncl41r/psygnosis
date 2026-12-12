@@ -156,7 +156,8 @@ export function knockLoose(W, n, speed, by, why) {
 
 // Make a defender dizzy for at least t seconds. word: what the floating word says (an i18n id suffix).
 // (WO24) A mite or a splitling pops instead; a splitter starts to split (its seam glows for splitDelay first).
-export function daze(W, d, t, word) {
+// wave: (WO27) dazed by a dunk, bank or slam wave; only said in the event (the clay look splats it), no rule reads it.
+export function daze(W, d, t, word, wave = false) {
   if (d.type === 'mite' || d.type === 'splitling') {
     pop(W, d);
     return;
@@ -171,7 +172,7 @@ export function daze(W, d, t, word) {
   d.st = 'stalk';
   d.cd = W.rules.dizzy.afterCooldown;
   dropLoot(W, d);
-  W.emit({ type: 'dizzy', id: d.id, word: word ?? null, x: d.x, y: d.y, z: d.z });
+  W.emit({ type: 'dizzy', id: d.id, word: word ?? null, wave, x: d.x, y: d.y, z: d.z });
 }
 
 // Throw a defender away from a point (fx, fy) at horiz speed, and up (scaled by chaos).
@@ -214,7 +215,7 @@ export function wave(W, x, y, opts = {}) {
       continue;
     }
     if (d.latched) peel(W, d, p.x, p.y);
-    daze(W, d, r.slamDizzy, 'oof');
+    daze(W, d, r.slamDizzy, 'oof', true);
     fling(W, d, x, y, r.slamThrow / Math.sqrt(d.mass), r.slamUp);
   }
   const kick = (thing) => {

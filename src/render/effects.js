@@ -53,8 +53,17 @@ const WORDS = {
   shotMiss: (e) => [e.side === 'long' ? 'word.missLong' : 'word.missShort', 'plain'],
 };
 
-export function createEffects(scene, mats, looks, wordsLayer) {
+// (WO27) The clay look's craft effects replace the particle looks: which events make which (the rest puff).
+const CRAFTED = new Set([
+  'jump', 'land', 'plant', 'airDash', 'dashCharge', 'slamLand', 'leap', 'chargeJump', 'shootRelease',
+  'hit', 'tackleHit', 'bonk', 'stomp', 'swat', 'blocked', 'bowled', 'bank', 'dunk', 'dizzy', 'out',
+]);
+
+// craft (WO27): the clay look's craft effects (createClayFx), or null in the gummy look. colorOf(id): a creature's
+// body colour ('player' or a defender id), for crumbs and splats.
+export function createEffects(scene, mats, looks, wordsLayer, craft = null, colorOf = () => null) {
   const sq = looks.squash;
+  let quiet = false; // (WO27) this event has its own craft effect: its particle burst says nothing
   const rng = makeRng('looks');
   let s = sq.rest;
   let sv = 0;
@@ -95,6 +104,11 @@ export function createEffects(scene, mats, looks, wordsLayer) {
   function burst(spec, x, y, z, n = 0, speed = 0, dir = null) {
     const P = looks.particles;
     if (speed < (spec.minSpeed ?? 0)) return;
+    // (WO27) Clay: any other burst is one cotton puff.
+    if (craft) {
+      if (!quiet) craft.puff(x, y, z, dir);
+      return;
+    }
     let count = spec.count + (spec.perBlock ?? 0) * n + (spec.perSpeed ?? 0) * speed;
     count = Math.floor(Math.min(spec.maxCount ?? Infinity, count));
     const sp = spec.speed + (spec.speedPerSpeed ?? 0) * speed;
@@ -129,6 +143,33 @@ export function createEffects(scene, mats, looks, wordsLayer) {
     shake = Math.min(looks.shake.max, Math.max(shake, a));
   }
 
+  // (WO27) An event's craft effect in the clay look: puffs (a ring of them on a slam landing), a star beside an
+  // impact, crumbs in the hit thing's colour, worm confetti on a bank or dunk, a floor splat on a wave's daze or an out.
+  function craftEvent(e, W) {
+    const X = looks.clay.fx;
+    const S = looks.clay.splat;
+    const dark = (id) => colorOf(id)?.clone().multiplyScalar(S.colorMul) ?? new THREE.Color(looks.colors.dark);
+    const n = X.puffs[e.type] ?? 0;
+    const dir = e.dirX != null ? Math.atan2(-e.dirY, -e.dirX) : null;
+    if (e.type === 'slamLand') craft.puffRing(e.x, e.y, n);
+    else if (e.type !== 'land' || e.speed >= (looks.bursts.land.minSpeed ?? 0)) {
+      for (let i = 0; i < n; i++) craft.puff(e.x, e.y, e.type === 'airDash' ? e.z : 0, dir);
+    }
+    const z = e.z ?? W.player.radius;
+    if (X.stars.includes(e.type)) craft.star(e.x, e.y, z);
+    if (e.type === 'hit') craft.crumbs(e.x, e.y, W.player.radius, colorOf('player') ?? looks.colors.white, X.crumbs.hit);
+    if (e.type === 'stomp') craft.crumbs(e.x, e.y, z, colorOf(e.id) ?? looks.colors.white, X.crumbs.stomp);
+    if (e.type === 'bank') craft.worms(e.hx ?? 0, e.hy ?? 0, X.worms.bank);
+    if (e.type === 'dunk') craft.worms(e.hx ?? 0, e.hy ?? 0, Math.min(X.worms.max, X.worms.dunk + X.worms.perSphere * (e.n ?? 0)));
+    const splat = (id, x, y) => {
+      craft.floorSplat(x, y, dark(id));
+      craft.crumbs(x, y, 0, colorOf(id) ?? looks.colors.white, X.crumbs.splat);
+    };
+    if (e.type === 'dizzy' && e.wave) splat(e.id, e.x, e.y);
+    if (e.type === 'out') splat('player', e.x, e.y);
+    if (e.type === 'runOver') splat('player', W.player.x, W.player.y);
+  }
+
   return {
     // events: drained sim events. W: the sim world (read only).
     onEvents(events, W) {
@@ -138,6 +179,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       for (const e of events) {
         const word = WORDS[e.type]?.(e);
         if (word) say(word[0], word[1], e.x ?? 0, e.y ?? 0, e.z ?? 0, word[2]);
+        quiet = !!craft && CRAFTED.has(e.type);
+        if (craft && (quiet || e.type === 'runOver')) craftEvent(e, W);
         switch (e.type) {
           case 'jump':
             sv += sq.jumpKick;
@@ -392,7 +435,7 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
         }
       }
-      void W;
+      quiet = false;
     },
 
     // dt: frame seconds (0 while frozen in hit-stop: effects keep moving in real time via realDt).
@@ -416,7 +459,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
 
       // Tackle trail. (WO25) And the streak behind a shot in flight: (WO26) more particles (a longer streak) the
       // faster the throw, one more per looks.shoot.streakPer of launch speed.
-      const trail = p.phase === 'tackle' ? 1 : p.shot ? Math.max(1, Math.round(shotStreak / looks.shoot.streakPer)) : 0;
+      // (WO27) Clay has no trail: the smear on the creature says "fast" instead.
+      const trail = craft ? 0 : p.phase === 'tackle' ? 1 : p.shot ? Math.max(1, Math.round(shotStreak / looks.shoot.streakPer)) : 0;
       for (let i = 0; i < trail && parts.length < P.trailMax; i++) {
         spawnPart(mats.white, p.x, p.z + p.radius, p.y, rng.range(-P.trailSpread, P.trailSpread), rng.range(P.trailUp[0], P.trailUp[1]), rng.range(-P.trailSpread, P.trailSpread), P.trailLife);
       }
@@ -471,6 +515,7 @@ export function createEffects(scene, mats, looks, wordsLayer) {
         }
       }
 
+      craft?.update(realDt, camera);
       shake = Math.max(0, shake - looks.shake.decay * realDt);
       hoopFlash = Math.max(0, hoopFlash - realDt);
       flashT = Math.max(0, flashT - realDt);
@@ -504,6 +549,7 @@ export function createEffects(scene, mats, looks, wordsLayer) {
       for (const q of words) q.el.remove();
       parts.length = rings.length = words.length = 0;
       flashT = 0;
+      craft?.clear();
     },
   };
 }

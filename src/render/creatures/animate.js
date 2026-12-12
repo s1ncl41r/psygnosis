@@ -31,6 +31,9 @@ const qUp = new THREE.Quaternion();
 const qYaw = new THREE.Quaternion();
 const qFuse = new THREE.Quaternion();
 const qNone = new THREE.Quaternion();
+const m1 = new THREE.Matrix4();
+const m2 = new THREE.Matrix4();
+const ONE = new THREE.Vector3(1, 1, 1);
 
 function seg(m, a, b) {
   v4.subVectors(b, a);
@@ -99,7 +102,19 @@ export function animate(c, pose, dt, time, camera) {
   const n = Math.max(1, Math.ceil(Math.min(dt, T.maxFrame) / T.subStep));
   const h = Math.min(dt, T.maxFrame) / n;
   const J = T.jelly;
-  if (pose.sq != null) {
+  if (c.clay) {
+    // (WO27) Plastic, not elastic: a kick becomes a held squash that eases away; the squash snaps toward a deeper
+    // target and eases back slowly toward a shallower one, with no bounce. A splat squashes it into a lump.
+    const CL = c.CL;
+    c.sqHold += c.sqV * CL.squash.kickSquash;
+    c.sqV = 0;
+    const back = CL.easeBack / CL.dentsLast;
+    let target = (pose.sq ?? J.targets[st] ?? 1) + c.sqHold;
+    target = lerp(target, CL.splat.squash, c.splat);
+    const rate = Math.abs(target - 1) > Math.abs(c.sq - 1) ? CL.squash.snap : back;
+    c.sq = clamp(lerp(c.sq, target, ease(rate, dt)), J.min, J.max);
+    c.sqHold *= Math.exp(-dt * back);
+  } else if (pose.sq != null) {
     c.sq = pose.sq;
     c.sqV = 0;
   } else {
@@ -400,19 +415,39 @@ export function animate(c, pose, dt, time, camera) {
     ar.eg.rotation.set(-c.e.elb * (st === 'carry' ? 0 : 1), 0, ar.side * (st === 'carry' ? -c.e.elb : 0));
   }
   const M = T.mouth;
-  if (c.mouthLine) {
-    const shut = c.e.mh < M.shutBelow;
-    c.mouthLine.visible = shut;
-    c.mouth.visible = !shut;
+  const mouthW = c.sh.W * M.scale * (rc.mouth?.width || 1);
+  if (c.clay) {
+    // (WO27) The mouth shape picked when the pose was struck (strikePose), replaced, never blended.
+    const Ms = c.CL.mouths.shapes;
+    const shape = c.mouthShape;
+    const open = Ms[shape] && !Ms[shape].line ? Ms[shape] : null;
+    const restOpen = shape === 'rest' && !c.mouthLine;
+    if (c.mouthLine) c.mouthLine.visible = shape === 'rest';
+    c.smileLine.visible = shape === 'smile';
+    c.mouth.visible = !!open || restOpen;
+    if (open) c.mouth.scale.set(open.w * c.mouthJit[0] * mouthW, open.h * c.mouthJit[1] * M.scale, M.depth);
+    else c.mouth.scale.set(c.e.mw * mouthW, Math.max(c.e.mh, M.shutBelow) * M.scale, M.depth);
+    if (c.teeth) c.teeth.visible = shape === 'rest' || !!open?.teeth;
+  } else {
+    if (c.mouthLine) {
+      const shut = c.e.mh < M.shutBelow;
+      c.mouthLine.visible = shut;
+      c.mouth.visible = !shut;
+    }
+    c.mouth.scale.set(c.e.mw * mouthW, c.e.mh * M.scale, M.depth);
   }
-  c.mouth.scale.set(c.e.mw * c.sh.W * M.scale * (rc.mouth?.width || 1), c.e.mh * M.scale, M.depth);
 
   // Glow is a signal: it rises with state. pose.glow pulses it (the bumper's wind-up).
   const Gw = T.glow;
   const gl = Gw.rest + c.e.glow * Gw.scale * (pose.glow ?? 1)
     * (st === 'carry' ? 1 - Gw.carryPulse[1] + Gw.carryPulse[1] * Math.sin(time * Gw.carryPulse[0]) : 1);
   for (const m of c.mats) { m.emissiveIntensity = gl; m.userData.u.uDetail.value = c.detail; }
-  c.lidM.emissiveIntensity = gl * Gw.lid;
+  if (c.clay) {
+    // (WO27) Clay stays matte: its faint emissive rises a little with the tell glow.
+    const Mt = c.CL.material;
+    const ce = Mt.emissive + Mt.tellGlow * Math.max(0, gl - Gw.rest);
+    for (const m of c.clayMats) m.emissiveIntensity = ce;
+  } else c.lidM.emissiveIntensity = gl * Gw.lid;
   c.glowNow = gl;
 
   // The nucleus lags the body and sloshes.
@@ -438,10 +473,12 @@ export function animate(c, pose, dt, time, camera) {
     c.fur.lag.value.lerp(v1, ease(Fl.rate, dt));
   }
   const bu = c.bodyM.userData.u;
-  bu.uNuc.value.copy(c.nuc);
-  if (camera) {
-    bu.uCamObj.value.copy(camera.position);
-    c.body.worldToLocal(bu.uCamObj.value);
+  if (!c.clay) {
+    bu.uNuc.value.copy(c.nuc);
+    if (camera) {
+      bu.uCamObj.value.copy(camera.position);
+      c.body.worldToLocal(bu.uCamObj.value);
+    }
   }
   if (c.shellM) c.shellM.userData.u.uPearl.value = T.pearl;
   // (WO24) The spitter's snout puffs out with the wind-up (pose.snout 0..1) and recoils after a spit (pose.recoil
@@ -453,6 +490,114 @@ export function animate(c, pose, dt, time, camera) {
   if (c.seamM) c.seamM.emissiveIntensity = lerp(T.seam.glow[0], T.seam.glow[1], pose.seam ?? 0);
   if (c.shieldM) c.shieldM.emissiveIntensity = T.shield.flash * (pose.shieldFlash ?? 0);
   if (T.everyOtherSpine) c.spines.forEach((s, i) => { s.visible = i % 2 === 0; });
+  if (c.clay) clayParts(c);
+}
+
+// (WO27) A splat tucks the parts away (c.splat 0..1): everything on the body shrinks to nothing, legs and antennae
+// go; the smear blob trails the body while it lasts.
+function clayParts(c) {
+  const k = 1 - c.splat;
+  for (const { o, s } of c.parts) {
+    if (o.userData.animated) o.scale.multiplyScalar(k);
+    else o.scale.copy(s).multiplyScalar(k);
+  }
+  c.world.visible = c.splat < 0.5;
+  const Sm = c.CL.smear;
+  c.smear.visible = c.smearT > 0;
+  if (c.smear.visible) {
+    // Behind the body's centre, pointing back along its travel (the root faces the heading), body-width.
+    const len = c.H * c.S * Sm.length;
+    const w = c.sh.W * c.S * Sm.width;
+    c.smear.position.set(0, c.body.position.y + c.H * c.S * c.sq * 0.5, 0);
+    c.smear.rotation.set(-PI / 2, 0, 0);
+    c.smear.scale.set(w, len, w);
+  }
+}
+
+// (WO27) Strike a new pose (the clay look's stepped clock): re-seed the boil, nudge the body by a tiny random tilt
+// and shift, pick the mouth (with its jitter), count down the smear, and fade the dents. rng: a looks stream.
+// mouth: a forced mouth shape (the player's bank shows wide), or null. jitter: false in the 'smooth' timing (no
+// stepping: the clay doesn't boil and the body isn't nudged every frame).
+export function strikePose(c, rng, dt, mouth, jitter = true) {
+  const CL = c.CL;
+  const Mo = CL.mouths;
+  // The expression this pose shows (the animator sets it too; the mouth is picked from it here).
+  setExpression(c, c.exprNext ?? c.expr);
+  const was = c.mouthShape;
+  c.mouthShape = c.splat > 0.5 ? 'none' : mouth ?? Mo.byExpression[c.expr] ?? 'rest';
+  if (jitter) {
+    const boil = rng.next() * 100;
+    for (const m of c.clayMats) m.userData.u.uBoil.value = boil;
+    const nd = CL.nudge * CL.boil;
+    c.nudge.tilt = (rng.next() - 0.5) * 2 * nd;
+    c.nudge.roll = (rng.next() - 0.5) * 2 * nd;
+    c.nudge.x = (rng.next() - 0.5) * 2 * nd;
+    c.nudge.z = (rng.next() - 0.5) * 2 * nd;
+    c.mouthJit[0] = 1 + (rng.next() - 0.5) * 2 * Mo.jitter;
+    c.mouthJit[1] = 1 + (rng.next() - 0.5) * 2 * Mo.jitter;
+  } else {
+    Object.assign(c.nudge, { tilt: 0, roll: 0, x: 0, z: 0 });
+    if (was !== c.mouthShape) c.mouthJit.fill(1);
+  }
+  c.smearT -= dt;
+  // Dents fade over dentsLast; the body's four slots are its uniform.
+  const D = c.bodyM.userData.u.uDents.value;
+  for (let i = 0; i < D.length; i++) {
+    const d = c.dents[i];
+    if (d) d.age += dt;
+    D[i].w = d ? d.depth * Math.max(0, 1 - d.age / CL.dentsLast) : 0;
+    if (d) D[i].set(d.p.x, d.p.y, d.p.z, D[i].w);
+  }
+  c.poses++;
+}
+
+// (WO27) Dent the body: kind 'hit' (a random side) or 'stomp' (the top). Slots are reused oldest first.
+export function addDent(c, kind, rng) {
+  const CL = c.CL;
+  const H = c.H;
+  let p;
+  if (kind === 'stomp') p = new THREE.Vector3(0, H, 0);
+  else {
+    const t = 0.3 + rng.next() * 0.4;
+    const a = rng.next() * PI * 2;
+    const r = c.radiusAt(t);
+    p = new THREE.Vector3(Math.sin(a) * r, H * t, Math.cos(a) * r);
+  }
+  c.dents[c.dentAt % CL.dents.slots] = { p, depth: CL.dents[kind] ?? CL.dents.hit, age: 0 };
+  c.dentAt++;
+}
+
+// (WO27) Between poses ('glide'): the root follows the sim (where it is, its heading, a tumble), and the legs and
+// antennae ride with it, held relative to the root as they were when the pose was struck. The body pose, face and
+// clay are held.
+export function glide(c, pose) {
+  c.heading = pose.heading;
+  if (pose.tumble && c.tumble >= 1) c.tumbleQ.copy(pose.tumble);
+  placeRoot(c, pose);
+  // world = root now * (root at the pose)^-1, so the legs and antennae move with the root.
+  m1.compose(c.root.position, c.root.quaternion, ONE);
+  m2.compose(c.poseRoot.p, c.poseRoot.q, ONE).invert();
+  m1.multiply(m2);
+  m1.decompose(c.world.position, c.world.quaternion, v5);
+  c.world.scale.copy(ONE);
+  c.space.updateMatrixWorld(true);
+}
+
+// (WO27) Before a new pose: bake the glide into the feet, the antennae and the fuse tip (they stay where they were
+// drawn), reset the world to the space, and after the pose remember where the root was.
+export function bakeGlide(c) {
+  c.world.updateMatrix();
+  const m = c.world.matrix;
+  for (const l of c.legs) l.foot.applyMatrix4(m);
+  for (const an of c.ants) { an.mid.applyMatrix4(m); an.tip.applyMatrix4(m); }
+  if (c.fuseState) c.fuseState.tip.applyMatrix4(m);
+  if (c.lastBase) c.lastBase.applyMatrix4(m);
+  c.world.position.set(0, 0, 0);
+  c.world.quaternion.identity();
+}
+export function rememberRoot(c) {
+  c.poseRoot.p.copy(c.root.position);
+  c.poseRoot.q.copy(c.root.quaternion);
 }
 
 // Position, turn and squash the root and body (the lab's place()).
@@ -469,6 +614,20 @@ function place(c, pose, time) {
   // (WO22) swell: the bomb's load makes it bigger (drawing only).
   const sw = S * (1 + (pose.swell ?? 0));
   c.body.scale.set(sw * sx, sw * sy, sw * sx);
+  if (c.clay) {
+    // (WO27) The pose's nudge (a tiny tilt and shift), and a smear's stretch along the travel (the root faces it).
+    c.body.rotation.x += c.nudge.tilt;
+    c.body.rotation.z = c.nudge.roll;
+    c.body.position.x += c.nudge.x;
+    c.body.position.z = c.nudge.z;
+    if (c.smearT > 0) c.body.scale.z *= c.CL.smear.stretch;
+  }
+  placeRoot(c, pose);
+}
+
+// Turn and place the root (from the sim, every frame in the clay look's glide).
+function placeRoot(c, pose) {
+  const S = c.S;
   // Upright: turned to its heading. Tumbling: the physics rotation (with the heading it had when it fell).
   qUp.setFromAxisAngle(Y, c.heading);
   if (c.tumble > 0) {

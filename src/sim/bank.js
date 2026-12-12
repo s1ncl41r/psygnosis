@@ -115,7 +115,7 @@ function bank(W, dunk, hole, shot = null) {
       continue;
     }
     if (clinging) peel(W, d, p.x, p.y);
-    daze(W, d, dizzy, null);
+    daze(W, d, dizzy, null, true);
     const horiz = (clinging ? r.bankThrowLatched : r.bankThrow * (1 - m / reach) + r.bankThrowMin) * (dunk ? r.dunkThrowScale : 1);
     fling(W, d, hole.x, hole.y, horiz, dunk ? r.dunkUp : r.bankUp);
   }

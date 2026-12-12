@@ -2,13 +2,15 @@
 // and never touches physics. Entities are matched to meshes by id each frame.
 import * as THREE from 'three';
 import { makeRng } from '../rng.js';
-import { createGiantMaterials, createMaterials } from './materials/index.js';
+import { createClay, createGiantMaterials, createMaterials } from './materials/index.js';
+import { buildClaySet, clayCourtMaterials } from './claySet.js';
+import { createClayFx } from './clayFx.js';
 import {
   buildBlock, buildCourt, buildDefender, buildGlassSphere, buildHole, buildHoleTrack, buildPlayer, buildProp, buildRing, buildStars, buildWall, setLean, setWall,
 } from './shapes.js';
 import { createPickLayer } from './pickLayer.js';
 import { createSkins } from './materials/skins.js';
-import { buildLabLights, buildLights, fitLights } from './lights.js';
+import { buildClayLights, buildLabLights, buildLights, fitLights } from './lights.js';
 import { applyLabScene } from './labScene.js';
 import { createFollowCamera } from './followCamera.js';
 import { createEffects } from './effects.js';
@@ -84,16 +86,25 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   const art = looks.creatureArt;
 
   const mats = createMaterials(looks);
+  // (WO27) The clay look (looks.style 'clay', with creature art): plasticine creatures, a clay court on a clay floor
+  // inside a painted stone wall, a warm studio light, craft effects. 'gummy' is the look up to WO26.
+  const clayLook = art && looks.style === 'clay';
+  const clayKit = clayLook ? createClay(looks) : null;
+  if (clayLook) Object.assign(mats, clayCourtMaterials(looks, clayKit));
   const layout = courtLayout(looks, rules);
   // (WO19) The court drawn now: the round court, or the pitch with this team's lines (useCourt swaps it).
   let court = buildCourt(looks, mats, layout);
   let courtKey = 'round';
   scene.add(court);
-  const lights = art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
+  let set = clayLook ? buildClaySet(looks, clayKit, layout.court) : null;
+  if (set) scene.add(set);
+  const lights = clayLook ? buildClayLights(looks, layout.court) : art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
   scene.add(lights);
   const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
   const skins = art ? createSkins(creatures) : null;
-  const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins) : null;
+  const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins, clayKit) : null;
+  // (WO27) The stop-motion flicker: exposure and the key light shift a little on each tick of the effects' clock.
+  const flick = { acc: 0, rng: makeRng('clay-flicker') };
   // (WO14) The giant beyond the far rim: eyes, a blurred face and a glove. His own materials, never fogged.
   // (WO15) Shelved: not built at all (#giant unshelves him at boot).
   const giant = giantLooks && !rules.giant.shelved ? createGiant(scene, { giant: giantLooks, rules, looks }, mats, createGiantMaterials(giantLooks)) : null;
@@ -131,6 +142,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     const next = courtLayout(looks, rules, pitch ? 'pitch' : down ? 'down' : arena ? 'arena' : 'sandbox', lines);
     court = buildCourt(looks, mats, next);
     scene.add(court);
+    if (set) {
+      scene.remove(set);
+      set.traverse((o) => o.geometry?.dispose());
+      set = buildClaySet(looks, clayKit, next.court);
+      scene.add(set);
+    }
     mainHole = court.getObjectByName('hole');
     holeParts[0] = holePartsOf(mainHole);
     fitLights(lights, looks, next.court);
@@ -142,7 +159,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   // (effects) works on it and the creature's body copies the result.
   const player = buildPlayer(looks, mats);
   scene.add(player);
-  const effects = createEffects(scene, mats, looks, wordsLayer);
+  const craft = clayLook ? createClayFx(scene, looks, clayKit) : null;
+  const effects = createEffects(scene, mats, looks, wordsLayer, craft, (id) => beings?.colorOf(id) ?? null);
   const stack = createStack(looks, rules);
   const stamina = createStaminaRing(scene, looks, mats);
   const chargeRing = createChargeRing(scene, looks, mats);
@@ -343,6 +361,19 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         skins.shared.uTime.value = time;
         lab.update(dt, follow.camera);
       }
+      if (clayLook) {
+        clayKit.sync();
+        // The flicker steps with the craft effects' clock; off in the 'smooth' timing (the control).
+        const CL = looks.clay;
+        flick.acc += dt;
+        if (flick.acc >= 1 / CL.fx.rate) {
+          flick.acc = 0;
+          const on = CL.flicker && CL.timing !== 'smooth';
+          const a = on ? CL.flickerAmount : 0;
+          renderer.toneMappingExposure = CL.light.exposure * (1 + flick.rng.range(-a, a));
+          lights.userData.key.intensity = lights.userData.keyIntensity * (1 + flick.rng.range(-a, a));
+        }
+      }
 
       for (const [id, age] of absorbing) absorbing.set(id, age + dt);
       const pcx = x;
@@ -509,6 +540,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       },
       glow: () => beings.glow(),
       legs: () => beings.legs(),
+      // (WO27) The look, each creature's poses struck (and its first foot and root), the craft effects alive.
+      look: looks.style,
+      clay: clayLook,
+      poses: () => beings.poses(),
+      craft: () => craft?.counts() ?? null,
+      exposure: () => renderer.toneMappingExposure,
       fog: () => lab.fog(),
       crown: () => beings.crown(new THREE.Vector3()),
       gut: (id) => {

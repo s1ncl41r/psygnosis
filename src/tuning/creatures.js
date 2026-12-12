@@ -12,6 +12,8 @@ export const creatures = {
       eyes: { count: 2, size: 0.26, height: 0.56, spacing: 0.68, rimmed: false, lids: false, iris: 28 },
       mouth: { width: 1.9, curve: 0.4 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: true, knobs: true, arms: true },
+      // (WO27) The clay look: its finish (looks.clay.finishes) and its pose rate in 24ths of a second.
+      clay: { finish: 'smooth', rate: 2 },
     },
     // Heavy charger: a shell cap is its ram; four wide wiry legs plant for the wind-up; low grumpy face.
     bumper: {
@@ -20,7 +22,9 @@ export const creatures = {
       legs: { count: 4, style: 'wiry', length: 0.85 },
       eyes: { count: 2, size: 0.13, height: 0.34, spacing: 0.66, rimmed: true, lids: true },
       mouth: { width: 1.3, curve: -0.35 },
-      parts: { shell: true, antennae: true, skirt: false, spines: false, fuzz: false, knobs: false, arms: false },
+      // (WO27) teeth: three blunt clay teeth, shown with the rest line and the grit and wide mouths (clay look).
+      parts: { shell: true, antennae: true, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, teeth: true },
+      clay: { finish: 'thumbed', rate: 4 },
     },
     // Light, fast thief: see-through, so the block it steals glows inside it; six skittering legs; long arms.
     grabber: {
@@ -30,6 +34,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.22, height: 0.58, spacing: 0.5, rimmed: false, lids: false },
       mouth: { width: 1 },
       parts: { shell: false, antennae: true, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
+      clay: { finish: 'thumbed', rate: 2 },
     },
     // Slow and cuddly: furry ball on two stubby soft legs, arms to wrap you, a contented smile.
     hugger: {
@@ -39,6 +44,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.24, height: 0.64, spacing: 0.46, rimmed: false, lids: true },
       mouth: { width: 1.2, curve: 0.5 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
+      clay: { finish: 'scored', rate: 3 },
     },
     // (WO9) Pal: the hugger's recipe in the player's hue (5), with a seed of its own.
     pal: {
@@ -48,6 +54,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.24, height: 0.64, spacing: 0.46, rimmed: false, lids: true },
       mouth: { width: 1.2, curve: 0.5 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true },
+      clay: { finish: 'scored', rate: 3 },
     },
     // (WO12) Leaper: a spiny egg on two long wiry legs that fold deep to coil, and straighten to spring.
     leaper: {
@@ -57,6 +64,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.2, height: 0.82, spacing: 0.42, rimmed: false, lids: true },
       mouth: { width: 0.8, curve: 0.15 },
       parts: { shell: false, antennae: false, skirt: false, spines: true, fuzz: false, knobs: false, arms: false },
+      clay: { finish: 'smooth', rate: 2 },
     },
     // (WO22) Bomb: the player in Downward. A near-black lacquered ball (body s and l override color.body), big
     // white eyes with lids, a cocky grin, stubby soft legs, small arms; a copper cap on top with a lit fuse.
@@ -67,6 +75,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.3, height: 0.58, spacing: 0.62, rimmed: false, lids: true, iris: 40 },
       mouth: { width: 1.6, curve: 0.35 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true, cap: true, fuse: true },
+      clay: { finish: 'smooth', rate: 2 },
     },
     // (WO24) Spitter: defends at range. A tall mustard capsule on four wiry legs, one big eye, and a snout (a short
     // tube mouth) that puffs out on the wind-up and recoils on the spit.
@@ -77,6 +86,7 @@ export const creatures = {
       eyes: { count: 1, size: 0.3, height: 0.74, spacing: 0, rimmed: true, lids: true, iris: 120 },
       mouth: { width: 0.6, curve: 0 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, snout: true },
+      clay: { finish: 'smooth', rate: 3 },
     },
     // (WO24) Splitter: hunts. A round, striped purple body on two soft legs, a wide grin, and a seam down its
     // middle that glows when it's about to split.
@@ -87,6 +97,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.2, height: 0.62, spacing: 0.5, rimmed: false, lids: false },
       mouth: { width: 1.8, curve: 0.45 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, seam: true },
+      clay: { finish: 'thumbed', rate: 3 },
     },
     // (WO24) Splitling: the splitter's recipe at half size.
     splitling: {
@@ -96,6 +107,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.2, height: 0.62, spacing: 0.5, rimmed: false, lids: false },
       mouth: { width: 1.8, curve: 0.45 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, seam: true },
+      clay: { finish: 'thumbed', rate: 3 }, // the splitter's own
     },
     // (WO24) Shielder: defends up close. A squat burnt-orange dome with a shell, four short wiry legs, small
     // grumpy lidded eyes, and a curved, dented metal shield plate on its front that flashes when it blocks.
@@ -106,6 +118,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.11, height: 0.4, spacing: 0.6, rimmed: true, lids: true },
       mouth: { width: 1, curve: -0.4 },
       parts: { shell: true, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, shield: true },
+      clay: { finish: 'thumbed', rate: 4 },
     },
     // (WO24) Mite: one of a swarm. Cheap on purpose: a tiny fuzzy green ball with two big eyes and no legs; it
     // hops as it moves (a bob, not walking).
@@ -116,6 +129,7 @@ export const creatures = {
       eyes: { count: 2, size: 0.34, height: 0.6, spacing: 0.56, rimmed: false, lids: false },
       mouth: { width: 0.7, curve: 0.3 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: true, knobs: false, arms: false },
+      clay: { finish: 'scored', rate: 2 },
     },
   },
 

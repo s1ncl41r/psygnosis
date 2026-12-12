@@ -5,8 +5,9 @@
 export function createExpressionPicker(T) {
   const S = T.states;
   const R = T.reactions;
-  const reacting = new Map(); // 'player' or a defender id -> { expr, left }
-  const react = (who, expr, secs) => reacting.set(who, { expr, left: secs });
+  const reacting = new Map(); // 'player' or a defender id -> { expr, left, kind }
+  // kind: (WO27) what the reaction is for, where the clay look's mouth tells them apart (a bank shows wide).
+  const react = (who, expr, secs, kind = null) => reacting.set(who, { expr, left: secs, kind });
   const now = (who) => reacting.get(who)?.expr ?? null;
 
   return {
@@ -18,7 +19,7 @@ export function createExpressionPicker(T) {
           react('player', S.player.slamLand, R.stomp);
           // A slam landing on a defender's head stomps it too.
           if (e.on != null) stomped(W, e.on);
-        } else if (e.type === 'bank' || e.type === 'dunk') react('player', S.player.banked, R.banked);
+        } else if (e.type === 'bank' || e.type === 'dunk') react('player', S.player.banked, R.banked, 'banked');
         else if (e.type === 'stomp') stomped(W, e.id);
         else if (e.type === 'palSave') react(e.id, S.pal.saving, R.palSave);
         // (WO24) A shielder blocking shows it on its face.
@@ -58,6 +59,10 @@ export function createExpressionPicker(T) {
       if (d.type === 'leaper') return M[d.st] ?? M.prowl;
       if (d.type === 'pal') return d.st === 'chase' ? M.chase : M.rest;
       return d.latched ? M.latched : M.rest;
+    },
+    // (WO27) What the current reaction of 'player' or a defender id is for, or null.
+    reactionOf(who) {
+      return reacting.get(who)?.kind ?? null;
     },
     forget(id) {
       reacting.delete(id);

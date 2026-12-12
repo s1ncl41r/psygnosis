@@ -75,6 +75,7 @@ The first variant of each mode is its default and writes no word.
 |---|---|---|
 | Movement | Momentum (default) / Grip | `grip` |
 | Giant | Off (default) / On | `giant` (shelved in WO15: brings him back with his lower camera) |
+| Look | Clay (default, WO27) / Gummy | `gummy` (the smooth, wet look up to WO26, shelved in WO27) |
 
 ## Other words
 

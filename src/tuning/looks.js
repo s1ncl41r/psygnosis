@@ -4,6 +4,134 @@ export const looks = {
   // WO6: draw the approved creatures (src/tuning/creatures.js) and the creature lab's scene. false draws the
   // grey-box shapes and lights instead: shelved, not deleted.
   creatureArt: true,
+  // (WO27) The look: 'clay' (plasticine creatures with a stop-motion feel; the Psygnosis clay lab) or 'gummy' (the
+  // wet, smooth look up to WO26), shelved and kept whole. #gummy picks it at boot; the front end's Look row writes it.
+  style: 'clay',
+  styles: ['clay', 'gummy'],
+  // (WO27) The clay look. Every number it draws with; none in render code.
+  clay: {
+    // Two clocks: travel (position, height, turning, the camera) updates every frame; only poses step. timing:
+    // 'mixed' (each creature at its recipe's clay.rate, in 24ths of a second: 2 is 12 poses a second, 3 is 8, 4 is
+    // 6), 'twos' (everyone at 2) or 'smooth' (no stepping: a control). fps: the 24ths.
+    timing: 'mixed',
+    timings: ['smooth', 'twos', 'mixed'],
+    fps: 24,
+    // Between poses: 'glide' (the creature's root follows the sim every frame; its body pose, face and clay are held,
+    // and its legs and antennae ride with the root) or 'hold' (pure stop motion: the whole creature steps, position
+    // included; shelved, a choice in the Clay group).
+    between: 'glide',
+    betweens: ['glide', 'hold'],
+    // The player's own rate (24ths). 1 is every frame: the escape hatch if its stepping reads as lag.
+    playerRate: 2,
+    // Global multipliers: the boil (the per-pose wobble of the clay) and the prints (thumb presses, drags, smoothing).
+    boil: 1,
+    prints: 1,
+    // Dents fade over this many seconds (the lab's "Dents last" slider), and squash eases back at 3 / dentsLast.
+    dentsLast: 3,
+    easeBack: 3,
+    // Exposure and key light shift by up to this share between poses (the stop-motion photograph flicker). Off when
+    // the timing is 'smooth'.
+    flicker: true,
+    flickerAmount: 0.03,
+    // On each new pose: a tiny random tilt (radians) and shift (lab units), times boil.
+    nudge: 0.014,
+    // The material: base roughness, emissive share of the colour (raised a little by a creature's tell glow:
+    // tellGlow times the glow), the dent radius (lab units).
+    material: { rough: 0.78, emissive: 0.05, tellGlow: 0.12, dentR: 0.5, mot: 1 },
+    // Finishes per creature (its recipe's clay.finish): lumps, thumb prints, drags, score lines.
+    finishes: {
+      smooth: { lump: 0.025, print: 0.7, drag: 0.6, score: 0 },
+      thumbed: { lump: 0.045, print: 1.6, drag: 1.3, score: 0 },
+      scored: { lump: 0.03, print: 0.3, drag: 0.3, score: 1.7 },
+    },
+    // Skins with no clay equivalent: furry becomes this finish; translucent (the grabber) becomes opaque, this one.
+    furryAs: 'scored',
+    translucentAs: 'thumbed',
+    // Limbs (legs, arms, antennae, knobs, spines, skirt) are thumb-light.
+    limb: { lump: 0.008, print: 0.4, drag: 0.4, score: 0 },
+    // Colours as HSL (h is a shift on the recipe's hue, of a turn; s; l). accent uses the recipe's accent hue.
+    colors: {
+      body: [0, 0.6, 0.52], shell: [0.02, 0.55, 0.36], limb: [0, 0.55, 0.4], ink: [-0.02, 0.45, 0.08],
+      arm: [0, 0.6, 0.3], socket: [-0.03, 0.55, 0.3], accent: [0.45, 0.24],
+    },
+    // Eyes: cream clay balls with a glossy bead pupil and a small white glint; lids in body clay times lidOfBody.
+    eye: { white: 0xefe6cf, whiteRough: 0.42, pupil: 0x1a222c, pupilRough: 0.16, glint: 0xffffff, lidOfBody: 0.9 },
+    // Teeth (recipe parts.teeth): three blunt cream clay teeth under the top lip (lab units: size of each, spread
+    // round the mouth in radians, how far they hang below the mouth line).
+    teeth: { color: 0xefe6cf, rough: 0.5, count: 3, size: [0.07, 0.085, 0.05], spread: 0.16, drop: 0.05 },
+    // Mouths are replaced, never blended. Each shape: w, h (of the open mouth's scale; a line has h 0), curve (the
+    // line's bend), teeth (shown with it). Which shape each expression shows; the player's bank reaction shows wide.
+    // jitter: on each new pose the open shapes change by up to this share in width and height.
+    mouths: {
+      jitter: 0.12,
+      shapes: {
+        smile: { line: true, curve: 0.9, w: 1.1 },
+        grit: { w: 0.26, h: 0.05, teeth: true },
+        wide: { w: 0.3, h: 0.2, teeth: true },
+        o: { w: 0.13, h: 0.17 },
+        oh: { w: 0.18, h: 0.22 },
+      },
+      byExpression: { windup: 'grit', stomp: 'grit', lunge: 'wide', steal: 'wide', hit: 'o', scare: 'oh', cling: 'smile' },
+      banked: 'wide',
+    },
+    // Plastic, not elastic: squash snaps in at snap and eases back with no bounce; a reaction's spring kick becomes
+    // a squash of kickSquash per unit of kick.
+    squash: { snap: 22, kickSquash: 0.05 },
+    // Dents: four slots per creature; a hit dents a random side, a stomp the top (lab units deep).
+    dents: { slots: 4, hit: 0.17, stomp: 0.24 },
+    // Splat and reform: knocked dizzy by a dunk or slam wave (or the player out, or a run's end), the creature is
+    // squashed into a lump, its parts tucked away over tuck seconds; a clay splat in its colour times colorMul lands on
+    // the floor; it reforms (parts back over reform seconds, dents smoothed) when the dizzy ends.
+    splat: { squash: 0.6, tuck: 0.1, reform: 0.2, colorMul: 0.55, max: 30, radius: [0.7, 1.1], points: 11, jag: 0.35, lift: 0.012, thick: 0.03 },
+    // A smear for speed (no motion blur): a stretched clay blob trailing the body for `poses` poses, `length` times
+    // the body's length (the lab's smear lathe); the body stretches `stretch` along its travel meanwhile.
+    smear: { poses: 2, length: 1.5, stretch: 1.2, width: 0.55, points: 12 },
+    // The grabber holds a stolen sphere in front of its belly at this height (of its body) and this far out (of its
+    // radius), instead of glowing inside.
+    gut: { at: 0.33, out: 1.05 },
+    // Craft effects, stepped at fxRate a second (travel of thrown pieces still integrates every frame).
+    fx: {
+      rate: 12,
+      gravity: 14,
+      // Thrown pieces start this high above the court (game units) and tumble at spin (radians a second, x and y).
+      throwFrom: 0.25,
+      spin: [9, 7],
+      // Cotton-wool puffs: blobs of teased cotton (clay at score 2.2, lump 0.2) that grow by swapping, drift up and are
+      // pulled away. size: a blob's radius range (game units); grow: how much bigger by the end; rise, drift (units/s).
+      puff: { color: 0xf1ebde, score: 2.2, lump: 0.2, print: 0.3, drag: 0.3, blobs: [5, 7], life: [0.75, 1.1], size: [0.12, 0.22], grow: 1.8, rise: 0.9, drift: 0.8, spread: 0.35 },
+      // Which events puff, and how many puffs (a slam landing: a ring of 4).
+      puffs: { jump: 1, land: 1, plant: 1, airDash: 1, dashCharge: 1, slamLand: 4, leap: 1, hop: 1, chargeJump: 2, shootRelease: 1 },
+      ringRadius: 0.7,
+      // Clay stars: a flat 7-point star beside the impact, facing the camera, small, big, then turned.
+      star: { color: 0xf3d36b, points: 7, inner: 0.45, life: 0.26, size: [0.25, 0.55, 0.45], turn: 0.5, thick: 0.05, offset: 0.4, up: 0.6 },
+      stars: ['hit', 'tackleHit', 'bonk', 'stomp', 'swat', 'blocked', 'bowled'],
+      // Crumbs: small clay chips in the hit thing's colour, thrown out, landing and staying flat for life seconds.
+      crumb: { size: [0.07, 0.13], speed: [1.5, 3.5], up: [2, 4.5], life: [7, 10], max: 160 },
+      crumbs: { hit: 7, stomp: 5, splat: 12 },
+      // Worm confetti: short rolled clay worms, thrown up, staying where they land for life seconds.
+      worm: { colors: [0xe8573c, 0xf2b632, 0x3aa6d8, 0x7cc24a, 0xd65aa8, 0xf3ead6], length: [0.18, 0.3], radius: 0.035, speed: [2, 5], up: [4, 8], life: [8, 11], max: 240 },
+      worms: { bank: 8, dunk: 16, perSphere: 1, max: 30 },
+      // Floor splats in the clay look keep this many at once; the oldest goes.
+      floorSplats: 30,
+    },
+    // The set: the court floor slab in clay (HSL; print, drag, scale, rough; no lump or boil), the rim a darker clay,
+    // markings as rolled clay strips (tube radius), a clay floor round and under the court.
+    court: { hsl: [0.2, 0.16, 0.3], print: 1, drag: 1.4, scale: 0.6, rough: 0.85, rimL: 0.6, strip: 0.06, stripHsl: [0.17, 0.2, 0.5], pad: [0.78, 0.12, 0.1] },
+    surround: { hsl: [0.78, 0.1, 0.17], radius: 60, depth: 0.25, print: 0.6, drag: 0.8, scale: 0.3 },
+    // A painted stone wall on a cylinder outside the court (round modes); on the pitch it runs along both long sides,
+    // `pitchGap` beyond them. Stones: size (game units), shade variation, mortar width (of a stone), colours.
+    wall: { radius: 32, height: 22, segments: 96, pitchGap: 9, stone: 0x6e6378, mortar: 0x1d1822, size: 1.6, vary: 0.35, mortarW: 0.08, rough: 0.92 },
+    // Light: a warm studio key with soft shadows, a cool rim, a hemisphere fill. Intensities are physical (today's
+    // three.js), matched to the lab by eye under Neutral tone mapping.
+    light: {
+      key: { color: 0xffe0bd, intensity: 2.3, from: [-7, 12, 6] },
+      rim: { color: 0x9fb6ff, intensity: 0.55, from: [5, 6, -9] },
+      hemi: { sky: 0x8c7fa8, ground: 0x2b2118, intensity: 0.75 },
+      exposure: 1.0,
+      background: 0x120f16,
+      fog: 0x120f16,
+    },
+  },
   // The creature lab's scene (reference/creature-lab.html), used while creatureArt is on.
   labScene: {
     background: 0x07060b,
@@ -62,6 +190,16 @@ export const looks = {
     wo25: { x: 13, z: 9.2, len: 5, apex: 2, gap: 2.4, startZ: 0.5 },
     // (WO22) The bomb's row: load is the spheres carried in its "big load" and "ready" columns.
     wo22: { load: 12 },
+    // (WO27) The clay look's pieces, left of the creature grid: from (x, z), perRow items gap apart, rows rowGap
+    // apart (z). Swatch balls (radius, segments); the mouth set on a bumper; a reforming splat at reformAt (0..1);
+    // thrown pieces settle for `settle` seconds; the star sits starAt high; the stone wall patch is wall [w, h].
+    wo27: {
+      x: -18, z: -17.5, perRow: 10, gap: 1.2, rowGap: 2.6, swatchR: 0.4, segments: [48, 24],
+      // The mouth set is shown on the player (its face is in view from the board's camera; the bumper's is under
+      // its shell).
+      mouths: ['rest', 'smile', 'grit', 'wide', 'o', 'oh', 'none'], mouthsOn: 'player',
+      reformAt: 0.5, settle: 2, starAt: 0.5, wall: [2.4, 1.6],
+    },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
