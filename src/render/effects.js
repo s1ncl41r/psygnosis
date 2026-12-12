@@ -430,6 +430,10 @@ export function createEffects(scene, mats, looks, wordsLayer) {
     get squash() {
       return s;
     },
+    // (WO22) One spark off the bomb's fuse (three.js axes; the library's spark material).
+    spark(x, y, z, vx, vy, vz, ttl) {
+      if (parts.length < looks.particles.max) spawnPart(mats.spark, x, y, z, vx, vy, vz, ttl);
+    },
     // For the art board: a frozen burst and rings.
     burst,
     ring,

@@ -141,7 +141,8 @@ export function createAudio(sound, onPlay = null) {
     if (!recipe) return;
     onPlay?.(id);
     for (const L of recipe) {
-      const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed);
+      // (WO22) volPerSphere: louder with n (the fuse's hiss with the load).
+      const vol = Math.min(L.volMax ?? Infinity, L.vol + (L.volPerSpeed ?? 0) * speed + (L.volPerSphere ?? 0) * n);
       const delay = at + (L.delay ?? 0);
       if (L.tone !== undefined) tone(L.tone, L.d, L.wave, vol, L.slide, delay);
       else if (L.noise !== undefined) noise(L.noise, vol, L.freq, delay);
@@ -155,7 +156,27 @@ export function createAudio(sound, onPlay = null) {
     }
   }
 
+  // (WO22) The bomb's sounds, from the world each frame (not sim events): the fuse hisses while carrying (every
+  // fuseHissEvery seconds, louder with the load; silent while paused or over), and the cracks open once each time
+  // ready (a dunk in the eye would break the floor) turns on.
+  let hissT = 0;
+  let wasReady = false;
+  function bomb(W, ready, dt) {
+    const live = W.mode === 'down' && !W.paused && !W.over;
+    const n = W.chain.length;
+    if (live && n > 0) {
+      hissT -= dt;
+      if (hissT <= 0) {
+        hissT = sound.fuseHissEvery;
+        play('fuseHiss', n);
+      }
+    } else hissT = 0;
+    if (live && ready && !wasReady) play('cracksOpen');
+    wasReady = live && ready;
+  }
+
   return {
+    bomb,
     // Call from a key or button press.
     start() {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;

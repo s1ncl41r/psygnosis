@@ -62,6 +62,24 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
       scene.add(s.c.space);
       standing.push(s);
     });
+    // (WO22) The bomb (the player in Downward) in its key states, beside the grid's first row: resting, charging
+    // a jump (squinting, the spark flared), carrying a big load (swollen, the fuse burnt short, a big spark), and
+    // ready to break through (the cracks open).
+    const Bm = looks.down.bomb;
+    const big = AB.wo22.load;
+    const loadSpark = Math.min(Bm.spark.max, Bm.spark.base + Bm.spark.perSphere * big);
+    const loaded = { swell: Math.min(Bm.swellMax, Bm.swell * big), burn: Math.max(Bm.minLength, 1 - Bm.burn * big), spark: loadSpark };
+    [
+      ['rest', { spark: Bm.spark.base }],
+      ['windup', { spark: Bm.spark.base * Bm.chargeFlare }],
+      ['carry', loaded],
+      ['carry', { ...loaded, open: 1, glow: Bm.cracks.glow }],
+    ].forEach(([expr, state], k) => {
+      const x = ((names.length + 1) / 2 + k) * G.col;
+      const s = standingCreature('bomb', `bomb-${k}`, looks.playerRadius, skins, creatures, x, G.z, expr, undefined, { cracks: Bm.cracks.count, ...state });
+      scene.add(s.c.space);
+      standing.push(s);
+    });
     // The creature skins as swatches: smooth gummy, see-through gummy, and fur.
     const W = AB.skinSwatches;
     const sphere = new THREE.SphereGeometry(W.radius, W.segments[0], W.segments[1]);
@@ -79,6 +97,9 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     const furU = { len: { value: creatures.fur.len * W.radius }, lag: { value: new THREE.Vector3() }, faceY: { value: 0 }, dens: { value: creatures.fur.density / W.radius } };
     const n = creatures.furShells;
     for (let i = 0; i <= n; i++) swatch(i ? skins.fur(furHue, 0, i / n, furU) : skins.gummy(furHue, 0, { H: 1 }), 2);
+    // (WO22) The metal look (the bomb's copper cap).
+    const C = creatures.color;
+    swatch(skins.metal(new THREE.Color().setHSL(creatures.recipes.bomb.body.accent / 360, C.capMetal.s, C.capMetal.l), creatures.skin.metal), 3);
   }
   const gap = 1.6;
   const row = (items, z, each) => items.forEach((item, i) => each(item, (i - (items.length - 1) / 2) * gap, z));

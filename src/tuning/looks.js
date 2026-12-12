@@ -57,6 +57,8 @@ export const looks = {
     // (WO21) Downward and the charged jump, a front row: a patch of floor tiles (cols x rows) with an eye on it (the
     // glow colour, then the ready amber), and the charge ring empty, half and full (x, z, gaps).
     wo21: { x: -9, z: 10.4, tiles: [5, 3], eyeGap: 7, ringX: 6, ringGap: 2.2 },
+    // (WO22) The bomb's row: load is the spheres carried in its "big load" and "ready" columns.
+    wo22: { load: 12 },
   },
   // Soft blob shadows under creatures (they cast no shadow-map shadows). size: of the creature's footprint;
   // shrink: per unit of height; maxShrink; opacity; texture: canvas size (px); solid: inner fraction at full dark.
@@ -131,6 +133,8 @@ export const looks = {
     heal: 0xff5c8a,
     // (WO16) Glass: the loot spheres' rim and highlight, the bits a shattering orb breaks into.
     glass: 0xdff3ff,
+    // (WO22) A spark off the bomb's fuse: warm white to orange (its glow is lootCore's, coreGlow).
+    spark: 0xffa040,
     // (WO16) Freeze's icy tint over the defenders.
     ice: 0x9fe4ff,
     // (WO16) Each pickup's colour (its shape, burst, ring and HUD line).
@@ -407,6 +411,34 @@ export const looks = {
     tileSeam: 0.04,
     eye: { tube: 0.12, lift: 0.06, pulseRate: 3, pulse: 0.06, cracks: 9, crackReach: [0.9, 2.1], crackWidth: 0.07, glow: 0xff7a45, ready: 0xf2b63c },
     debris: { perTile: 3, size: [0.35, 0.8], speed: [1, 5], up: [2, 7], spin: 6, gravity: 26, life: 2.2 },
+    // (WO22) The player is a bomb here (a creature recipe in src/tuning/creatures.js); everywhere else, 'player'.
+    playerRecipe: 'bomb',
+    // (WO22) The bomb shows its charge (drawing only; the collision radius never changes).
+    //  spark: the fuse's spark size, as a multiple: base empty-handed, plus perSphere per sphere carried, up to max.
+    //    The spark rate (sparks a second at size 1) is sparkRate times that size.
+    //  burn / minLength: the fuse shortens by burn of its length per sphere, down to minLength.
+    //  swell / swellMax: the body swells by swell per sphere, up to swellMax; it eases there at swellRate a second
+    //    and snaps back to empty on a bomb or a breakthrough.
+    //  cracks: glowing cracks in the shell once a dunk in the eye would break the floor: how many, glow (opacity
+    //    peak), pulse (per second); they open and close at cracksRate a second.
+    //  chargeFlare: the spark's size at full charge of a charged jump, times the above.
+    //  burstSparks: sparks the fuse throws on a bomb or a breakthrough. gutter: seconds the spark gutters (to
+    //    gutterSize of its size) after a hurt.
+    bomb: {
+      spark: { base: 0.6, perSphere: 0.08, max: 2 },
+      sparkRate: 10,
+      burn: 0.04,
+      minLength: 0.45,
+      swell: 0.015,
+      swellMax: 0.18,
+      swellRate: 6,
+      cracks: { count: 9, glow: 1.4, pulse: 3 },
+      cracksRate: 8,
+      chargeFlare: 1.8,
+      burstSparks: 18,
+      gutter: 0.3,
+      gutterSize: 0.15,
+    },
   },
   // (WO20) The pitch's three touches. touchRing: a faint ring on the court under each defender that hurts to touch,
   // at its body radius plus rules.touchReach (opacity, line width in units; not under grabbers, which only steal).

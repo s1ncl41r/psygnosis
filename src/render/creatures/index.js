@@ -28,13 +28,25 @@ function blobTexture(looks) {
 // A creature standing still at (x, y) on the court showing expr, for the art board: build it fitted to a
 // collision half-width, and a function that animates it each frame.
 // stand: optional stand height multiplier (a coiled Leaper's crouch, WO12).
-export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand) {
-  const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T);
+// bomb (WO22): optional { cracks: how many cracks its shell has, swell, burn, open: cracks shown at this
+// strength 0..1, spark: spark size }, for the bomb's states.
+export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand, bomb = null) {
+  const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T, { cracks: bomb?.cracks });
   c.fit = halfWidth / c.halfWidth;
   c.space.scale.setScalar(c.fit);
   const f = c.fit;
   const r = (c.stand + c.H * c.S * 0.5) * f; // stand it so its feet are on the court
   const pose = { x: x / f, y: 0, z: y / f, cx: x / f, cy: r / f, cz: y / f, r: r / f, vx: 0, vy: 0, vz: 0, heading: 0, grounded: true, expr, stand };
+  if (bomb) {
+    pose.swell = bomb.swell ?? 0;
+    pose.burn = bomb.burn ?? 1;
+    if (c.cracks && bomb.open) {
+      c.cracks.visible = true;
+      c.cracksM.opacity = bomb.open;
+      c.cracksM.color.multiplyScalar(bomb.glow ?? 1);
+    }
+    if (c.sparkCore) c.sparkCore.scale.setScalar((T.spark.core * (bomb.spark ?? 1)) / pose.burn);
+  }
   return { c, update: (dt, time, camera) => animate(c, pose, dt, time, camera) };
 }
 
@@ -48,7 +60,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   const B = looks.blobShadow;
 
   function make(role, seed, halfWidth) {
-    const c = buildCreature(T.recipes[role], seed, skins, kit, T);
+    const c = buildCreature(T.recipes[role], seed, skins, kit, T, { cracks: looks.down.bomb.cracks.count });
     c.fit = halfWidth / c.halfWidth;
     c.space.scale.setScalar(c.fit);
     c.shadow = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: B.opacity, depthWrite: false }));
@@ -62,8 +74,15 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     disposeCreature(c);
   }
 
-  const player = make('player', 'player', looks.playerRadius);
+  // (WO22) The player's recipe follows the mode: the bomb in Downward, the player everywhere else. A change of
+  // mode rebuilds it (same seed, same fit radius).
+  let playerRole = 'player';
+  let player = make(playerRole, 'player', looks.playerRadius);
   const defenders = new Map(); // id -> creature
+  // (WO22) The bomb's looks state: swell (eased), cracks (0..1, eased), the gutter timer, sparks owed, and how many
+  // sparks to burst on the next frame.
+  const bomb = { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 };
+  const tip = new THREE.Vector3();
 
   // Sim (game units, sim axes) to a creature's pose (lab units, three.js axes).
   function pose(c, x, y, ground, centre, r, vx, vy, vz, heading, grounded, expr) {
@@ -85,16 +104,73 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   // The body centre of the drawn player, in game units above its feet.
   const playerCentre = () => (player.stand + player.H * player.S * 0.5) * player.fit;
 
+  // (WO22) The bomb's looks, set on the player's pose: the spark's size, the fuse's length, the swell, the cracks.
+  // ready: a dunk in the eye now would break the floor. extras.spark throws a spark particle.
+  function bombLooks(W, pp, dt, ready, extras) {
+    const Bm = looks.down.bomb;
+    const p = W.player;
+    const n = W.chain.length;
+    let size = Math.min(Bm.spark.max, Bm.spark.base + Bm.spark.perSphere * n);
+    if (p.charging) size *= 1 + (Bm.chargeFlare - 1) * p.charge;
+    bomb.gutter = Math.max(0, bomb.gutter - dt);
+    if (bomb.gutter > 0) size *= Bm.gutterSize;
+    pp.burn = Math.max(Bm.minLength, 1 - Bm.burn * n);
+    bomb.swell += (Math.min(Bm.swellMax, Bm.swell * n) - bomb.swell) * (1 - Math.exp(-dt * Bm.swellRate));
+    pp.swell = bomb.swell;
+    bomb.cracks += ((ready ? 1 : 0) - bomb.cracks) * (1 - Math.exp(-dt * Bm.cracksRate));
+    const Ck = Bm.cracks;
+    player.cracks.visible = bomb.cracks > 0.01;
+    player.cracksM.opacity = Math.min(1, bomb.cracks * (0.5 + 0.5 * Math.sin(time0 * Ck.pulse * Math.PI * 2)));
+    player.cracksM.color.set(T.color.crack).multiplyScalar(Ck.glow);
+    const Sk = T.spark;
+    const flick = 1 + Sk.flicker[1] * Math.sin(time0 * Sk.flicker[0]);
+    player.sparkCore.scale.setScalar((Sk.core * size * flick) / pp.burn);
+    // Sparks thrown off the tip: a steady trickle that grows with the size, plus a burst on a bomb.
+    bomb.owed += Bm.sparkRate * size * dt;
+    let k = Math.floor(bomb.owed) + bomb.burst;
+    bomb.owed -= Math.floor(bomb.owed);
+    const burst = bomb.burst > 0;
+    bomb.burst = 0;
+    if (k <= 0 || extras.frozen) return;
+    tip.copy(player.fuseTipLocal);
+    player.fuse.localToWorld(tip);
+    const f = player.fit;
+    for (; k > 0; k--) {
+      const sp = Sk.speed * f * (burst ? Sk.burstSpeed : 1) * rng.range(0.3, 1);
+      const a = rng.range(0, Math.PI * 2);
+      extras.spark(tip.x, tip.y, tip.z, Math.cos(a) * sp, Sk.up * f * rng.range(0.5, 1.5), Math.sin(a) * sp, rng.range(Sk.life[0], Sk.life[1]));
+    }
+  }
+  let time0 = 0;
+
   return {
-    player,
+    get player() {
+      return player;
+    },
     onEvents(events, W) {
       picker.onEvents(events, W);
+      // (WO22) A bomb or a breakthrough: the fuse bursts and the swell snaps back (the slam's squash kick is the
+      // effects' own). Hurt: the spark gutters.
+      for (const e of events) {
+        if (e.type === 'bomb' || e.type === 'breakthrough') {
+          bomb.swell = 0;
+          bomb.burst = looks.down.bomb.burstSparks;
+        } else if (e.type === 'hit') bomb.gutter = looks.down.bomb.gutter;
+      }
     },
     // W: the sim world. lerpPos(t): the drawn (blended) sim position of thing t, [x, y, z].
     // extras: { squash, lean, visible, frozen, windupPulse(t) }.
     update(W, lerpPos, dt, time, camera, extras) {
       picker.update(dt);
+      time0 = time;
       const p = W.player;
+      const role = W.mode === 'down' ? looks.down.playerRecipe : 'player';
+      if (role !== playerRole) {
+        drop(player);
+        playerRole = role;
+        player = make(role, 'player', looks.playerRadius);
+        Object.assign(bomb, { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 });
+      }
       const [px, py, pz] = lerpPos(p);
       const still = extras.frozen;
       const pp = pose(player, px, py, pz, pz + p.radius, p.radius, still ? 0 : p.vx, still ? 0 : p.vy, still ? 0 : p.vz,
@@ -105,6 +181,10 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       pp.planting = p.planting;
       pp.sq = extras.squash;
       pp.lean = extras.lean;
+      // (WO22) The bomb charging a jump squints: the windup face (unless a reaction is showing).
+      const SP = T.states.player;
+      if (player.fuse && p.charging && (pp.expr === SP.rest || pp.expr === SP.carry)) pp.expr = SP.charging;
+      if (player.fuse) bombLooks(W, pp, dt, extras.ready, extras);
       animate(player, pp, dt, time, camera);
       player.space.visible = extras.visible;
       player.groundGame ??= pz;

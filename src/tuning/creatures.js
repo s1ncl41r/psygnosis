@@ -58,6 +58,16 @@ export const creatures = {
       mouth: { width: 0.8, curve: 0.15 },
       parts: { shell: false, antennae: false, skirt: false, spines: true, fuzz: false, knobs: false, arms: false },
     },
+    // (WO22) Bomb: the player in Downward. A near-black lacquered ball (body s and l override color.body), big
+    // white eyes with lids, a cocky grin, stubby soft legs, small arms; a copper cap on top with a lit fuse.
+    bomb: {
+      name: 'Bomb', seed: 0,
+      body: { shape: 'ball', hue: 230, s: 0.12, l: 0.13, size: 1, skin: 'smooth', wet: 0.9, accent: 30 },
+      legs: { count: 2, style: 'soft', length: 0.5 },
+      eyes: { count: 2, size: 0.3, height: 0.58, spacing: 0.62, rimmed: false, lids: true, iris: 40 },
+      mouth: { width: 1.6, curve: 0.35 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true, cap: true, fuse: true },
+    },
   },
 
   // --- Body shapes: the lab's SHAPES. Profile r(t) = W * (4u(1-u))^q, u = t^p; H tall; optional bands. ---
@@ -97,6 +107,7 @@ export const creatures = {
       hit: 'hit', // hit by a charge (a reaction)
       hugged: 'scare', // a hugger clinging on
       banked: 'hit', // bank or dunk: a short burst of manic face, then back to the state underneath
+      charging: 'windup', // (WO22) the bomb charging a jump: lids down, a squint
     },
     bumper: { stalk: 'rest', wind: 'windup', charge: 'lunge', dizzy: 'hit', stomped: 'stomp' },
     grabber: { rest: 'rest', holding: 'steal', dizzy: 'hit', stomped: 'stomp' },
@@ -164,6 +175,17 @@ export const creatures = {
     glint: 0xffffff,
     socket: { hueShift: 0.97, s: 0.75, l: 0.3 },
     lidDim: 0.85,
+    // (WO22) A recipe whose body.l is below darkBody is "dark": its limbs follow the body's own colour (limbOfBody
+    // times its lightness) instead of the bright rim colour, and its mouth and its soft feet are drawn in the
+    // accent hue (inkOnDark, feetAccent) so the grin reads on a near-black body.
+    darkBody: 0.25,
+    limbOfBody: 1.4,
+    inkOnDark: { s: 0.75, l: 0.5 },
+    feetAccent: { s: 0.55, l: 0.42 },
+    capMetal: { s: 0.6, l: 0.48 }, // the copper cap
+    fuse: { s: 0.15, l: 0.1 }, // the cord: dark
+    sparkCore: 0xffa040, // the glowing tip (times spark.glow)
+    crack: 0xff7a30, // the glowing cracks in a ready bomb's shell
   },
   // The gummy skin's defaults and each part's settings (rough: roughness; amp: lumpiness; br: breathing
   // ripple; glass: see-through amount; bump: fine bumps; fleck: fleck density; env: reflection strength).
@@ -174,7 +196,7 @@ export const creatures = {
     nucleusAt: 0.42, // nucleus height, of H
     rim: { rough: 0.4, amp: 0.02 },
     limb: { rough: 0.4, amp: 0.016 },
-    body: { amp: 0.008, br: 0.02, wetDefault: 0.3, wetRough: 0.5, nucleusOfW: 0.5, glass: 0.2 },
+    body: { amp: 0.008, br: 0.02, wetDefault: 0.3, wetRough: 0.5, nucleusOfW: 0.5, glass: 0.2, darkEnv: 0.3 },
     back: { amp: 0.008, br: 0.02, glass: 0.5 },
     nucleus: { amp: 0.03, br: 0.03, rough: 0.35, scale: [0.36, 0.32, 0.36] },
     shell: { rough: 0.28, metal: 0.35, amp: 0.008, br: 0.02, bump: 0.12, fleck: 26, env: 1.2 },
@@ -189,6 +211,9 @@ export const creatures = {
     socket: { rough: 0.4 },
     lid: { emissive: 0.15, rough: 0.4 },
     hair: { rough: 0.6 },
+    metal: { rough: 0.28, metal: 0.9, env: 1.3 }, // (WO22) the metal look (the bomb's cap)
+    fuse: { rough: 0.95 }, // (WO22) the fuse cord
+    feet: { rough: 0.35, amp: 0.01 }, // (WO22) accent-coloured soft feet
     wet: 0.3, // scene wetness (the lab's slider)
   },
   specks: { count: 26, t: [0.15, 0.85], r: [0.25, 0.8], size: [0.018, 0.053] }, // inside a see-through body
@@ -221,6 +246,19 @@ export const creatures = {
     upper: [0.032, 0.05, 0.2, 0], lower: [0.026, 0.032, 0.1, 0], lowerLength: 0.9,
     hand: [0.06, 0.07, 0.05], handAt: 0.03, finger: [0.02, 0.045, 0.02], fingerSpread: 0.045, fingerAt: 0.1, fingerFan: 0.45,
   },
+  // (WO22) The bomb's parts, in lab units. cap: a metal collar on the crown (radius, height), with a raised rim
+  // (rim: tube radius; sides: segments round). fuse: a cord out of the cap curving up and over to one side
+  // (length, radius, bend: how far it curls sideways, of its length; segments along it), swaying on the
+  // antennae's tip spring; spark: the glowing tip's radius, and how far its sparks fly (speed, lab units a second)
+  // and how long they live (seconds).
+  // plug: the dark top inside the collar sits this far up it.
+  cap: { radius: 0.32, height: 0.18, rim: 0.035, sides: 24, sink: 0.04, plug: 0.8 },
+  fuse: { length: 0.9, radius: 0.05, bend: 0.6, segments: 12, sides: 6, sway: 0.6 },
+  spark: { core: 0.09, glow: 2.5, flicker: [23, 0.25], speed: 1.6, burstSpeed: 3, up: 1.2, life: [0.15, 0.35] },
+  // (WO22) The cracks shell over a ready bomb: a texture made in code (size px, line width px, steps per line,
+  // jitter of each step; each crack starts anywhere round the body and at height area[0] plus up to area[1] up
+  // it), on a copy of the body this much larger.
+  crackTex: { size: 256, width: 6, steps: 7, jitter: 0.09, area: [0.12, 0.76], shell: 1.012 },
   antennae: {
     at: 0.9, out: 0.55, forward: 0.25, length: 0.95, droop: 0.12,
     base: [0.02, 0.036], tip: [0.006, 0.02], bulb: 0.038, bristle: [0.006, 0.14], bristles: 5, sides: 6,

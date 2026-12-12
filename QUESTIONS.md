@@ -35,6 +35,7 @@
 - The charged jump in play (WO21): chargejump.mjs proves the rules. Only playing shows whether 0.7 s to full is the right wait, and whether launching 7.8 high (3 x a jump) is exciting or too much.
 - The front end with a real pad (WO21): frontend.mjs drives it with the keyboard. Try the d-pad and the stick (left and right change a variant) on real hardware, and the pause menu's Front end item.
 - New sounds and effects (WO21): charge, chargeFull, chargeJump, breakthrough, bomb, floorReached, knockout; the charge ring (white to amber, a flash when full), the crouch while charging, the eye's pulse and amber "ready" glow, the tile debris, the floor words. sound.mjs proves each plays; only a person can judge them. Rumble for chargeFull, chargeJump, breakthrough and bomb needs a real pad.
+- The bomb in play (WO22, looks only, no checks run): the bomb recipe and builder parts (body colour override, dark-body limbs and grin, copper feet, cap, fuse, cracks shell), the fuse's sway on the antenna spring, the spark trickle and burst, the burn, the swell and its snap back, the cracks opening at the power bar's mark, the charging squint, the gutter on a hurt, the mode switch rebuilding the player creature. Two new sounds, fuseHiss (looping while carrying) and cracksOpen, played by the audio's bomb loop from the world, not from sim events. Worth a check next time: the player creature is the bomb only in down mode, and building it applies every shader patch with no console errors (creatures.mjs's patch test, with the bomb added).
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
 ## Shelved
@@ -130,5 +131,15 @@
   - The front end lists the modes with their variants on one row (left and right change it) and the options below; clicking a mode starts it, clicking its value changes it. A new pair of menu presses, left and right (A/D, the arrow keys, the d-pad, the stick).
   - The front end's sandbox runs behind it. `#sandbox` and `#run` are new mode words, so every choice writes a word; a mode word in the hash wins over ?mode=.
   - The pause menu has Resume and Front end; up, down and confirm choose.
+- The bomb's colour (WO22): at the recipe's lightness 0.13 the bomb renders charcoal-grey with a lacquer highlight in close-up (the game's key light is bright), and near-black at play distance. Its reflections are already turned down (creatures.skin.body.darkEnv 0.3). For a blacker bomb, lower recipes.bomb.body.l (about 0.06).
+- WO22 choices:
+  - A dark body (body.l under creatures.color.darkBody 0.25) gets limbs in its own dark colour, a grin in the accent hue (copper on the bomb, so it reads on black), and copper soft feet. No other recipe is dark, so nothing else changes.
+  - The cap is an open copper collar with a dark plug inside: a closed metal top mirrored the sky as a pale blue disc.
+  - The fuse sways by turning about its base toward its tip, which rides the antennae's tip spring.
+  - Its sparks are the effects' particles in a new library material, spark.
+  - The cracks start anywhere round the shell, so some cross the face: kept off the face, they were hidden from the camera.
+  - The charging squint is the bomb's only (creatures.states.player.charging 'windup'); the usual player's face is unchanged while charging.
+  - fuseHiss and cracksOpen are played by the audio from the world each frame (Downward only, never while paused or over), because the sim has no event for them and the work order kept the sim unchanged.
+  - The art board's bomb row: resting, charging (spark flared), carrying 12 (swollen, fuse burnt short), and ready (cracks open); plus a swatch of the metal look.
 - Check pages and a live page (WO21): a check page won't boot within 20 s while another page of the game is open and running (the frontend check's menu page, or down.mjs's first page). Both checks now close or park the other page first. Likely the software-drawn browser sharing its time; worth knowing if a check ever opens two pages.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

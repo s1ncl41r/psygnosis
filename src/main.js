@@ -24,6 +24,7 @@ import { t } from './i18n/index.js';
 import { initPhysics } from './sim/physics.js';
 import { MODES, createWorld, freeWorld, stepWorld, freezeStep, isFrozen, drainEvents, snapshot } from './sim/world.js';
 import { createClock } from './sim/clock.js';
+import { slamPower } from './sim/down.js';
 import { createView } from './render/view.js';
 import { createArtboard } from './render/artboard.js';
 import { createAudio } from './audio/index.js';
@@ -267,6 +268,9 @@ async function bootGame() {
     const dt = Math.max(0, Math.min((now - last) / 1000, feel.maxStepsPerFrame / feel.simHz));
     last = now;
     if (!clock.held) runFrame(dt);
+    // (WO22) The bomb's fuse hiss and its cracks opening (Downward), from the world as it stands.
+    const F = W.down?.floors[0];
+    audio.bomb(W, !!F && slamPower(rules, W.chain.length, Math.max(W.player.peak, W.player.z)) >= F.strength, dt);
     view.draw(W, W.paused || W.over || clock.held || isFrozen(W) ? 1 : clock.alpha(), dt);
     hud.update(W);
     dev?.update(input.debug(), snapshot(W), dt);

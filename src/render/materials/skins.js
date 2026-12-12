@@ -101,5 +101,12 @@ export function createSkins(tuning) {
     return m;
   }
 
-  return { shared, gummy, fur };
+  // (WO22) The metal look: polished and reflective (the bomb's copper cap). o: { rough, metal, env }.
+  function metal(color, o) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: o.rough, metalness: o.metal, envMapIntensity: o.env });
+    m.userData.skin = 'metal';
+    return m;
+  }
+
+  return { shared, gummy, fur, metal };
 }

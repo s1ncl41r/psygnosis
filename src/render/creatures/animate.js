@@ -8,6 +8,7 @@
 //   grounded, expr (an expression name), tumble: a THREE.Quaternion while tumbling under physics, else null
 //   sq: a squash value to use instead of the jelly spring (the player's WO2 spring), lean: extra forward lean
 //   shake: [x, z] wind-up shake, glow: multiplier on the state's glow (the wind-up pulse)
+//   swell: (WO22) extra body size, drawn only (the bomb's load); burn: (WO22) the fuse's length, of full
 // }
 import * as THREE from 'three';
 
@@ -28,6 +29,8 @@ const home = new THREE.Vector3();
 const carry = new THREE.Vector3();
 const qUp = new THREE.Quaternion();
 const qYaw = new THREE.Quaternion();
+const qFuse = new THREE.Quaternion();
+const qNone = new THREE.Quaternion();
 
 function seg(m, a, b) {
   v4.subVectors(b, a);
@@ -321,6 +324,39 @@ export function animate(c, pose, dt, time, camera) {
     an.bulb.position.copy(an.tip);
   }
 
+  // (WO22) The fuse: its tip rides the antennae's tip spring after where the body would hold it, and the fuse
+  // turns about its base toward the sprung tip (sway: how much of that turn it takes). It burns shorter by scale.
+  if (c.fuse) {
+    const fs = c.fuseState;
+    const Fz = T.fuse;
+    c.fuse.scale.setScalar(pose.burn ?? 1);
+    c.fuse.quaternion.identity();
+    c.space.updateMatrixWorld(true);
+    v1.copy(c.fuse.position);
+    c.body.localToWorld(v1);
+    c.space.worldToLocal(v1); // the base, in space
+    v2.copy(c.fuseTipLocal);
+    c.fuse.localToWorld(v2);
+    c.space.worldToLocal(v2); // where the tip would sit, held still
+    if (!fs.init) { fs.tip.copy(v2); fs.init = true; }
+    const [ts, td] = An.tipSpring;
+    for (let i = 0; i < n; i++) {
+      fs.v.x += ((v2.x - fs.tip.x) * ts - fs.v.x * td) * h;
+      fs.v.y += ((v2.y - fs.tip.y) * ts - fs.v.y * td) * h;
+      fs.v.z += ((v2.z - fs.tip.z) * ts - fs.v.z * td) * h;
+      fs.tip.addScaledVector(fs.v, h);
+    }
+    // Both directions in the fuse's own frame: turn from where the tip is held to where it has swung.
+    v3.copy(fs.tip);
+    c.space.localToWorld(v3);
+    c.fuse.worldToLocal(v3);
+    v4.copy(c.fuseTipLocal);
+    if (v3.lengthSq() > 0) {
+      qFuse.setFromUnitVectors(v4.normalize(), v3.normalize());
+      c.fuse.quaternion.copy(qNone).slerp(qFuse, Fz.sway);
+    }
+  }
+
   // Eyes: look where it is going, stare at the camera when it attacks or is hit, glance about, and blink.
   const Bl = T.blink;
   c.blinkT -= dt;
@@ -420,7 +456,9 @@ function place(c, pose, time) {
   const sx = (1 / Math.sqrt(Math.max(c.sq, T.breath.minSquash))) * (2 - br);
   c.body.position.y = c.stand * c.standMul + c.bob;
   c.body.rotation.x = c.lean + (pose.lean ?? 0);
-  c.body.scale.set(S * sx, S * sy, S * sx);
+  // (WO22) swell: the bomb's load makes it bigger (drawing only).
+  const sw = S * (1 + (pose.swell ?? 0));
+  c.body.scale.set(sw * sx, sw * sy, sw * sx);
   // Upright: turned to its heading. Tumbling: the physics rotation (with the heading it had when it fell).
   qUp.setFromAxisAngle(Y, c.heading);
   if (c.tumble > 0) {

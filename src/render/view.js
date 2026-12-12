@@ -290,7 +290,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       chargeRing.update(W, x, y, z, dt);
       // (WO21) Downward: the floors, the eye lit amber when the slam you'd make now would break through.
       const F = W.down?.floors[0];
-      floors.update(W, dt, !!F && slamPower(rules, W.chain.length, Math.max(p.peak, z)) >= F.strength);
+      const ready = !!F && slamPower(rules, W.chain.length, Math.max(p.peak, z)) >= F.strength;
+      floors.update(W, dt, ready);
       player.rotation.y = headingToYaw(p.facing);
       // (WO12) The air dash leans forward like the tackle lunge.
       const lunging = p.phase === 'tackle' || p.airDashLeft > 0;
@@ -309,6 +310,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
           // loop's clear and pick keep moving.)
           frozen: W.paused || W.over || (W.run !== null && (W.run.phase === 'buzzer' || W.run.phase === 'home')),
           windupPulse,
+          // (WO22) The bomb: cracks open when a dunk in the eye would break the floor; its fuse throws sparks.
+          ready,
+          spark: effects.spark,
         });
         // The skins light from the key light's direction, in view space.
         keyDir.copy(lights.userData.key.position).transformDirection(follow.camera.matrixWorldInverse);

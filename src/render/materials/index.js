@@ -39,6 +39,8 @@ export function createMaterials(looks) {
       },
     }),
     lootCore: glow(c.loot),
+    // (WO22) A spark off the bomb's fuse: unlit, warm.
+    spark: glow(c.spark),
     decoyCore: glow(c.decoy),
     mutationCore: glow(c.mutation),
     healCore: glow(c.heal),

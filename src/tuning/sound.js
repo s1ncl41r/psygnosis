@@ -218,7 +218,16 @@ export const sound = {
     ],
     floorReached: [{ arp: 5, gap: 0.05, d: 0.12, wave: 'triangle', vol: 0.1 }],
     knockout: [{ tone: 600, d: 0.4, wave: 'triangle', vol: 0.06, slide: 0.3 }],
+    // (WO22) The bomb (Downward): the fuse hisses while carrying, louder per sphere (volPerSphere, up to volMax),
+    // retriggered every fuseHissEvery seconds; and the cracks open once, when the power first reaches the floor's
+    // strength. Neither is a sim event: the audio's bomb loop plays them from the world each frame.
+    fuseHiss: [{ noise: 0.25, vol: 0.02, volPerSphere: 0.004, volMax: 0.07, freq: 4500 }],
+    cracksOpen: [
+      { tone: 900, d: 0.25, wave: 'triangle', vol: 0.06, slide: 0.6 },
+      { noise: 0.08, vol: 0.12, freq: 3000 },
+    ],
   },
+  fuseHissEvery: 0.25,
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,
   pickupArp: 4,

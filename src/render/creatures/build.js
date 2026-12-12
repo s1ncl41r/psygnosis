@@ -45,6 +45,36 @@ function limbGeo(T, r0, r1, bulge, flare) {
   return new THREE.LatheGeometry(lp, L.sides);
 }
 
+// (WO22) The bomb's cracks: count jagged white lines on a clear canvas, seeded, in the body's lathe UVs (u round
+// the body, the face at u = 0; v up it). They start anywhere round it and wander up and down the shell.
+function crackTexture(X, count, rng) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = X.size;
+  const g = cv.getContext('2d');
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = X.width;
+  g.lineJoin = 'round';
+  g.shadowColor = '#ffffff';
+  g.shadowBlur = X.width * 2;
+  for (let i = 0; i < count; i++) {
+    let u = rng.next();
+    let v = X.area[0] + rng.next() * X.area[1];
+    const du = (rng.next() - 0.5) * X.jitter * 2;
+    const dv = (rng.next() < 0.5 ? -1 : 1) * X.jitter;
+    g.beginPath();
+    g.moveTo(u * X.size, (1 - v) * X.size);
+    for (let s = 0; s < X.steps; s++) {
+      u += du + (rng.next() - 0.5) * X.jitter;
+      v += dv + (rng.next() - 0.5) * X.jitter;
+      g.lineTo(u * X.size, (1 - v) * X.size);
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 // Shared, made once per renderer: a unit sphere.
 export function createCreatureKit(T) {
   const unitSphere = new THREE.SphereGeometry(1, T.eyes.sphere[0], T.eyes.sphere[1]);
@@ -53,7 +83,8 @@ export function createCreatureKit(T) {
 
 // recipe: one of creatures.recipes. seed: anything makeRng takes. skins: from materials/skins.js.
 // kit: from createCreatureKit. T: src/tuning/creatures.js.
-export function buildCreature(recipe, seed, skins, kit, T) {
+// opts: { cracks } (WO22): how many cracks the bomb's cracks shell has (looks.down.bomb.cracks.count).
+export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const rc = recipe;
   const rng = makeRng(`creature:${rc.name}:${seed}`);
   const rand = () => rng.next();
@@ -80,10 +111,16 @@ export function buildCreature(recipe, seed, skins, kit, T) {
   const add = (parent, mesh) => { parent.add(mesh); return mesh; };
 
   const h = rc.body.hue / 360;
-  const bodyC = shell ? hsl(h, C.bodyShelled.s, C.bodyShelled.l) : hsl(h, C.body.s, C.body.l);
+  // (WO22) body.s and body.l, when a recipe gives them, replace the shared body colour.
+  const bodyS = rc.body.s ?? (shell ? C.bodyShelled.s : C.body.s);
+  const bodyL = rc.body.l ?? (shell ? C.bodyShelled.l : C.body.l);
+  const bodyC = hsl(h, bodyS, bodyL);
   const shellC = hsl(h + C.shell.hueShift, C.shell.s, C.shell.l);
-  const rimC = hsl(h, C.rim.s, C.rim.l);
-  const inkC = hsl(h, C.ink.s, C.ink.l);
+  // (WO22) A dark body's limbs follow the body; its grin is drawn in the accent hue so it reads.
+  const dark = bodyL < C.darkBody;
+  const accH = rc.body.accent != null ? rc.body.accent / 360 : h;
+  const rimC = dark ? hsl(h, bodyS, bodyL * C.limbOfBody) : hsl(h, C.rim.s, C.rim.l);
+  const inkC = dark ? hsl(accH, C.inkOnDark.s, C.inkOnDark.l) : hsl(h, C.ink.s, C.ink.l);
   const warm = h < C.warmBelow || h > C.warmAbove;
   const footC = new THREE.Color(warm ? C.footWarm : C.footCool);
   const inkM = solid({ color: inkC, roughness: K.ink.rough });
@@ -99,6 +136,8 @@ export function buildCreature(recipe, seed, skins, kit, T) {
   const wet = rc.body.wet ?? B.wetDefault;
   const bodyM = skins.gummy(furry ? rimC : bodyC, c.phase, {
     rough: K.defaults.rough - (wet - B.wetDefault) * B.wetRough, amp: B.amp, br: B.br, H,
+    // (WO22) A dark body reflects less, so it stays near-black with a lacquer highlight.
+    ...(dark ? { env: B.darkEnv } : {}),
     nuc: skin === 'smooth' ? sh.W * B.nucleusOfW : 0, rim: shell ? null : rimC, glass: glass ? B.glass : null,
   });
   c.mats.push(bodyM);
@@ -140,6 +179,19 @@ export function buildCreature(recipe, seed, skins, kit, T) {
       c.mats.push(fm);
       add(c.body, new THREE.Mesh(furG, fm));
     }
+  }
+  // (WO22) The cracks shell: a copy of the body, a little larger, with glowing cracks drawn in code. Hidden until
+  // the animator opens it (c.cracks.visible, c.cracksM.opacity).
+  if (rc.parts.fuse) {
+    c.cracksM = new THREE.MeshBasicMaterial({
+      map: crackTexture(T.crackTex, opts.cracks ?? 0, rng), color: C.crack, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    c.solids.push(c.cracksM);
+    c.cracks = add(c.body, new THREE.Mesh(bodyG, c.cracksM));
+    c.cracks.scale.setScalar(T.crackTex.shell);
+    c.cracks.visible = false;
+    c.cracks.renderOrder = 4;
   }
   if (shell) {
     const shM = skins.gummy(shellC, c.phase, { ...K.shell, H });
@@ -279,6 +331,12 @@ export function buildCreature(recipe, seed, skins, kit, T) {
   const accM = rc.body.accent != null ? solid({ color: hsl(ah, C.accent.s, C.accent.l), roughness: K.ink.rough }) : inkM;
   let legM = limbM;
   let tipM = limbM;
+  // (WO22) A dark body's soft feet are in its accent colour (the bomb's copper feet).
+  let softFootM = limbM;
+  if (!wiry && dark && rc.body.accent != null) {
+    softFootM = skins.gummy(hsl(accH, C.feetAccent.s, C.feetAccent.l), c.phase, K.feet);
+    c.mats.push(softFootM);
+  }
   if (wiry) {
     legM = skins.gummy(hsl(ah, C.legWiry.s, C.legWiry.l), c.phase, { ...K.legWiry, rim: inkC });
     tipM = bip ? legM : skins.gummy(footC, c.phase, K.footWiry);
@@ -304,7 +362,7 @@ export function buildCreature(recipe, seed, skins, kit, T) {
       home: dir.clone().multiplyScalar(reach),
       foot: new THREE.Vector3(), from: new THREE.Vector3(), step: -1, land: 0,
       up: new THREE.Mesh(upG, legM), lo: new THREE.Mesh(loG, legM), knee: new THREE.Mesh(unit, legM),
-      footM: new THREE.Mesh(unit, wiry ? tipM : limbM), fr: wiry ? rad[3] * L.footWiry : rad[2] * L.footSoft,
+      footM: new THREE.Mesh(unit, wiry ? tipM : softFootM), fr: wiry ? rad[3] * L.footWiry : rad[2] * L.footSoft,
     };
     leg.knee.scale.setScalar(rad[1] * (bip ? L.kneeBiped : wiry ? L.kneeWiry : L.kneeSoft));
     c.world.add(leg.up, leg.lo, leg.knee, leg.footM);
@@ -323,7 +381,7 @@ export function buildCreature(recipe, seed, skins, kit, T) {
       }
     } else {
       for (const [tx, tz] of L.toes) {
-        const toe = add(leg.footM, new THREE.Mesh(unit, limbM));
+        const toe = add(leg.footM, new THREE.Mesh(unit, softFootM));
         toe.scale.setScalar(L.toeScale);
         toe.position.set(tx, -L.toeDrop, tz);
       }
@@ -357,7 +415,7 @@ export function buildCreature(recipe, seed, skins, kit, T) {
   // Arms: two thin arms with small hands; they act out state.
   if (rc.parts.arms) {
     const A = T.arms;
-    const armM = skins.gummy(hsl(h, C.arm.s, C.arm.l), c.phase, K.arm);
+    const armM = skins.gummy(dark ? rimC : hsl(h, C.arm.s, C.arm.l), c.phase, K.arm);
     c.mats.push(armM);
     const auG = geo(limbGeo(T, ...A.upper));
     const afG = geo(limbGeo(T, ...A.lower));
@@ -412,6 +470,44 @@ export function buildCreature(recipe, seed, skins, kit, T) {
       }
       c.ants.push(an);
     }
+  }
+
+  // (WO22) Cap: a short metal collar on the crown, with a raised rim. Fuse: a cord out of the cap, curving up and
+  // over to one side, with a glowing spark at its tip. The fuse turns about its base (c.fuse, swayed by the
+  // animator on the antennae's tip spring) and burns shorter by its scale; the spark is c.sparkCore.
+  const crownY = H - T.cap.sink;
+  if (rc.parts.cap) {
+    const Cp = T.cap;
+    const metalM = skins.metal(hsl(accH, C.capMetal.s, C.capMetal.l), K.metal);
+    c.solids.push(metalM);
+    // An open collar (a metal top would mirror the sky), closed by a dark plug the fuse comes out of.
+    const cap = add(c.body, new THREE.Mesh(geo(new THREE.CylinderGeometry(Cp.radius, Cp.radius, Cp.height, Cp.sides, 1, true)), metalM));
+    cap.position.y = crownY + Cp.height / 2;
+    const plugM = solid({ color: hsl(accH, C.fuse.s, C.fuse.l), roughness: K.fuse.rough, side: THREE.DoubleSide });
+    const plug = add(c.body, new THREE.Mesh(geo(new THREE.CircleGeometry(Cp.radius, Cp.sides).rotateX(-PI / 2)), plugM));
+    plug.position.y = crownY + Cp.height * Cp.plug;
+    const rim = add(c.body, new THREE.Mesh(geo(new THREE.TorusGeometry(Cp.radius, Cp.rim, Cp.sides / 3, Cp.sides).rotateX(PI / 2)), metalM));
+    rim.position.y = crownY + Cp.height;
+  }
+  if (rc.parts.fuse) {
+    const Fz = T.fuse;
+    const pts = [];
+    for (let i = 0; i <= Fz.segments; i++) {
+      const t = i / Fz.segments;
+      pts.push(new THREE.Vector3(Fz.bend * Fz.length * t * t, Fz.length * t, 0));
+    }
+    const fuseM = solid({ color: hsl(accH, C.fuse.s, C.fuse.l), roughness: K.fuse.rough });
+    c.fuse = new THREE.Group();
+    c.fuse.position.y = crownY + (rc.parts.cap ? T.cap.height : 0);
+    add(c.fuse, new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Fz.segments * 2, Fz.radius, Fz.sides)), fuseM));
+    const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.sparkCore).multiplyScalar(T.spark.glow) });
+    c.solids.push(coreM);
+    c.sparkCore = add(c.fuse, new THREE.Mesh(unit, coreM));
+    c.sparkCore.position.copy(pts[pts.length - 1]);
+    c.sparkCore.scale.setScalar(T.spark.core);
+    c.fuseTipLocal = pts[pts.length - 1].clone();
+    c.body.add(c.fuse);
+    c.fuseState = { tip: new THREE.Vector3(), v: new THREE.Vector3(), init: false, burn: 1, spark: 1 };
   }
 
   // No shadow-map shadows from creatures: their blob shadow replaces them.
