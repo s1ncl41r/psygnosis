@@ -90,21 +90,33 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   // inside a painted stone wall, a warm studio light, craft effects. 'gummy' is the look up to WO26.
   const clayLook = art && looks.style === 'clay';
   const clayKit = clayLook ? createClay(looks) : null;
-  if (clayLook) Object.assign(mats, clayCourtMaterials(looks, clayKit));
+  // (WO28) The set under clay creatures: 'old' (the gummy look's court, floor, fog and background) or 'clay' (the
+  // WO27 clay court, clay floor, plum fog and stone wall; shelved). The studio light is its own switch.
+  // Both can change while running (the Clay group), so both light rigs and both sets of court materials are kept.
+  const claySetOn = () => clayLook && looks.clay.set === 'clay';
+  const studioOn = () => clayLook && looks.clay.studioLight;
   const layout = courtLayout(looks, rules);
+  let courtNow = layout.court;
+  const rigs = clayLook ? { studio: buildClayLights(looks, layout.court), old: buildLabLights(looks, layout.court) } : null;
+  let lights = rigs ? (studioOn() ? rigs.studio : rigs.old) : art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
+  scene.add(lights);
+  // The lab scene colours the old court materials; the clay set's own are swapped in after (useMats).
+  const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
+  const courtMats = clayLook ? { old: { court: mats.court, rim: mats.rim, clayStrip: undefined }, clay: clayCourtMaterials(looks, clayKit) } : null;
+  const useMats = () => courtMats && Object.assign(mats, claySetOn() ? courtMats.clay : courtMats.old);
+  useMats();
+  let clayKey = clayLook ? `${looks.clay.set}|${looks.clay.studioLight}` : '';
   // (WO19) The court drawn now: the round court, or the pitch with this team's lines (useCourt swaps it).
   let court = buildCourt(looks, mats, layout);
   let courtKey = 'round';
   scene.add(court);
-  let set = clayLook ? buildClaySet(looks, clayKit, layout.court) : null;
+  let set = claySetOn() ? buildClaySet(looks, clayKit, layout.court) : null;
   if (set) scene.add(set);
-  const lights = clayLook ? buildClayLights(looks, layout.court) : art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
-  scene.add(lights);
-  const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
   const skins = art ? createSkins(creatures) : null;
   const beings = art ? createCreatureLayer(scene, { looks, rules, creatures }, skins, clayKit) : null;
   // (WO27) The stop-motion flicker: exposure and the key light shift a little on each tick of the effects' clock.
-  const flick = { acc: 0, rng: makeRng('clay-flicker') };
+  // exposure: the base it shifts from (the lab scene's, or the studio light's).
+  const flick = { acc: 0, rng: makeRng('clay-flicker'), exposure: renderer.toneMappingExposure };
   // (WO14) The giant beyond the far rim: eyes, a blurred face and a glove. His own materials, never fogged.
   // (WO15) Shelved: not built at all (#giant unshelves him at boot).
   const giant = giantLooks && !rules.giant.shelved ? createGiant(scene, { giant: giantLooks, rules, looks }, mats, createGiantMaterials(giantLooks)) : null;
@@ -140,14 +152,16 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     scene.remove(court);
     court.traverse((o) => o.geometry?.dispose());
     const next = courtLayout(looks, rules, pitch ? 'pitch' : down ? 'down' : arena ? 'arena' : 'sandbox', lines);
+    courtNow = next.court;
+    useMats();
     court = buildCourt(looks, mats, next);
     scene.add(court);
     if (set) {
       scene.remove(set);
       set.traverse((o) => o.geometry?.dispose());
-      set = buildClaySet(looks, clayKit, next.court);
-      scene.add(set);
     }
+    set = claySetOn() ? buildClaySet(looks, clayKit, next.court) : null;
+    if (set) scene.add(set);
     mainHole = court.getObjectByName('hole');
     holeParts[0] = holePartsOf(mainHole);
     fitLights(lights, looks, next.court);
@@ -345,6 +359,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         const PL = creatures.playerLean;
         beings.update(W, lerpPos(alpha), dt, time, follow.camera, {
           squash: effects.squash,
+          squashKick: effects.takeSquashKick(),
           lean: lunging ? PL.tackle : p.phase === 'slide' ? PL.slide : winding ? PL.windup : aiming ? PL.aim : 0,
           visible: shown,
           // Between rounds of the timed loop (WO8) the court stands still, as when paused. (WO16: the target
@@ -363,6 +378,20 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       }
       if (clayLook) {
         clayKit.sync();
+        // (WO28) The Set or the Studio light changed: swap the light rig, re-apply the exposure, background and fog,
+        // and rebuild the court (and the clay set) in the chosen materials.
+        const ck = `${looks.clay.set}|${looks.clay.studioLight}`;
+        if (ck !== clayKey) {
+          clayKey = ck;
+          scene.remove(lights);
+          lights = studioOn() ? rigs.studio : rigs.old;
+          fitLights(lights, looks, courtNow);
+          scene.add(lights);
+          lab.useClay(true);
+          flick.exposure = renderer.toneMappingExposure;
+          courtKey = '';
+          useCourt(W);
+        }
         // The flicker steps with the craft effects' clock; off in the 'smooth' timing (the control).
         const CL = looks.clay;
         flick.acc += dt;
@@ -370,7 +399,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
           flick.acc = 0;
           const on = CL.flicker && CL.timing !== 'smooth';
           const a = on ? CL.flickerAmount : 0;
-          renderer.toneMappingExposure = CL.light.exposure * (1 + flick.rng.range(-a, a));
+          renderer.toneMappingExposure = flick.exposure * (1 + flick.rng.range(-a, a));
           lights.userData.key.intensity = lights.userData.keyIntensity * (1 + flick.rng.range(-a, a));
         }
       }

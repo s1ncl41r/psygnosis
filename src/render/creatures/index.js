@@ -165,7 +165,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     const who = (id) => (id === 'player' ? player : defenders.get(id));
     const smear = (key) => {
       const c = who(key);
-      if (c?.clay) c.smearT = C.smear.poses * (c.period ?? clock.period(c, key === 'player'));
+      if (c?.clay && C.smear.on) c.smearT = C.smear.poses * (c.period ?? clock.period(c, key === 'player'));
     };
     for (const e of events) {
       switch (e.type) {
@@ -285,6 +285,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
       // (WO10) The momentum plant: the body leans back into the skid.
       pp.planting = p.planting;
       pp.sq = extras.squash;
+      // (WO28) Clay motion: the player's squash kicks reach its creature as kicks (a held squash, in animate.js).
+      if (player.clay && extras.squashKick) player.sqV += extras.squashKick;
       pp.lean = extras.lean;
       // (WO22) The bomb charging a jump squints: the windup face (unless a reaction is showing).
       const SP = T.states.player;
@@ -364,7 +366,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         // (WO27) A wave's splat lasts while it's dizzy; a bumper's charge smears (its state turning to charge).
         if (c.clay) {
           if (d.dizzy <= 0) c.splatting = false;
-          if (d.type === 'bumper' && d.st === 'charge' && c.lastSt !== 'charge') c.smearT = C.smear.poses * (c.period ?? clock.period(c, false));
+          if (d.type === 'bumper' && d.st === 'charge' && c.lastSt !== 'charge' && C.smear.on) c.smearT = C.smear.poses * (c.period ?? clock.period(c, false));
           c.lastSt = d.st;
         }
         drive(c, d.id, `${expr}|${d.st}|${d.dizzy > 0}|${!!d.latched}|${d.splitT > 0}`, dp, dt, time, camera, extras.frozen, null);

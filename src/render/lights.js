@@ -36,6 +36,7 @@ export function buildLabLights(looks, court) {
   rim.position.set(...L.rimLight.from);
   group.add(key, key.target, rim);
   group.userData.key = key;
+  group.userData.keyIntensity = key.intensity; // (WO28) the clay flicker can shift these lights too
   return group;
 }
 

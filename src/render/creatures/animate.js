@@ -105,13 +105,21 @@ export function animate(c, pose, dt, time, camera) {
   if (c.clay) {
     // (WO27) Plastic, not elastic: a kick becomes a held squash that eases away; the squash snaps toward a deeper
     // target and eases back slowly toward a shallower one, with no bounce. A splat squashes it into a lump.
+    // (WO28) Clay motion (springs off): targets and kicks pulled toward 1 by squash.amount, a quick way back (back a
+    // second), the held squash capped at holdMax, the squash kept between min and maxStretch. The splat is the
+    // exception: it still squashes to splat.squash. Springs on: as WO27.
     const CL = c.CL;
-    c.sqHold += c.sqV * CL.squash.kickSquash;
+    const Q = CL.squash;
+    const springs = CL.springs;
+    const amt = springs ? 1 : Q.amount;
+    c.sqHold += c.sqV * Q.kickSquash * amt;
     c.sqV = 0;
-    const back = CL.easeBack / CL.dentsLast;
-    let target = (pose.sq ?? J.targets[st] ?? 1) + c.sqHold;
+    if (!springs) c.sqHold = Math.max(c.sqHold, -Q.holdMax);
+    const back = springs ? CL.easeBack / CL.dentsLast : Q.back;
+    let target = 1 + ((pose.sq ?? J.targets[st] ?? 1) - 1) * amt + c.sqHold;
+    if (!springs) target = clamp(target, Q.min, Q.maxStretch);
     target = lerp(target, CL.splat.squash, c.splat);
-    const rate = Math.abs(target - 1) > Math.abs(c.sq - 1) ? CL.squash.snap : back;
+    const rate = Math.abs(target - 1) > Math.abs(c.sq - 1) ? Q.snap : back;
     c.sq = clamp(lerp(c.sq, target, ease(rate, dt)), J.min, J.max);
     c.sqHold *= Math.exp(-dt * back);
   } else if (pose.sq != null) {
@@ -128,13 +136,17 @@ export function animate(c, pose, dt, time, camera) {
   // pose.stand overrides the expression's stand height (WO12: a coiled Leaper).
   c.standMul = lerp(c.standMul, pose.stand ?? (st === 'stomp' ? Sd.stomp : st === 'windup' ? Sd.windup : 1), ease(Sd.rate, dt));
   const Bb = T.bob;
+  // (WO28) Clay motion: the bob, antennae and fuse springs are critically damped (they settle without bouncing).
+  const still = c.clay && !c.CL.springs;
+  const damp = (k, d) => (still ? 2 * Math.sqrt(k) : d);
+  const bobD = damp(Bb.stiffness, Bb.damping);
   for (let i = 0; i < n; i++) {
-    c.bobV += (-c.bob * Bb.stiffness - c.bobV * Bb.damping) * h;
+    c.bobV += (-c.bob * Bb.stiffness - c.bobV * bobD) * h;
     c.bob += c.bobV * h;
   }
   const Ln = T.lean;
   const leanT = pose.planting ? Ln.plant : st === 'windup' ? Ln.windup : st === 'lunge' ? Ln.lunge
-    : st === 'cling' ? Ln.cling + Math.sin(time * Ln.clingWobble[0]) * Ln.clingWobble[1]
+    : st === 'cling' ? Ln.cling + (still ? 0 : Math.sin(time * Ln.clingWobble[0]) * Ln.clingWobble[1])
     : st === 'steal' ? Ln.steal : moving ? Ln.moving : 0;
   c.lean = lerp(c.lean, leanT, ease(Ln.rate, dt));
 
@@ -322,8 +334,10 @@ export function animate(c, pose, dt, time, camera) {
     v4.copy(v1).addScaledVector(v2, AL);
     v4.y -= AL * An.droop;
     if (!an.init) { an.mid.copy(v3); an.tip.copy(v4); an.init = true; }
-    const [ms, md] = An.midSpring;
-    const [ts, td] = An.tipSpring;
+    const [ms, md0] = An.midSpring;
+    const [ts, td0] = An.tipSpring;
+    const md = damp(ms, md0);
+    const td = damp(ts, td0);
     for (let i = 0; i < n; i++) {
       an.mv.x += ((v3.x - an.mid.x) * ms - an.mv.x * md) * h;
       an.mv.y += ((v3.y - an.mid.y) * ms - an.mv.y * md) * h;
@@ -354,7 +368,8 @@ export function animate(c, pose, dt, time, camera) {
     c.fuse.localToWorld(v2);
     c.space.worldToLocal(v2); // where the tip would sit, held still
     if (!fs.init) { fs.tip.copy(v2); fs.init = true; }
-    const [ts, td] = An.tipSpring;
+    const [ts, td0] = An.tipSpring;
+    const td = damp(ts, td0);
     for (let i = 0; i < n; i++) {
       fs.v.x += ((v2.x - fs.tip.x) * ts - fs.v.x * td) * h;
       fs.v.y += ((v2.y - fs.tip.y) * ts - fs.v.y * td) * h;
@@ -604,7 +619,9 @@ export function rememberRoot(c) {
 function place(c, pose, time) {
   const T = c.T;
   const S = c.S;
-  const br = 1 + T.breath.amount * Math.sin(time * T.breath.rate + c.phase);
+  // (WO28) Clay motion: breathing times looks.clay.breath (0: off).
+  const breath = T.breath.amount * (c.clay && !c.CL.springs ? c.CL.breath : 1);
+  const br = 1 + breath * Math.sin(time * T.breath.rate + c.phase);
   const sy = c.sq * br;
   const sx = (1 / Math.sqrt(Math.max(c.sq, T.breath.minSquash))) * (2 - br);
   // (WO24) pose.hop: a legless mite's hop; pose.shudder: a splitter about to split (sideways, lab units).

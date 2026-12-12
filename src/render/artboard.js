@@ -43,11 +43,12 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
   const clayKit = clayLook ? createClay(looks) : null;
   const clock = clayLook ? createPoseClock(looks, makeRng('artboard-poses')) : null;
   const clayOpts = clayLook ? { kit: clayKit, C: looks.clay, clock } : null;
-  const lights = clayLook ? buildClayLights(looks, layout.court) : art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
+  // (WO28) The studio light and the clay court follow their own switches (the stone wall's swatch is always shown).
+  const lights = clayLook && looks.clay.studioLight ? buildClayLights(looks, layout.court) : art ? buildLabLights(looks, layout.court) : buildLights(looks, layout.court);
   scene.add(lights);
   const mats = createMaterials(looks);
-  if (clayLook) Object.assign(mats, clayCourtMaterials(looks, clayKit));
   const lab = art ? applyLabScene(renderer, scene, looks, mats, layout.court) : null;
+  if (clayLook && looks.clay.set === 'clay') Object.assign(mats, clayCourtMaterials(looks, clayKit));
   const skins = art ? createSkins(creatures) : null;
   const AB = looks.artboard;
   const standing = [];

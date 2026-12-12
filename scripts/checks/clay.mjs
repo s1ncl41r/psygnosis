@@ -90,7 +90,17 @@ export default async function clay(game) {
     expect(smooth === 20, `smooth timing struck a pose on ${smooth} of 20 frames, want every frame`);
     notes.push('smooth: a pose every frame');
 
-    const patches = await page.evaluate(() => ({ p: globalThis.__psy.creatures.clayPatches(), per: globalThis.__psy.creatures.clayPatchesPerCompile }));
+    // (WO28) The default set is the old court (no stone wall): swap to the shelved clay set live, so its stone wall
+    // compiles too, then back.
+    const patches = await page.evaluate(() => {
+      const psy = globalThis.__psy;
+      psy.setTuning('looks', 'clay.set', 'clay');
+      for (let i = 0; i < 2; i++) psy.stepAndDraw(1 / 60);
+      const out = { p: psy.creatures.clayPatches(), per: psy.creatures.clayPatchesPerCompile };
+      psy.setTuning('looks', 'clay.set', 'old');
+      psy.stepAndDraw(1 / 60);
+      return out;
+    });
     const want = patches.p.compiles.clay * patches.per.clay + patches.p.compiles.stone * patches.per.stone;
     expect(patches.p.missing.length === 0, `clay patches not applied: ${patches.p.missing.join('; ')}`);
     expect(patches.p.compiles.clay > 0 && patches.p.compiles.stone > 0, `clay compiles ${patches.p.compiles.clay}, stone ${patches.p.compiles.stone}`);

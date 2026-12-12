@@ -243,6 +243,13 @@ const clayGroup = [
   ['tune.clayPrints', 'looks', 'clay.prints', 0, 3, 0.1],
   ['tune.clayDents', 'looks', 'clay.dentsLast', 0.5, 10, 0.5],
   ['tune.clayFlicker', 'looks', 'clay.flicker', { off: false, on: true }],
+  // (WO28) The set, the studio light, the gummy springs, how much clay squashes and how fast it comes back, the smear.
+  ['tune.claySet', 'looks', 'clay.set', { choices: ['old', 'clay'] }],
+  ['tune.clayStudio', 'looks', 'clay.studioLight', { off: false, on: true }],
+  ['tune.claySprings', 'looks', 'clay.springs', { off: false, on: true }],
+  ['tune.claySquash', 'looks', 'clay.squash.amount', 0, 1, 0.05],
+  ['tune.claySquashBack', 'looks', 'clay.squash.back', 2, 20, 1],
+  ['tune.claySmear', 'looks', 'clay.smear.on', { off: false, on: true }],
 ];
 
 // A tuning value by path ('round.time'), and setting it.

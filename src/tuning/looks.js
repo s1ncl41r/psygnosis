@@ -76,7 +76,23 @@ export const looks = {
     },
     // Plastic, not elastic: squash snaps in at snap and eases back with no bounce; a reaction's spring kick becomes
     // a squash of kickSquash per unit of kick.
-    squash: { snap: 22, kickSquash: 0.05 },
+    // (WO28) Clay barely flattens: every squash or stretch target is pulled toward 1 by amount (target = 1 + (gummy
+    // target - 1) x amount), kicks too. It comes back at `back` a second (not on the dents' clock); the held squash
+    // from kicks never goes deeper than holdMax below 1; squash stays between min and maxStretch. A splat ignores
+    // amount and min (it squashes to splat.squash).
+    squash: { snap: 22, kickSquash: 0.05, amount: 0.4, back: 8, holdMax: 0.12, min: 0.8, maxStretch: 1.03 },
+    // (WO28) "Springs (gummy motion)": true moves clay creatures as in WO27 (every gummy spring, full squash depths,
+    // the slow ease-back). false: clay motion (the squash above; the walking bob, antennae and fuse critically
+    // damped; no breathing, hugger pulse or cling wobble; the player's WO2 spring not used).
+    springs: false,
+    // (WO28) Breathing in clay: a multiplier on creatures.breath.amount (0: off; the boil is the clay's life).
+    breath: 0,
+    // (WO28) The set under clay creatures: 'old' (the gummy look's court, rim, markings, floor, fog and background;
+    // no stone wall) or 'clay' (the WO27 clay court, clay floor, plum fog and stone wall; shelved, kept whole).
+    set: 'old',
+    sets: ['old', 'clay'],
+    // (WO28) The studio light (warm key, cool rim, hemisphere fill) the clay was matched under. false: the old lights.
+    studioLight: true,
     // Dents: four slots per creature; a hit dents a random side, a stomp the top (lab units deep).
     dents: { slots: 4, hit: 0.17, stomp: 0.24 },
     // Splat and reform: knocked dizzy by a dunk or slam wave (or the player out, or a run's end), the creature is
@@ -85,7 +101,8 @@ export const looks = {
     splat: { squash: 0.6, tuck: 0.1, reform: 0.2, colorMul: 0.55, max: 30, radius: [0.7, 1.1], points: 11, jag: 0.35, lift: 0.012, thick: 0.03 },
     // A smear for speed (no motion blur): a stretched clay blob trailing the body for `poses` poses, `length` times
     // the body's length (the lab's smear lathe); the body stretches `stretch` along its travel meanwhile.
-    smear: { poses: 2, length: 1.5, stretch: 1.2, width: 0.55, points: 12 },
+    // (WO28) Shelved (on: false): it read as something pulling the opposite way on a dash. Off: no blob, no stretch.
+    smear: { on: false, poses: 2, length: 1.5, stretch: 1.2, width: 0.55, points: 12 },
     // The grabber holds a stolen sphere in front of its belly at this height (of its body) and this far out (of its
     // radius), instead of glowing inside.
     gut: { at: 0.33, out: 1.05 },

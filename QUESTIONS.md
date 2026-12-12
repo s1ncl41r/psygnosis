@@ -43,7 +43,11 @@
 - Shoot in play (WO25): shoot.mjs proves the stop, the growth, the catch, the miss, the committed flight, the hit and the swat. Only playing shows whether 2 to 12 over 0.9 s is the right range and pace, whether the catch (1.4) is generous enough to feel fair and tight enough to need aim, whether the stop-dead (0.12 s) reads as a commitment, and whether the arc's amber-to-white pulse reads at play distance. Its five sounds (aim, onTarget, shootRelease, shootEmpty, shotIn) and swarmFlees are unjudged; rumble for shootRelease and shootEmpty needs a real pad.
 - The shot as a throw (WO26): judged by playing only: the arc's flow, the release burst, sound and rumble scaling with the hold. (Its checks ran in WO27: shoot.mjs's Leaper case now uses a 6-unit shot, since the 4-unit hop was too low to swat.)
 - The clay look in play (WO27): clay.mjs proves the two clocks (travel every frame, poses stepped, a hit forcing a pose) and the patches. Only playing shows whether the stepping reads as stop motion or as lag (looks.clay.playerRate 1 is the escape hatch), and whether the puffs, stars, crumbs, worms, floor splats, dents, splat-and-reform, smear, mouth swaps and the exposure flicker read at play distance. None of it is judged by a person yet.
-- The stone wall (WO27): at radius 32 it sits outside the play camera's view in the round modes, so in play you mostly see the clay floor round the court. Pull it in (looks.clay.wall.radius) if you want the cellar wall on screen.
+- The stone wall (WO27, shelved with the clay set in WO28): at radius 32 it sits outside the play camera's view in the round modes. Pull it in (looks.clay.wall.radius) if the clay set comes back and the cellar wall should be on screen.
+- Clay on the old court, with clay motion (WO28, small, no checks run):
+  - Unrun: clay.mjs (it now swaps to the clay set live to compile the stone wall, then back), tuning.mjs (2 more sliders, the Set choice, three checkboxes), and the full suite (creatures.mjs, legs.mjs and the render checks under the new squash), and `node scripts/cycles.mjs src`.
+  - Untested by a check: the live swap of Set and Studio light (the light rig, exposure, fog, background and court rebuilt in place); the smear switch; clay squash amount, back, hold cap and limits; the critically damped bob, antennae and fuse; breathing and the cling wobble off; the player's squash kicks reaching its creature; and Springs on bringing back the WO27 motion.
+  - For playing: whether the old court's dark violet reads well under the studio light, whether 0.4 of the squash is still enough for a landing or stomp to read, and whether the dash reads as fast without the smear.
 - Touch hurts in the arena (WO25): arena.mjs proves each creature's touch costs 1, grabbers scavenge, a swarm is one hit and bumpers hunt. Only playing shows whether the arena is now too punishing with 5 health, and whether the touch rings on everything read in a crowd.
 - Frame time on other machines (WO6): measured only on an M5 Pro (1.9 ms in the heavy scene). A slower GPU may want fewer creatures.furShells.
 
@@ -187,4 +191,10 @@
   - The clay look's fog and background are a dark plum (0x120f16); the key light's intensity and exposure 1.0 were matched to the lab by eye.
   - The art board shows the mouth set on the player (the bumper's face is under its shell from the board's camera), and puts the clay pieces in two rows left of the creature grid.
   - creatures.mjs now runs on #gummy (it tests the gummy and fur skins); legs.mjs passes in the clay look unchanged.
+- WO28 choices:
+  - The player's stomp and head-bounce kicks are springy stretches in the gummy look; in clay motion they press the player down instead (the work order lists stomp as a squash kick). The pick orb's kick (a squash in the code) counts as a stretch there, so it does nothing in clay, as the work order lists it.
+  - Set and Studio light swap live from the Clay group: both light rigs and both sets of court materials are kept, and the court (and the clay set) is rebuilt in place when either changes.
+  - With Studio light off, the old lights and the lab's exposure are used, and the flicker shifts those instead.
+  - The hugger's walking pulse (looks.huggerPulse) only ever moved the grey-box hugger (creature art off), so there was nothing to switch off in clay.
+  - The art board keeps the smear and stone wall swatches, and draws the clay court only on the clay set.
 - Court check (WO12): on the bigger court the player overlaps the wall by 0.055 on the step it hits it at full speed (one physics step's contact; at radius 14 that step happened to land within 0.01). court.mjs now allows one step's travel (0.15) on impact and still requires the player to end inside.

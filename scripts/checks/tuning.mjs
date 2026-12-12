@@ -173,12 +173,13 @@ export default async function tuning(game) {
     const wo25 = ['shoot.min', 'shoot.max', 'shoot.fill', 'shoot.loadSlow', 'shoot.angle', 'shoot.gravityScale', 'shoot.kick', 'shoot.catch', 'shoot.stopTime', 'stamina.shoot'];
     // WO27: the Clay group (the clay look is the default): 4 sliders, the flicker checkbox, and two choices (timing,
     // between).
-    const wo27 = ['clay.playerRate', 'clay.boil', 'clay.prints', 'clay.dentsLast'];
+    // (WO28) Plus squash amount and squash back (sliders), Set (a choice), Studio light, Springs and Smear (checkboxes).
+    const wo27 = ['clay.playerRate', 'clay.boil', 'clay.prints', 'clay.dentsLast', 'clay.squash.amount', 'clay.squash.back'];
     expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length + wo24.length + wo25.length + wo27.length,
       `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16, ${wo17.length} in Rift, ${wo24.length} in Creatures, ${wo25.length} for shoot and ${wo27.length} in Clay`);
     for (const key of wo27) expect(sliders.some((s) => s.name === 'looks.' + key), `no Clay slider for looks.${key}`);
     const choices = await page.$$eval('#tune select', (els) => els.map((el) => `${el.dataset.table}.${el.dataset.key}`));
-    expect(choices.includes('looks.clay.timing') && choices.includes('looks.clay.between'), `Clay choices: ${choices.join(', ')}, want timing and between`);
+    expect(['timing', 'between', 'set'].every((k) => choices.includes('looks.clay.' + k)), `Clay choices: ${choices.join(', ')}, want timing, between and set`);
     for (const key of wo25) expect(sliders.some((s) => s.name === 'feel.' + key), `no slider for feel.${key}`);
     for (const key of wo24) expect(sliders.some((s) => s.name === 'rules.' + key), `no Creatures slider for rules.${key}`);
     for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump', 'chargeJump.tapTime', 'slamAfter']) {

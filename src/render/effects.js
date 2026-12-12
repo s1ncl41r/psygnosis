@@ -139,6 +139,16 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
     words.push({ el, x, y, z: w.at ?? z + (w.up ?? 0), ttl: w.ttl, life: w.ttl });
   }
 
+  // (WO28) Clay motion (the clay look with looks.clay.springs off): the player's WO2 spring isn't used. A squash kick
+  // goes to the creature as a kick (always a squash, so the stomp's bounce presses it down too); a stretch kick does
+  // nothing (the jump reads from the body leaving the ground). Otherwise the kick moves the spring, as before.
+  let clayKick = 0;
+  const clayMotion = () => !!craft && !looks.clay.springs;
+  function kick(v, squashes) {
+    if (!clayMotion()) sv += v;
+    else if (squashes) clayKick -= Math.abs(v);
+  }
+
   function addShake(a) {
     shake = Math.min(looks.shake.max, Math.max(shake, a));
   }
@@ -183,31 +193,31 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
         if (craft && (quiet || e.type === 'runOver')) craftEvent(e, W);
         switch (e.type) {
           case 'jump':
-            sv += sq.jumpKick;
+            kick(sq.jumpKick, false);
             burst(B.jump, e.x, e.y, 0);
             break;
           case 'tackle':
-            sv += sq.tackleKick;
+            kick(sq.tackleKick, true);
             break;
           case 'land':
-            sv -= sq.landKickPerSpeed * e.speed;
+            kick(-sq.landKickPerSpeed * e.speed, true);
             burst(B.land, e.x, e.y, 0, 0, e.speed);
             if (e.speed >= R.hardLandSpeed) ring(R.land, e.x, e.y);
             if (e.speed > S.hardLandSpeed) addShake(S.hardLand);
             break;
           case 'slamLand':
-            sv -= sq.slamLandKickPerSpeed * e.speed;
+            kick(-sq.slamLandKickPerSpeed * e.speed, true);
             ring(R.slamLand, e.x, e.y);
             burst(B.slamLand, e.x, e.y, 0);
             addShake(S.slamLand);
             break;
           case 'stomp':
-            sv += sq.stompKick;
+            kick(sq.stompKick, true);
             burst(B.stomp, e.x, e.y, e.z);
             break;
           // (WO17) A bounce off a head while carrying: the stomp's squash, a smaller puff, nothing dazed.
           case 'bounce':
-            sv += sq.stompKick;
+            kick(sq.stompKick, true);
             burst(B.bounce, e.x, e.y, e.z);
             break;
           case 'bank':
@@ -238,7 +248,7 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
           // (WO25) Shoot: the release's burst at the feet, thrown back from the shot's line; a stretch.
           // (WO26) Both scale with the throw: the stretch with its speed, the dust with the hold.
           case 'shootRelease': {
-            sv += sq.shotKickPer * (e.v ?? 0);
+            kick(sq.shotKickPer * (e.v ?? 0), false);
             const RL = looks.shoot.release;
             const f = e.f ?? 1;
             const k = RL.countBase + RL.countPerF * f;
@@ -296,11 +306,11 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
             }
             break;
           case 'doubleJump':
-            sv += sq.jumpKick;
+            kick(sq.jumpKick, false);
             burst(B.doubleJump, e.x, e.y, e.z);
             break;
           case 'trampoline':
-            if (e.id === 0) sv += sq.trampolineKick;
+            if (e.id === 0) kick(sq.trampolineKick, false);
             ring(R.trampoline, e.x, e.y);
             burst(B.trampoline, e.x, e.y, 0);
             break;
@@ -317,7 +327,7 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
             break;
           // (WO12) The air dash's puff, thrown backward; a Leaper's leap; a swat.
           case 'airDash':
-            sv += sq.jumpKick;
+            kick(sq.jumpKick, false);
             burst(B.airDash, e.x, e.y, e.z, 0, 0, Math.atan2(-e.dirY, -e.dirX));
             break;
           case 'leap':
@@ -341,7 +351,7 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
             break;
           // (WO16) A sphere picked up: the player gives a little as it is absorbed.
           case 'pickup':
-            sv -= sq.absorbKick;
+            kick(-sq.absorbKick, true);
             break;
           // (WO16) The round's target banked: a ring and a shake; then everything left pops.
           case 'targetReached':
@@ -356,7 +366,7 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
           // (WO16) The pick: the taken orb bursts in its core's colour and the player squashes; the others shatter.
           case 'picked':
             burst(e.item === 'heal' ? B.pickedHeal : B.pickedMutation, e.x, e.y, 0);
-            sv -= sq.pickedKick;
+            kick(-sq.pickedKick, false);
             addShake(S.picked);
             break;
           case 'pickGone':
@@ -383,7 +393,7 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
           // (WO21) The charged jump's launch: a big stretch and dust. Downward: the floor breaking and a bomb (the
           // WO17 dunk wave's ring at its reach, its value word, "MONSTER!" for a big load), the next floor.
           case 'chargeJump':
-            sv += sq.chargeJumpKick;
+            kick(sq.chargeJumpKick, false);
             burst(B.chargeJump, e.x, e.y, 0);
             break;
           case 'breakthrough':
@@ -445,8 +455,13 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
       // (WO21) Charging a jump: squashed down, loaded.
       // (WO25) Aiming a shot: crouched (looks.squash.aimRest).
       const rest = p.aim ? sq.aimRest : p.charging ? sq.chargeRest : p.phase === 'none' ? sq.rest : p.phase === 'windup' ? sq.windupRest : sq.tackleRest;
-      // Semi-implicit spring, in small steps so a long frame can't blow it up.
-      let left = Math.min(realDt, sq.maxFrame);
+      // Semi-implicit spring, in small steps so a long frame can't blow it up. (WO28) Clay motion: no spring; the
+      // squash is the phase's rest value (the creature scales it by looks.clay.squash.amount).
+      if (clayMotion()) {
+        s = rest;
+        sv = 0;
+      }
+      let left = clayMotion() ? 0 : Math.min(realDt, sq.maxFrame);
       while (left > 0) {
         const h = Math.min(left, sq.subStep);
         sv += (-sq.stiffness * (s - rest) - sq.damping * sv) * h;
@@ -535,6 +550,12 @@ export function createEffects(scene, mats, looks, wordsLayer, craft = null, colo
     },
     get squash() {
       return s;
+    },
+    // (WO28) The squash kicks since the last call (clay motion only), for the player creature; then cleared.
+    takeSquashKick() {
+      const k = clayKick;
+      clayKick = 0;
+      return k;
     },
     // (WO22) One spark off the bomb's fuse (three.js axes; the library's spark material).
     spark(x, y, z, vx, vy, vz, ttl) {

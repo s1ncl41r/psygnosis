@@ -48,23 +48,24 @@ export function applyLabScene(renderer, scene, looks, mats, court) {
     Object.assign(fogNow, { near: scene.fog.near, far: scene.fog.far, courtFar: far, camera: { x: c.x, y: c.y, z: c.z } });
   }
 
-  if (looks.style === 'clay') {
-    // (WO27) The clay look keeps the lab's soft boxes, fog fit and specks, in its own studio colours and exposure;
-    // the court is clay (src/render/claySet.js).
-    const K = looks.clay.light;
-    renderer.toneMappingExposure = K.exposure;
-    scene.background = new THREE.Color(K.background);
-    scene.fog.color.set(K.fog);
-    mats.dark.color.setHex(L.dark);
-  } else {
-    // The court in the lab's colours.
-    mats.court.color.setHex(L.court);
-    mats.court.roughness = L.courtRoughness;
-    mats.court.envMapIntensity = L.courtEnv;
-    mats.rim.color.setHex(L.rim);
-    mats.dark.color.setHex(L.dark);
-    if (mats.line) mats.line.color.setHex(L.line);
+  // (WO27) The clay look keeps the lab's soft boxes, fog fit and specks. (WO28) Its studio light's exposure only with
+  // looks.clay.studioLight; its plum fog, background and clay court only on the shelved clay set (looks.clay.set).
+  // The court in the lab's colours (the clay set swaps its own court materials in; these stay for the old set).
+  mats.court.color.setHex(L.court);
+  mats.court.roughness = L.courtRoughness;
+  mats.court.envMapIntensity = L.courtEnv;
+  mats.rim.color.setHex(L.rim);
+  mats.dark.color.setHex(L.dark);
+  if (mats.line) mats.line.color.setHex(L.line);
+  const K = looks.clay.light;
+  // clayLook: the clay look with creature art. Swappable while running (the Clay group's Set and Studio light).
+  function useClay(clayLook) {
+    renderer.toneMappingExposure = clayLook && looks.clay.studioLight ? K.exposure : L.exposure;
+    const claySet = clayLook && looks.clay.set === 'clay';
+    scene.background = new THREE.Color(claySet ? K.background : L.background);
+    scene.fog.color.set(claySet ? K.fog : L.fog.color);
   }
+  useClay(looks.creatureArt && looks.style === 'clay');
 
   // Specks drifting slowly upward, wrapping round.
   const S = L.specks;
@@ -85,6 +86,8 @@ export function applyLabScene(renderer, scene, looks, mats, court) {
   return {
     // The fog now, the court's farthest point from the camera, and the camera (three.js axes).
     fog: () => JSON.parse(JSON.stringify(fogNow)),
+    // (WO28) Re-apply the clay look's exposure, background and fog after its Set or Studio light changed.
+    useClay,
     // (WO19) Fit the fog to another court (the pitch, or back to the round court).
     setCourt(c) {
       court = c;
