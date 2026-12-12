@@ -444,6 +444,14 @@ export function animate(c, pose, dt, time, camera) {
     c.body.worldToLocal(bu.uCamObj.value);
   }
   if (c.shellM) c.shellM.userData.u.uPearl.value = T.pearl;
+  // (WO24) The spitter's snout puffs out with the wind-up (pose.snout 0..1) and recoils after a spit (pose.recoil
+  // 0..1); the splitter's seam glows (pose.seam 0..1, its tell); the shielder's shield flashes (pose.shieldFlash 0..1).
+  if (c.snout) {
+    const Sn = T.snout;
+    c.snout.scale.set(1, 1, lerp(1, Sn.puff, pose.snout ?? 0) * lerp(1, Sn.recoil, pose.recoil ?? 0));
+  }
+  if (c.seamM) c.seamM.emissiveIntensity = lerp(T.seam.glow[0], T.seam.glow[1], pose.seam ?? 0);
+  if (c.shieldM) c.shieldM.emissiveIntensity = T.shield.flash * (pose.shieldFlash ?? 0);
   if (T.everyOtherSpine) c.spines.forEach((s, i) => { s.visible = i % 2 === 0; });
 }
 
@@ -454,7 +462,9 @@ function place(c, pose, time) {
   const br = 1 + T.breath.amount * Math.sin(time * T.breath.rate + c.phase);
   const sy = c.sq * br;
   const sx = (1 / Math.sqrt(Math.max(c.sq, T.breath.minSquash))) * (2 - br);
-  c.body.position.y = c.stand * c.standMul + c.bob;
+  // (WO24) pose.hop: a legless mite's hop; pose.shudder: a splitter about to split (sideways, lab units).
+  c.body.position.y = c.stand * c.standMul + c.bob + (pose.hop ?? 0);
+  c.body.position.x = pose.shudder ?? 0;
   c.body.rotation.x = c.lean + (pose.lean ?? 0);
   // (WO22) swell: the bomb's load makes it bigger (drawing only).
   const sw = S * (1 + (pose.swell ?? 0));

@@ -10,7 +10,8 @@
 // Posts (H: the nearest hole, P: the player, u: the unit line from H to P):
 // - carry: Leaper at H + u x rimPost (more Leapers rimSpread degrees to alternating sides); bumpers on H->P at
 //   laneAt of the way, offset sideways by slot (0, +laneSpread, -laneSpread, +2x, ...); huggers trapBack behind P.
-// - zone: bumpers, Leapers and huggers evenly on a ring zoneRing round H, the first slot facing P.
+// - zone: shielders, bumpers, Leapers and huggers evenly on a ring zoneRing round H, the first slot facing P.
+//   (WO24) Shielders take lanes like bumpers in the carry defence. Spitters, splitters and swarms take no posts.
 // Posts are kept inside the court (the defender's radius plus postEdge) and at least postGap apart.
 // W.defence: { stance, pending, t, posts: Map(id -> { x, y }) }. Empty (no posts) without Rift rules.
 // (WO19) On the pitch the team's formation gives the posts instead (formation.js): homes, and the goal's last stand.
@@ -21,7 +22,9 @@ import { steer } from './common.js';
 import { carryPosts, lineFrame, setHop, settlePosts } from './posts.js';
 import { pitchPosts, updateFormation } from './formation.js';
 
-const ROLE_ORDER = { bumper: 0, leaper: 1, hugger: 2 };
+// (WO24) The shielder comes first, so in the zone it takes the ring slot facing the player: between you and the
+// hole. In the carry defence it takes a lane like a bumper (posts.js).
+const ROLE_ORDER = { shielder: 0, bumper: 1, leaper: 2, hugger: 3 };
 
 // The hole the defence forms round: the nearest to the player.
 export function defendedHole(W) {

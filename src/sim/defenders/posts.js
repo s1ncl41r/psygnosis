@@ -39,7 +39,8 @@ export function carryPosts(W, list, H, P, posts, trapFrom = () => P) {
       const c = Math.cos(a);
       const s = Math.sin(a);
       posts.set(d.id, { x: H.x + (f.ux * c - f.uy * s) * R.rimPost, y: H.y + (f.ux * s + f.uy * c) * R.rimPost });
-    } else if (d.type === 'bumper') {
+    } else if (d.type === 'bumper' || d.type === 'shielder') {
+      // (WO24) A shielder takes a lane like a bumper, sharing the bumpers' slots.
       const off = sideStep(slots.bumper++) * R.laneSpread;
       posts.set(d.id, { x: H.x + f.ux * R.laneAt * f.L + f.px * off, y: H.y + f.uy * R.laneAt * f.L + f.py * off });
     } else if (d.type === 'hugger') {

@@ -217,6 +217,88 @@ export const rules = {
     swatSafe: 0.6, // seconds the player is then safe from Leapers
     recover: [1.2, 1.8], // seconds standing still after a leap (open to stomps and tackles); random within
   },
+  // (WO24) Spitter: defends at range. It stands off keepAt from you on the far side of the hole, winds up (its tell:
+  // it rears back, its cheeks puff and glow, a rising gurgle) and lobs a blob on an arc to where you'll be. A ring
+  // grows on the court at the landing spot for the whole flight (the second tell). A direct hit costs 1 health; the
+  // blob leaves a puddle that slows you and stops jumps. Named values are WO24's; the rest are first guesses.
+  spitter: {
+    radius: 0.5, // (WO24)
+    mass: 0.9, // (WO24)
+    speed: 0.6, // (WO24) of defender speed
+    grip: 3,
+    keepAt: 9, // (WO24) stands this far from the player...
+    arrive: 2, // ...slowing within this of its spot
+    range: 13, // (WO24) fires when the player is within this...
+    cd: [3, 4.5], // (WO24) ...and its cooldown (drawn in this range after each spit) is over
+    windup: 0.8, // (WO24) seconds of wind-up: the tell
+    windupBrake: 6, // per second, while winding up
+    lead: 0.3, // (WO24) aims at where the player will be this many seconds after launch (locked at launch)
+    flight: 1.1, // (WO24) seconds in the air
+    arcHeight: 4, // the arc's peak above the straight line
+    hitR: 0.9, // (WO24) the player within this of the landing spot (and low enough) is hit
+    hitHeight: 1.2, // ...the player's lowest point below this
+    recoil: 0.35, // seconds the snout recoils after a spit (drawn only)
+    puddle: { r: 1.6, time: 4, slow: 0.5 }, // (WO24) radius, seconds, the player's speed in it
+    puddleHeight: 0.3, // the player is in a puddle with its lowest point below this
+  },
+  // (WO24) Splitter: hunts. It plods after you and knocks spheres loose; dazed by anything, its seam glows and it
+  // shudders for splitDelay (the tell), then it pops into split.count splitlings. No damage.
+  splitter: {
+    radius: 0.6, // (WO24)
+    mass: 1.4, // (WO24)
+    speed: 0.7, // (WO24) of defender speed
+    grip: 3,
+    loose: 1, // (WO24) spheres knocked off a carrier per touch...
+    touchCd: 1.2, // (WO24) ...then this many seconds before it can again
+    looseSpeed: 3, // a knocked-loose sphere pops out this fast (lands nearby)
+    splitDelay: 0.4, // (WO24) seconds from the daze to the split
+    split: { count: 2, life: 12 }, // (WO24) splitlings made, and how long they live
+    splitThrow: 4, // the splitlings fly apart this fast...
+    splitUp: 4, // ...and up
+  },
+  // (WO24) Splitling: a splitter's half. Same touch; knocked down, it pops for good (no further split).
+  splitling: {
+    radius: 0.32, // (WO24)
+    mass: 0.4, // (WO24)
+    speed: 1.3, // (WO24) of defender speed
+    grip: 5,
+  },
+  // (WO24) Shielder: defends up close. A heavy blocker with a shield on its front that turns to face you; hits from
+  // inside the shield's arc bounce off. It shoves a carrier who touches its front. It never charges. No damage.
+  shielder: {
+    radius: 0.62, // (WO24)
+    mass: 3, // (WO24)
+    speed: 0.5, // (WO24) of defender speed
+    grip: 2.5,
+    turnRate: 1.8, // (WO24) radians per second toward the player
+    shieldArc: 120, // (WO24) degrees of its front the shield covers
+    bounce: 9, // (WO24) a blocked attacker is bounced back this fast
+    bigDunk: 6, // (WO24) a dunk wave of at least this many spheres knocks it down from any side
+    shove: 6, // (WO24) a carrier touching its front is knocked back this fast...
+    shoveUp: 3, // ...and up
+    loose: 2, // (WO24) ...with this many spheres popped off...
+    looseSpeed: 3, // ...out this fast (they land nearby)
+    shoveCd: 1.5, // (WO24) seconds between shoves
+    keepAt: 2.5, // with no post, it holds this far in front of the player, between them and the hole
+  },
+  // (WO24) Swarm: hunts in a crowd. One spawn brings count mites that flock after you and nibble spheres off a
+  // carrier. Any tackle, stomp, slam wave, bank or dunk wave, or bowling contact pops the mites it reaches. No damage.
+  swarm: {
+    count: 7, // (WO24) mites per swarm
+    slots: 2, // (WO24) a swarm counts as this many defenders toward the caps
+    cohesion: 1.5, // (WO24) pull toward the swarm's centre, per unit of distance
+    separation: 0.4, // (WO24) mites keep at least this far apart (between surfaces)...
+    separationPush: 6, // ...pushed apart this hard
+    nibbleCd: 1.5, // (WO24) seconds a mite waits after a nibble
+    spawnSpread: 0.9, // the mites appear within this of the exit
+  },
+  mite: {
+    radius: 0.18, // (WO24)
+    mass: 0.08, // (WO24)
+    speed: 1.2, // (WO24) of defender speed
+    grip: 6,
+    looseSpeed: 3, // a nibbled sphere pops out this fast (lands nearby)
+  },
   // (WO14) The giant: a vast being beyond the far rim who owns the creatures and runs the games. His temper runs
   // from -1 (delighted) through 0 (calm) to +1 (furious); his mood shows in his eyes before he acts
   // (src/sim/giant.js). Values named in WO14 are marked; the rest are the giant study's or new.
@@ -314,7 +396,32 @@ export const rules = {
   // (WO19) 'pitch': a one-way attack on a long pitch against a ladder of creature teams (src/sim/match.js).
   // (WO21) 'down': Downward (a test): each floor an arena, dunk through it to fall to the next (src/sim/down.js).
   // (WO23) Downward is shelved: off the front end and the mode button; #down still boots it.
-  modes: { offered: ['sandbox', 'run', 'pitch'], shelved: ['endless', 'down'] },
+  // (WO24) 'arena': the arena (endless), one big round court where more creatures, and stranger ones, join the
+  // longer you last (src/sim/arena.js).
+  modes: { offered: ['sandbox', 'run', 'pitch', 'arena'], shelved: ['endless', 'down'] },
+  // (WO24) The arena: a bigger round court, one hole, spheres respawning, health, pickups; no rounds, target, pick,
+  // mutations or twists. Rift rules are on. The run ends when health runs out.
+  arena: {
+    courtRadius: 20, // (WO24) the run's is courtRadius (16.8)
+    lootCount: 24, // (WO24) spheres on the court
+    // (WO24) Creatures join at `at` seconds; on: false keeps a type out entirely (the tuning panel's checkboxes).
+    roster: [
+      { type: 'bumper', at: 0, on: true },
+      { type: 'grabber', at: 0, on: true },
+      { type: 'hugger', at: 30, on: true },
+      { type: 'leaper', at: 60, on: true },
+      { type: 'spitter', at: 90, on: true },
+      { type: 'splitter', at: 120, on: true },
+      { type: 'shielder', at: 150, on: true },
+      { type: 'swarm', at: 180, on: true },
+    ],
+    base: { start: 3, every: 25, max: 12 }, // (WO24) the base count: start, +1 per `every` seconds, up to max
+    heatMax: 16, // (WO24) heat adds one per blocksPerDefender carried, up to this
+    maxDefenders: 18, // (WO24) the cap (a swarm counts as swarm.slots)
+    // (WO24) Each new defender is drawn from the types that have joined, weighted.
+    weights: { bumper: 3, grabber: 3, hugger: 2, leaper: 2, spitter: 2, splitter: 2, shielder: 2, swarm: 1 },
+    stylePer: 0.5, // (WO24) a bank's points: n x (1 + stylePer x style value) x streak
+  },
   // (WO21) The front end (src/ui/frontEnd.js): the modes it lists, each with its hash word and its variants (the
   // first is the default and writes no word), then the options every mode takes. Choosing writes the words, joined
   // by '+', as the page hash and reloads, so main.js's hash handling does the rest. Text in src/i18n/en.json under
@@ -324,6 +431,8 @@ export const rules = {
       { id: 'sandbox', word: 'sandbox', variants: [] },
       { id: 'run', word: 'run', variants: [{ id: 'rift', word: null }, { id: 'classic', word: 'classic' }, { id: 'timed', word: 'timed' }] },
       { id: 'pitch', word: 'pitch', variants: [{ id: 'sudden', word: null }, { id: 'trips', word: 'trips' }] },
+      // (WO24) The arena (endless).
+      { id: 'arena', word: 'arena', variants: [] },
       // (WO23) Shelved: the menu skips it; its word still boots it (#down).
       { id: 'down', word: 'down', variants: [], shelved: true },
     ],

@@ -30,13 +30,14 @@ function blobTexture(looks) {
 // stand: optional stand height multiplier (a coiled Leaper's crouch, WO12).
 // bomb (WO22): optional { cracks: how many cracks its shell has, swell, burn, open: cracks shown at this
 // strength 0..1, spark: spark size }, for the bomb's states.
-export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand, bomb = null) {
+// extra (WO24): optional pose fields for a tell (snout, recoil, seam, shieldFlash, glow).
+export function standingCreature(role, seed, halfWidth, skins, T, x, y, expr, stand, bomb = null, extra = null) {
   const c = buildCreature(T.recipes[role], seed, skins, createCreatureKit(T), T, { cracks: bomb?.cracks });
   c.fit = halfWidth / c.halfWidth;
   c.space.scale.setScalar(c.fit);
   const f = c.fit;
   const r = (c.stand + c.H * c.S * 0.5) * f; // stand it so its feet are on the court
-  const pose = { x: x / f, y: 0, z: y / f, cx: x / f, cy: r / f, cz: y / f, r: r / f, vx: 0, vy: 0, vz: 0, heading: 0, grounded: true, expr, stand };
+  const pose = { x: x / f, y: 0, z: y / f, cx: x / f, cy: r / f, cz: y / f, r: r / f, vx: 0, vy: 0, vz: 0, heading: 0, grounded: true, expr, stand, ...extra };
   if (bomb) {
     pose.swell = bomb.swell ?? 0;
     pose.burn = bomb.burn ?? 1;
@@ -59,8 +60,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   const discGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const B = looks.blobShadow;
 
-  function make(role, seed, halfWidth) {
-    const c = buildCreature(T.recipes[role], seed, skins, kit, T, { cracks: looks.down.bomb.cracks.count });
+  function make(role, seed, halfWidth, opts = {}) {
+    const c = buildCreature(T.recipes[role], seed, skins, kit, T, { cracks: looks.down.bomb.cracks.count, ...opts });
     c.fit = halfWidth / c.halfWidth;
     c.space.scale.setScalar(c.fit);
     c.shadow = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: B.opacity, depthWrite: false }));
@@ -82,6 +83,8 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
   // (WO22) The bomb's looks state: swell (eased), cracks (0..1, eased), the gutter timer, sparks owed, and how many
   // sparks to burst on the next frame.
   const bomb = { swell: 0, cracks: 0, gutter: 0, owed: 0, burst: 0 };
+  // (WO24) Seconds of shield flash left per shielder id, from 'blocked' events.
+  const shieldFlash = new Map();
   const tip = new THREE.Vector3();
 
   // Sim (game units, sim axes) to a creature's pose (lab units, three.js axes).
@@ -156,6 +159,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
           bomb.swell = 0;
           bomb.burst = looks.down.bomb.burstSparks;
         } else if (e.type === 'hit') bomb.gutter = looks.down.bomb.gutter;
+        else if (e.type === 'blocked') shieldFlash.set(e.id, looks.shieldFlash);
       }
     },
     // W: the sim world. lerpPos(t): the drawn (blended) sim position of thing t, [x, y, z].
@@ -163,6 +167,10 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     update(W, lerpPos, dt, time, camera, extras) {
       picker.update(dt);
       time0 = time;
+      for (const [id, s] of shieldFlash) {
+        if (s - dt <= 0) shieldFlash.delete(id);
+        else shieldFlash.set(id, s - dt);
+      }
       const p = W.player;
       const role = W.mode === 'down' ? looks.down.playerRecipe : 'player';
       if (role !== playerRole) {
@@ -199,7 +207,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         seen.add(d.id);
         let c = defenders.get(d.id);
         if (!c) {
-          c = make(d.type, d.id, rules[d.type].radius);
+          c = make(d.type, d.id, rules[d.type].radius, { shieldArc: rules.shielder.shieldArc });
           defenders.set(d.id, c);
         }
         const expr = picker.defender(d);
@@ -226,6 +234,26 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
         dp.dash = d.type === 'bumper' && d.st === 'charge';
         // (WO12) A coiled Leaper crouches low on folded legs.
         if (d.type === 'leaper' && d.st === 'coiled' && d.dizzy <= 0) dp.stand = T.stand.coilStand;
+        // (WO24) The spitter's snout puffs with its wind-up and recoils after a spit; the glow pulses as the bumper's.
+        if (d.type === 'spitter') {
+          const Sp = rules.spitter;
+          dp.snout = d.st === 'wind' ? Math.min(1, (d.windup ?? 0) / Sp.windup) : 0;
+          dp.recoil = (d.recoil ?? 0) / Sp.recoil;
+          if (d.st === 'wind') dp.glow = extras.windupPulse(time);
+        }
+        // (WO24) A splitter about to split: its seam glows and it shudders.
+        if (d.type === 'splitter' && d.splitT > 0) {
+          const Sm = T.seam;
+          dp.seam = 1;
+          dp.shudder = (Sm.shudder[0] * Math.sin(time * Sm.shudder[1])) / c.fit;
+        }
+        if (d.type === 'shielder') dp.shieldFlash = Math.max(0, (shieldFlash.get(d.id) ?? 0) / looks.shieldFlash);
+        // (WO24) A mite hops as it moves (a bob, not walking).
+        if (d.type === 'mite' && grounded) {
+          const Hp = T.hop;
+          c.hopPh = (c.hopPh ?? 0) + (Math.hypot(vx, vy) / c.fit) * Hp.rate * dt * Math.PI;
+          dp.hop = Math.abs(Math.sin(c.hopPh)) * Hp.height;
+        }
         if (d.type === 'bumper' && d.st === 'wind') {
           const sh = looks.windupShake / c.fit;
           dp.shake = [rng.range(-sh, sh), rng.range(-sh, sh)];
@@ -278,6 +306,7 @@ export function createCreatureLayer(scene, { looks, rules, creatures: T }, skins
     reset() {
       for (const c of defenders.values()) drop(c);
       defenders.clear();
+      shieldFlash.clear();
       picker.clear();
     },
   };

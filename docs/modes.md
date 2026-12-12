@@ -19,7 +19,28 @@ A page with no hash opens the front end: a menu of the modes, their variants and
 | `sandbox` | Sandbox | `sandbox` | Every toy and creature, no rules. The sandbox bar spawns things. |
 | `run` | The run (round court) | `run` | Rounds on a round court, a pick between rounds (WO16 target rounds). |
 | `pitch` | The pitch | `pitch` | Attack a team's defence, end to end; a ladder of five teams (WO19-WO20). |
+| `arena` | The arena (endless) | `arena` | WO24: one big round arena (radius 20), one hole, Rift rules, pickups on. No rounds, target, pick, mutations or twists; the run ends when health runs out. A bank scores spheres x (1 + 0.5 x style value) x streak. Bests saved under `psy.arena`. |
+
+The mode button cycles sandbox, run, pitch, arena.
+
 A mode word in the hash wins over `?mode=`.
+
+### The arena's roster (WO24)
+
+Creatures join over time (`rules.arena.roster`, seconds since the start). Each can be switched off or moved in the tuning panel's Arena group, so the mix can be curated.
+
+| Creature | Joins at | Draw weight | Plays |
+|---|---|---|---|
+| bumper | 0 | 3 | Charges after a wind-up. Costs health. |
+| grabber | 0 | 3 | Steals a sphere and runs to an exit. |
+| hugger | 30 | 2 | Clings on and slows you. |
+| leaper | 60 | 2 | Swats you out of the air. |
+| spitter | 90 | 2 | Keeps its distance and lobs blobs: a ring shows where each lands; a direct hit costs health; a puddle slows you and stops jumps. |
+| splitter | 120 | 2 | Bumps spheres off you; knocked down, it splits into two fast splitlings. |
+| shielder | 150 | 2 | Blocks hits from its front and shoves carriers; go round or over it. Takes a lane post. |
+| swarm | 180 | 1 | Seven mites that nibble spheres off you; any hit pops the ones it reaches. Counts as two slots. |
+
+The base count starts at 3 and adds one every 25 s up to 12; what you carry adds more (heat) up to 16; the arena holds at most 18. Only a bumper's charge and a spitter's direct hit cost health.
 
 ## Shelved modes
 
@@ -68,5 +89,5 @@ The first variant of each mode is its default and writes no word.
 | `?check` | Installs the check hook (`window.__psy`) and holds real time. Skips the front end. |
 | `?seed=n` | The world's seed (default 1). |
 | `?scene=empty` | An empty court for checks. |
-| `?mode=run` / `pitch` / `down` / `endless` | Starts in that mode when the hash names none. |
+| `?mode=run` / `pitch` / `arena` / `down` / `endless` | Starts in that mode when the hash names none. |
 | `?team=<id>` | The pitch's team. |

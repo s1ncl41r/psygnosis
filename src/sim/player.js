@@ -85,6 +85,11 @@ function startCharge(W, p) {
     W.emit({ type: 'denied', action: 'slam' });
     return;
   }
+  // (WO24) Stuck in a spitter's puddle: no jumps, charged or not.
+  if (p.inPuddle) {
+    W.emit({ type: 'denied', action: 'jump', why: 'puddle', x: p.x, y: p.y });
+    return;
+  }
   if (!effectOn(W, 'stamina') && p.stamina < feel.stamina.chargeJump) {
     W.stats.winded++;
     W.emit({ type: 'denied', action: 'chargeJump', winded: true, x: p.x, y: p.y });
@@ -103,7 +108,7 @@ function updateCharge(W, p, actions, jumpFactor) {
   if (!p.charging) return;
   const { feel } = W;
   const C = feel.chargeJump;
-  if (!C.on || !p.grounded || p.phase !== PHASE.none || p.slamming) {
+  if (!C.on || !p.grounded || p.phase !== PHASE.none || p.slamming || p.inPuddle) {
     p.charging = false;
     p.charge = 0;
     W.emit({ type: 'chargeLost', x: p.x, y: p.y });
@@ -403,6 +408,11 @@ function tryJump(W, p, jumpFactor, pressedNow) {
     return;
   }
   p.jumpBuffered = 0;
+  // (WO24) Stuck in a spitter's puddle: the jump is denied (nothing spent).
+  if (p.inPuddle) {
+    W.emit({ type: 'denied', action: 'jump', why: 'puddle', x: p.x, y: p.y });
+    return;
+  }
   if (!spend(W, p, 'jump', feel.stamina.jump)) return;
   p.vz = feel.jumpPower * jumpFactor;
   p.grounded = false;

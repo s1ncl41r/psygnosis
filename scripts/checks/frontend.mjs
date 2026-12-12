@@ -16,10 +16,12 @@ export default async function frontend(game) {
     const m = document.getElementById('frontEnd');
     return !!m && !m.hidden;
   });
-  // A key press, then a pause long enough for a sim step to take it (presses inside one step latch as one).
+  // A key press, then a pause long enough for a sim step to take it (presses inside one step latch as one): two
+  // drawn frames, however slow they are (WO24: the default sandbox behind the menu got busier).
   const tap = async (key) => {
     await page.keyboard.press(key);
-    await page.waitForTimeout(80);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.waitForTimeout(20);
   };
   // A fresh load (a goto that only changes the hash would be a same-page navigation, which the game then reloads).
   async function visit(url) {
@@ -69,7 +71,8 @@ export default async function frontend(game) {
     const listed = await page.evaluate(() => document.getElementById('frontEnd')?.textContent ?? '');
     expect(!/Downward/.test(listed), 'the front end still lists Downward');
 
-    // Rows: 0 sandbox, 1 run, 2 pitch, 3 movement, 4 giant.
+    // Rows: 0 sandbox, 1 run, 2 pitch, 3 arena (WO24), 4 movement, 5 giant.
+    expect(/The arena \(endless\)/.test(listed), 'the front end does not list the arena');
     const cases = [
       { down: 0, right: 0, hash: 'sandbox', mode: 'sandbox' },
       { down: 1, right: 0, hash: 'run', mode: 'run', check: { rift: true, loop: 'target' } },
@@ -77,6 +80,7 @@ export default async function frontend(game) {
       { down: 1, right: 2, hash: 'run+timed', mode: 'run', check: { loop: 'timed' } },
       { down: 2, right: 0, hash: 'pitch', mode: 'pitch', check: { sudden: true } },
       { down: 2, right: 1, hash: 'pitch+trips', mode: 'pitch', check: { sudden: false } },
+      { down: 3, right: 0, hash: 'arena', mode: 'arena', check: { rift: true } },
     ];
     const seen = [];
     for (const c of cases) {
@@ -97,11 +101,12 @@ export default async function frontend(game) {
     expect(downMode === 'down', `#down booted ${downMode}, want down`);
     seen.push('#down');
 
-    // An option: movement to grip (row 3, right), then up to the sandbox and start it.
+    // An option: movement to grip (row 4, right), then up to the sandbox and start it.
     await visit(base + '#menu');
-    for (let i = 0; i < 3; i++) await tap('ArrowDown');
+    await page.waitForFunction(() => !document.getElementById('frontEnd')?.hidden, null, { timeout: BOOT_MS });
+    for (let i = 0; i < 4; i++) await tap('ArrowDown');
     await tap('ArrowRight');
-    for (let i = 0; i < 3; i++) await tap('ArrowUp');
+    for (let i = 0; i < 4; i++) await tap('ArrowUp');
     await pressAndReload('Enter');
     const hash = await page.evaluate(() => globalThis.location.hash.slice(1));
     expect(hash === 'sandbox+grip', `movement set to grip, then the sandbox: wrote #${hash}, want #sandbox+grip`);

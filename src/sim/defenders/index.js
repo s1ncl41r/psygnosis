@@ -7,20 +7,45 @@ import { updateBumper } from './bumper.js';
 import { updateGrabber } from './grabber.js';
 import { updateClinging, updateHugger } from './hugger.js';
 import { updateLeaper } from './leaper.js';
+import { updateSpitter } from './spitter.js';
+import { splitClock, updateSplitter } from './splitter.js';
+import { updateShielder } from './shielder.js';
+import { swarmCentres, updateMite } from './swarm.js';
 import { defenderSpeed, nearestExit, steer } from './common.js';
 import { updateDefence } from './defence.js';
 import { trampolineUnder } from '../props.js';
 import { hasTwist } from '../owned.js';
 
-export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger', 'leaper'];
+// The types the sandbox spawns one of each (and that a spawn can name). (WO24) The four arena creatures join; a
+// 'swarm' spawns rules.swarm.count mites. SUB_TYPES are made by others (a splitter's splitlings, a swarm's mites)
+// and never spawned on their own.
+export const DEFENDER_TYPES = ['bumper', 'grabber', 'hugger', 'leaper', 'spitter', 'splitter', 'shielder', 'swarm'];
+export const SUB_TYPES = ['splitling', 'mite'];
 // The state each type starts in (and the one that counts as "idle" for leaving when the heat drops).
 const IDLE = { leaper: 'prowl' };
 const idleState = (type) => IDLE[type] ?? 'stalk';
+// (WO24) The types that never leave by an exit when the heat drops (they come and go their own way).
+const STAYS = new Set(['splitling', 'mite']);
+
+// (WO24) The defender cap and what counts toward it: one each, a swarm (all its mites) as rules.swarm.slots.
+export const defenderCap = (W) => (W.mode === 'arena' ? W.rules.arena.maxDefenders : W.rules.maxDefenders);
+export function slotsUsed(W, leavingToo = true) {
+  const swarms = new Set();
+  let n = 0;
+  for (const d of W.defenders) {
+    if (d.popped || (!leavingToo && d.leaving)) continue;
+    if (d.type === 'mite') swarms.add(d.swarm);
+    else n++;
+  }
+  return n + swarms.size * W.rules.swarm.slots;
+}
 
 // kind: a type, or omitted for the next in rules.spawnOrder. at: optional [x, y]; otherwise a random exit.
-export function spawnDefender(W, kind, at) {
+// force: (WO24) past the cap (a splitter's splitlings, a swarm's mites).
+export function spawnDefender(W, kind, at, force = false) {
   const r = W.rules;
-  if (W.defenders.length >= r.maxDefenders) return null;
+  if (kind === 'swarm') return spawnSwarm(W, at);
+  if (!force && slotsUsed(W) >= defenderCap(W)) return null;
   // Bumper herd (WO9 twist): every `every`-th new defender is a bumper, the rest follow the spawn order.
   const herd = kind === undefined && hasTwist(W, 'bumperHerd') && W.herdSeq++ % r.twists.bumperHerd.every === 0;
   const type = kind ?? (herd ? 'bumper' : r.spawnOrder[W.spawnSeq++ % r.spawnOrder.length]);
@@ -62,10 +87,38 @@ export function spawnDefender(W, kind, at) {
     lastWindup: 0,
     // Grabber: seconds left in which a touch doesn't make it drop what it just took.
     grace: 0,
+    // (WO24) Seconds before a splitter, splitling or mite can knock a sphere loose again; a splitter's seconds to
+    // its split; a splitling's life; a mite's swarm; whether a mite or splitling has popped (gone next step).
+    touchCd: 0,
+    splitT: 0,
+    life: Infinity,
+    swarm: null,
+    popped: false,
   };
   W.defenders.push(d);
   W.emit({ type: 'enter', id: d.id, kind: type, x, y });
   return d;
+}
+
+// (WO24) A swarm: rules.swarm.count mites round one spot (an exit, or at), sharing a swarm id. Counts as
+// rules.swarm.slots toward the cap. Returns the first mite, or null at the cap.
+function spawnSwarm(W, at) {
+  const S = W.rules.swarm;
+  if (slotsUsed(W) + S.slots > defenderCap(W)) return null;
+  const rng = W.rngDefenders;
+  const ex = exits(W);
+  const [x, y] = at ?? ex[rng.int(ex.length)];
+  const id = W.nextSwarm++;
+  let first = null;
+  for (let k = 0; k < S.count; k++) {
+    const a = rng.range(0, Math.PI * 2);
+    const q = rng.range(0, S.spawnSpread);
+    const d = spawnDefender(W, 'mite', [x + Math.cos(a) * q, y + Math.sin(a) * q], true);
+    d.swarm = id;
+    first ??= d;
+  }
+  W.emit({ type: 'swarmEnter', swarm: id, x, y });
+  return first;
 }
 
 export function removeDefender(W, d) {
@@ -83,11 +136,21 @@ export function updateDefenders(W) {
   const p = W.player;
   const ctx = { px: p.x, py: p.y, pvx: p.vx, pvy: p.vy, speed: defenderSpeed(W) };
   const dt = W.dt;
+  // (WO24) Mites and splitlings that popped last step go now.
+  for (const d of W.defenders.filter((q) => q.popped)) removeDefender(W, d);
+  const centres = swarmCentres(W);
+  const spawnPast = (W2, kind, at) => spawnDefender(W2, kind, at, true);
   for (let i = W.defenders.length - 1; i >= 0; i--) {
     const d = W.defenders[i];
     d.wob += dt * W.rules.wobbleRate;
     d.cd = Math.max(0, d.cd - dt);
     d.grace = Math.max(0, d.grace - dt);
+    d.touchCd = Math.max(0, d.touchCd - dt);
+    // (WO24) A splitter splits (its seam has glowed for splitDelay), a splitling's life runs out.
+    if (splitClock(W, d, spawnPast)) {
+      removeDefender(W, d);
+      continue;
+    }
     if (d.latched) {
       updateClinging(W, d);
       continue;
@@ -112,6 +175,10 @@ export function updateDefenders(W) {
     if (d.type === 'bumper') updateBumper(W, d, ctx);
     else if (d.type === 'grabber') updateGrabber(W, d, ctx);
     else if (d.type === 'leaper') updateLeaper(W, d, ctx);
+    else if (d.type === 'spitter') updateSpitter(W, d, ctx);
+    else if (d.type === 'splitter' || d.type === 'splitling') updateSplitter(W, d, ctx);
+    else if (d.type === 'shielder') updateShielder(W, d, ctx);
+    else if (d.type === 'mite') updateMite(W, d, ctx, centres);
     else updateHugger(W, d, ctx);
   }
 }
@@ -146,10 +213,12 @@ export function updateHeat(W, base) {
   W.heatTimer = r.heatCheckEvery;
   const want = Math.min(r.maxHeatDefenders, base + Math.floor(W.chain.length / r.blocksPerDefender));
   const active = W.defenders.filter((d) => !d.leaving);
-  if (active.length < want) {
+  // (WO24) Counted in slots: a swarm counts as rules.swarm.slots.
+  const used = slotsUsed(W, false);
+  if (used < want) {
     spawnDefender(W);
-  } else if (active.length > want) {
-    const d = active.reverse().find((q) => q.loot === null && !q.latched && (q.st === 'stalk' || q.st === idleState(q.type)) && q.dizzy <= 0);
+  } else if (used > want) {
+    const d = active.reverse().find((q) => q.loot === null && !q.latched && !STAYS.has(q.type) && (q.st === 'stalk' || q.st === idleState(q.type)) && q.dizzy <= 0);
     if (d) d.leaving = true;
   }
 }

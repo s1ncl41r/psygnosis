@@ -26,7 +26,8 @@ export const playerGravityScale = (W) => (effectOn(W, 'moon') ? W.rules.pickups.
 // (WO17) Rift rules: whether they're on, and whether the player is disarmed by them (carrying anything).
 // (WO19) Always on in the pitch, whatever rules.rift.on says (#classic only affects the run).
 // (WO21) And in Downward, where the defence guards the eye (the slam is never disarmed there: src/sim/player.js).
-export const riftOn = (W) => W.mode === 'pitch' || W.mode === 'down' || !!W.rules.rift?.on;
+// (WO24) And in the arena.
+export const riftOn = (W) => W.mode === 'pitch' || W.mode === 'down' || W.mode === 'arena' || !!W.rules.rift?.on;
 export const disarmed = (W) => riftOn(W) && W.chain.length > 0;
 
 // (WO20) Three touches and one score: whether this pitch match plays it (rules.sudden.on when the match was made,

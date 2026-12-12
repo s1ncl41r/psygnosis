@@ -43,6 +43,10 @@ const WORDS = {
   breakthrough: () => ['word.breakthrough', 'dunk'],
   knockout: () => ['word.knockout', 'danger'],
   floorReached: (e) => ['word.floor', 'streak', { n: e.floor }],
+  // (WO24) The arena's creatures.
+  newCreature: (e) => ['word.newCreature', 'streak', { name: t('creature.' + e.kind) }],
+  blocked: () => ['word.blocked', 'plain'],
+  split: () => ['word.split', 'plain'],
 };
 
 export function createEffects(scene, mats, looks, wordsLayer) {
@@ -169,7 +173,8 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             burst(dunk ? B.dunk : B.bank, hx, hy, 0, e.n);
             addShake(((dunk ? S.dunk : S.bank) + e.n * S.perBlock) * (e.grow ?? 1));
             // (WO17) Rift rules: the bank's value toward the target, small and plain for a walk-in, big for a dunk.
-            if (e.rift) say('word.value', dunk ? 'riftDunk' : 'riftWalk', hx, hy, 0, { n: e.value.toFixed(1) });
+            // (WO24) The arena's points come with the style event (below), so no value word here.
+            if (e.arena) { /* points word from the style event */ } else if (e.rift) say('word.value', dunk ? 'riftDunk' : 'riftWalk', hx, hy, 0, { n: e.value.toFixed(1) });
             else say('word.points', 'points', hx, hy, 0, { n: e.points });
             if (e.big) say('word.bigDunk', 'monster', hx, hy, 0);
             if (e.streak > 1) say('word.streak', 'streak', hx, hy, 0, { n: e.streak });
@@ -215,9 +220,11 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             addShake(S.lost);
             break;
           case 'style':
-            if (e.value > 0) {
+            // (WO24) The arena: every bank's points at its hole, a walk-in's small and plain.
+            if (e.arena && e.value === 0) say('word.points', 'points', e.hx ?? 0, e.hy ?? 0, 0, { n: e.earned });
+            else if (e.value > 0) {
               const big = looks.words.style;
-              const [hx, hy] = lastHole;
+              const [hx, hy] = e.arena ? [e.hx ?? 0, e.hy ?? 0] : lastHole;
               say('word.style', 'style', hx, hy, 0, { move: t('style.' + e.move), n: e.earned }, big.size + big.perValue * e.value);
               burst(B.style, hx, hy, 0, e.value);
             }
@@ -329,6 +336,34 @@ export function createEffects(scene, mats, looks, wordsLayer) {
             break;
           case 'floorReached':
             burst(B.floorReached, e.x, e.y, 0);
+            break;
+          // (WO24) The arena's creatures: a spit landing, a split, a pop, a block on a shield, a shove, spheres
+          // knocked loose by a bump or a nibble, a newcomer's arrival.
+          case 'splat':
+            burst(B.splat, e.x, e.y, 0);
+            break;
+          case 'split':
+            burst(B.split, e.x, e.y, e.z ?? 0);
+            addShake(S.split);
+            break;
+          case 'splitlingPop':
+          case 'mitePop':
+            burst(B.pop, e.x, e.y, e.z ?? 0);
+            break;
+          case 'blocked':
+            burst(B.blocked, e.x, e.y, e.z ?? 0);
+            addShake(S.blocked);
+            break;
+          case 'shove':
+            burst(B.shove, e.x, e.y, 0);
+            addShake(S.shove);
+            break;
+          case 'bump':
+          case 'nibble':
+            burst(B.knocked, e.x, e.y, e.z ?? 0);
+            break;
+          case 'newCreature':
+            burst(B.newCreature, e.x, e.y, 0);
             break;
           default:
             break;

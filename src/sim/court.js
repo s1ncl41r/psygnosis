@@ -16,7 +16,8 @@ export function makeCourt(rules, looks, mode) {
     shape: pitch ? 'rect' : down ? 'circle' : rules.courtShape,
     pitch,
     open: down,
-    radius: down ? rules.down.radius : rules.courtRadius,
+    // (WO24) The arena is a bigger circle.
+    radius: down ? rules.down.radius : mode === 'arena' ? rules.arena.courtRadius : rules.courtRadius,
     halfW: pitch ? rules.pitch.length / 2 : w / 2,
     halfD: pitch ? rules.pitch.width / 2 : d / 2,
     segments: rules.wallSegments,

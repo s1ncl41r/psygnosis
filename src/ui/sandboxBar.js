@@ -6,6 +6,10 @@ const BUTTONS = [
   ['sandbox.grabber', { type: 'addDefender', kind: 'grabber' }],
   ['sandbox.hugger', { type: 'addDefender', kind: 'hugger' }],
   ['sandbox.leaper', { type: 'addDefender', kind: 'leaper' }], // (WO12)
+  ['sandbox.spitter', { type: 'addDefender', kind: 'spitter' }], // (WO24)
+  ['sandbox.splitter', { type: 'addDefender', kind: 'splitter' }],
+  ['sandbox.shielder', { type: 'addDefender', kind: 'shielder' }],
+  ['sandbox.swarm', { type: 'addDefender', kind: 'swarm' }],
   ['sandbox.clearDefenders', { type: 'clearDefenders' }],
   ['sandbox.blocks', { type: 'addBlocks', n: 10 }],
   ['sandbox.ball', { type: 'addProp', kind: 'ball' }],

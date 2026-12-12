@@ -26,10 +26,13 @@ import {
 } from './match.js';
 import { hurt, scatter } from './actions.js';
 import { downSnapshot, initDown, updateDown } from './down.js';
+import { newArena, updateArena } from './arena.js';
+import { updateBlobs } from './defenders/spitter.js';
 
 // 'run' is the loop (WO8); 'endless' is the old run rules, shelved (rules.modes); (WO19) 'pitch' is a match on
-// the pitch against a team of the ladder; (WO21) 'down' is Downward, the floors you dunk through.
-export const MODES = ['sandbox', 'run', 'pitch', 'down', 'endless'];
+// the pitch against a team of the ladder; (WO21) 'down' is Downward, the floors you dunk through; (WO24) 'arena' is
+// the arena (endless), where more creatures, and stranger ones, join the longer you last.
+export const MODES = ['sandbox', 'run', 'pitch', 'arena', 'down', 'endless'];
 
 // (WO19) The player's start: the pitch's start (facing +x, toward the goal), else rules.playerStart (facing away
 // from the camera).
@@ -121,6 +124,14 @@ export function newStats(mode) {
     fellOff: 0,
     // (WO21) The best floor ever reached (the saved best, set by main.js when the run ends; the sim never reads storage).
     bestFloor: 0,
+    // (WO24) The arena: the best single bank's points; spheres knocked loose (bumps, nibbles, shoves); mites and
+    // splitlings popped; shield blocks; splitters split; spitter direct hits.
+    bestBank: 0,
+    knocked: 0,
+    popped: 0,
+    blocked: 0,
+    splits: 0,
+    spitHits: 0,
     // (WO10) planting: the momentum test's skid stop.
     // (WO15) windup: the WO13 dash wind-up, which had no counter (the stats showed NaN).
     // (WO21) charging: holding a charged jump.
@@ -198,6 +209,12 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     // (WO19) The pitch: the team (its tuning, live) and the match (src/sim/match.js), else null.
     team,
     match: team ? newMatch(rules, team) : null,
+    // (WO24) The arena's clock and the creatures met (src/sim/arena.js), else null.
+    arena: mode === 'arena' ? newArena() : null,
+    // (WO24) A spitter's blobs in the air and the puddles they leave (src/sim/defenders/spitter.js); the next swarm id.
+    blobs: [],
+    puddles: [],
+    nextSwarm: 1,
     heatTimer: 0,
     spawnSeq: 0,
     // The bumper-herd twist's own count of new defenders (WO9).
@@ -258,11 +275,13 @@ export function createWorld({ feel, rules, looks }, seed, options = {}) {
     placeTeam(W);
     scatterLoot(W);
   } else if (scene !== 'empty' && mode !== 'pitch') {
-    for (let i = 0; i < rules.lootCount; i++) spawnBlock(W);
+    // (WO24) The arena has more spheres; its creatures arrive as it runs (src/sim/arena.js).
+    const loot = mode === 'arena' ? rules.arena.lootCount : rules.lootCount;
+    for (let i = 0; i < loot; i++) spawnBlock(W);
     if (mode === 'sandbox') {
       for (const t of DEFENDER_TYPES) spawnDefender(W, t);
       for (const [kind, x, y] of rules.sandboxProps[court.shape]) addProp(W, kind, [x, y]);
-    } else {
+    } else if (mode !== 'arena') {
       const n = mode === 'run' ? startDefenders(rules, 1) : rules.baseDefenders;
       for (let i = 0; i < n; i++) spawnDefender(W);
     }
@@ -339,6 +358,8 @@ function runCommands(W) {
       // (WO16) Whether pickups appear on their own, and the seconds to the next.
       if (c.pickups !== undefined) W.options.pickups = c.pickups;
       if (c.pickupT !== undefined) W.pickupT = c.pickupT;
+      // (WO24) The arena's clock.
+      if (c.arenaT !== undefined && W.arena) W.arena.t = c.arenaT;
       if (W.run) {
         // (WO16) The target loop: this round's target, and what's banked toward it.
         if (c.target !== undefined) W.run.target = c.target;
@@ -430,7 +451,9 @@ export function stepWorld(W, actions) {
   const { rules } = W;
   const carry = W.chain.length;
   const clinging = W.defenders.reduce((n, d) => n + (d.latched ? 1 : 0), 0);
-  const speedFactor = Math.max(rules.minSpeedFactor, 1 - carry * rules.weightPerBlock) * rules.hugger.slowEach ** clinging;
+  // (WO24) A spitter's puddle slows the player (on top of the weight).
+  const puddle = W.player.inPuddle ? rules.spitter.puddle.slow : 1;
+  const speedFactor = Math.max(rules.minSpeedFactor, 1 - carry * rules.weightPerBlock) * rules.hugger.slowEach ** clinging * puddle;
   const jumpFactor = Math.max(rules.minJumpFactor, 1 - carry * rules.jumpLossPerBlock);
 
   if (W.run) updateHoles(W);
@@ -445,6 +468,8 @@ export function stepWorld(W, actions) {
   playerSettle(W);
   putBackPlayer(W);
   if (!between) updateContacts(W, actions);
+  // (WO24) Spitter blobs land (a direct hit hurts) and puddles shrink away.
+  if (!between && !W.over) updateBlobs(W);
   // (WO21) Downward: knockouts, you off the edge, arriving on the next floor.
   if (W.down && !W.over) updateDown(W);
   if (W.over) {
@@ -465,15 +490,17 @@ export function stepWorld(W, actions) {
   // Heat brings defenders in, except on a check's empty court (which gets only what it asks for). (WO19) Not on
   // the pitch: the team's roster is fixed.
   // (WO21) Nor in Downward: each floor has its own creatures.
-  if (hasHealth(W) && W.options.respawn && playing && !W.match && !W.down) updateHeat(W, heatBase(W));
+  // (WO24) The arena brings its own: the roster joining over time, the base count rising, heat on top.
+  // The arena's clock runs on a check's empty court too; only its arrivals wait on respawn.
+  if (W.arena && playing) updateArena(W, W.options.respawn);
+  else if (hasHealth(W) && W.options.respawn && playing && !W.match && !W.down) updateHeat(W, heatBase(W));
 
   const s = W.stats;
   s.time += W.dt;
   s.stateTime[playerState(W.player, clinging)] += W.dt;
-  if (W.run) {
-    updateStyle(W);
-    updateRound(W);
-  }
+  // (WO24) Style is classed in the arena too (it sets a bank's points there).
+  if (W.run || W.arena) updateStyle(W);
+  if (W.run) updateRound(W);
   // (WO19) The match: its clock, and the reset between trips.
   if (W.match) {
     updateMatch(W);
@@ -543,6 +570,8 @@ export function snapshot(W) {
       stamina: p.stamina, airDashes: p.airDashes, airDashLeft: p.airDashLeft, swatted: p.swatted, leaperSafe: p.leaperSafe,
       // (WO21)
       charging: p.charging, charge: p.charge, peak: p.peak,
+      // (WO24)
+      inPuddle: !!p.inPuddle,
     },
     // (WO21) Downward: the floor, both floors' eyes, strengths and tiles left; else null.
     down: W.down ? downSnapshot(W) : null,
@@ -553,7 +582,13 @@ export function snapshot(W) {
       // post now (or null).
       home: d.home ? { ...d.home } : null, line: d.line ?? -1, goal: !!d.goal, beaten: !!d.beaten,
       post: W.defence.posts.has(d.id) ? { ...W.defence.posts.get(d.id) } : null,
+      // (WO24) Facing (a shielder's shield), a mite's swarm, a splitter's split clock, a splitling's life, popped.
+      yaw: d.yaw, swarm: d.swarm, splitT: d.splitT, life: d.life, popped: d.popped, touchCd: d.touchCd,
     })),
+    // (WO24) The arena's clock and the creatures met; a spitter's blobs in the air and its puddles.
+    arena: W.arena ? { t: W.arena.t, met: W.arena.met.slice() } : null,
+    blobs: W.blobs.map((b) => ({ ...b })),
+    puddles: W.puddles.map((q) => ({ ...q })),
     pals: W.pals.map((q) => ({ ...pos(q), st: q.st, target: q.target, dizzy: q.dizzy, cd: q.cd })),
     holes: W.holes.map((h) => ({ ...h })),
     // (WO17) Rift rules: whether the player is disarmed (carrying), and the defence's stance and posts.

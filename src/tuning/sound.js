@@ -226,8 +226,67 @@ export const sound = {
       { tone: 900, d: 0.25, wave: 'triangle', vol: 0.06, slide: 0.6 },
       { noise: 0.08, vol: 0.12, freq: 3000 },
     ],
+    // (WO24) The arena's creatures (the designer's picks, in the style of the others).
+    // Spitter: the wind-up's rising gurgle (its tell), the spit's wet pop, the blob landing, stepping in a puddle.
+    spitWind: [
+      { tone: 140, d: 0.8, wave: 'sawtooth', vol: 0.05, slide: 2.2 },
+      { noise: 0.8, vol: 0.05, freq: 700 },
+    ],
+    spit: [
+      { tone: 420, d: 0.12, wave: 'sine', vol: 0.12, slide: 0.4 },
+      { noise: 0.06, vol: 0.12, freq: 1600 },
+    ],
+    splat: [
+      { noise: 0.22, vol: 0.28, freq: 900 },
+      { tone: 160, d: 0.18, wave: 'sine', vol: 0.12, slide: 0.5 },
+    ],
+    puddleStep: [{ noise: 0.14, vol: 0.12, freq: 1300 }],
+    // Splitter: the crackle before the split (its tell), the split (a pop and a squeak), a splitling popping.
+    splitWarn: [
+      { noise: 0.4, vol: 0.1, freq: 5000 },
+      { tone: 700, d: 0.4, wave: 'square', vol: 0.03, slide: 1.4 },
+    ],
+    split: [
+      { noise: 0.08, vol: 0.3, freq: 2400 },
+      { tone: 900, d: 0.14, wave: 'triangle', vol: 0.08, slide: 1.8, delay: 0.05 },
+    ],
+    splitlingPop: [
+      { noise: 0.05, vol: 0.18, freq: 3000 },
+      { tone: 1200, d: 0.08, wave: 'triangle', vol: 0.05, slide: 1.5 },
+    ],
+    // Shielder: a block (a clang), a shove (a heavy thud).
+    clang: [
+      { tone: 620, d: 0.35, wave: 'square', vol: 0.06, slide: 0.98 },
+      { tone: 930, d: 0.25, wave: 'triangle', vol: 0.06, slide: 0.98 },
+      { noise: 0.05, vol: 0.2, freq: 6000 },
+    ],
+    shove: [
+      { tone: 90, d: 0.22, wave: 'sine', vol: 0.4, slide: 0.6 },
+      { noise: 0.12, vol: 0.25, freq: 700 },
+    ],
+    // Swarm: the buzz (a soft loop, louder the closer the nearest mite: retriggered every buzzEvery seconds, n is
+    // the closeness 0..buzzSteps, per volPerSphere), a nibble, a mite popping.
+    buzz: [{ tone: 210, d: 0.3, wave: 'sawtooth', vol: 0, volPerSphere: 0.006, volMax: 0.06, slide: 1.04 }],
+    nibble: [
+      { tone: 1500, d: 0.05, wave: 'square', vol: 0.04, slide: 0.7 },
+      { noise: 0.04, vol: 0.1, freq: 4000 },
+    ],
+    mitePop: [
+      { noise: 0.04, vol: 0.15, freq: 3500 },
+      { tone: 1600, d: 0.06, wave: 'sine', vol: 0.05, slide: 2 },
+    ],
+    // The arena: a new creature joins (a short sting), the spheres a splitter's bump knocks loose.
+    newCreature: [
+      { note: 7, d: 0.1, wave: 'square', vol: 0.06, absolute: true },
+      { note: 11, d: 0.25, wave: 'square', vol: 0.06, absolute: true, delay: 0.1 },
+    ],
+    bump: [{ tone: 300, d: 0.1, wave: 'triangle', vol: 0.1, slide: 0.6 }],
   },
   fuseHissEvery: 0.25,
+  // (WO24) The swarm's buzz: retriggered this often, within buzzRange of the nearest mite, in this many loudness steps.
+  buzzEvery: 0.28,
+  buzzRange: 8,
+  buzzSteps: 10,
   // (WO16) Notes the arpeggios play: the target's fanfare, and a fun pickup's.
   targetArp: 10,
   pickupArp: 4,

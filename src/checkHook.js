@@ -10,9 +10,19 @@ import { SOUND_EVENTS } from './audio/index.js';
 import { PATCHES_PER_COMPILE, patchReport } from './render/materials/skins.js';
 import { GIANT_PATCHES_PER_COMPILE, giantPatchReport } from './render/materials/giant.js';
 
-export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, ladder, screens, camera, onScreen, audio, soundLog, seed, tables, art, giant }) {
+export function installCheckHook({ world, input, clock, simStep, runFrame, flushEvents, eventLog, redraw, animateOnly, restart, home, ladder, screens, camera, onScreen, audio, soundLog, seed, tables, art, giant, spitMarks }) {
   const hook = {
     seed,
+    // (WO24) What the spit layer drew in the last frame: [{ id, kind: 'ring' | 'puddle', x, y, r, visible }].
+    spitMarks: () => spitMarks(),
+    // (WO24) One sim step, then draw a frame of dt seconds without stepping (so the spit layer follows the sim).
+    stepAndDraw(dt) {
+      input.poll();
+      simStep();
+      flushEvents();
+      animateOnly(dt);
+      return snapshot(world());
+    },
     // (WO19) The pitch's ladder: its saved state, each team's status ('beaten', 'next', 'locked') and the next
     // team's index; reset() starts it over (pages share storage, so a check starts from a known ladder).
     ladder: {

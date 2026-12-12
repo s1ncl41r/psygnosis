@@ -4,13 +4,18 @@
 // slam whose scheme (shifty eyes) came first, and whose fist landed rules.giant.slamAt after its act began.
 // (WO15) He is shelved, so the bumper run is the game as played (no giant), and his part runs the same 90 s on a
 // second page opened with #giant, as a player would bring him back.
+// (WO24) The default sandbox has a spitter too: every direct hit from its blobs comes after its full wind-up.
 import { expect, openGame, runIfMain } from '../lib/harness.mjs';
 
 const SECONDS = 90;
 
 // The default sandbox plus two bumpers, the player still for `seconds`: every hit, charge, wind-up and giant act.
+// (WO24) Without Rift posts: the shielder now holds the zone's slot facing the player, which leaves every bumper's
+// post out of lane-guard reach of a player standing still, so posted bumpers would never charge here. The posted
+// bumper's tell is covered by the pitch run below.
 const STILL_RUN = (seconds) => {
   const psy = globalThis.__psy;
+  psy.setTuning('rules', 'rift.on', false);
   psy.command({ type: 'addDefender', kind: 'bumper' });
   psy.command({ type: 'addDefender', kind: 'bumper' });
   psy.feed({});
@@ -20,10 +25,12 @@ const STILL_RUN = (seconds) => {
   const pick = (type) => ev.filter((e) => e.type === type);
   return {
     windup: psy.tuning().rules.bumperWindup,
+    spitWindup: psy.tuning().rules.spitter.windup,
     slamAt: psy.tuning().rules.giant.slamAt,
     shelved: psy.tuning().rules.giant.shelved,
     sps: psy.stepsPerSecond,
-    hits: pick('hit').map((e) => ({ by: e.by, windup: e.windup, tick: e.tick, charge: e.charge })),
+    hits: pick('hit').map((e) => ({ by: e.by, kind: e.kind, windup: e.windup, tick: e.tick, charge: e.charge })),
+    spits: pick('spit').length,
     charges: pick('charge').length,
     windups: pick('windup').length,
     schemes: pick('giantScheme').map((e) => ({ kind: e.kind, tick: e.tick })),
@@ -81,8 +88,14 @@ export default async function tell(game) {
   const r = await stillRun(game, '');
   const seed = r.seed;
   const charged = r.hits.filter((h) => h.by !== 'giant' && h.charge !== false);
+  // (WO24) The default sandbox has a spitter: its direct hits (not charges) each after its full wind-up.
+  const spat = r.hits.filter((h) => h.kind === 'spitter');
   expect(r.shelved, 'the giant is not shelved');
-  expect(r.acts.length === 0 && r.hits.length === charged.length, `the shelved giant acted ${r.acts.length} times`);
+  expect(r.acts.length === 0 && r.hits.length === charged.length + spat.length, `the shelved giant acted ${r.acts.length} times, or a hit came from neither a charge nor a spit`);
+  expect(spat.length > 0, `no spitter hit the still player in ${SECONDS} s (${r.spits} spits), so nothing was tested`);
+  for (const h of spat) {
+    expect(h.windup >= r.spitWindup - 1e-9, `spit hit at tick ${h.tick} came from spitter ${h.by} after only ${h.windup?.toFixed(3)} s of wind-up, want ${r.spitWindup} (seed ${seed})`);
+  }
   expect(charged.length > 0, `no charge hit the player in ${SECONDS} s (${r.charges} charges), so nothing was tested`);
   for (const h of charged) {
     expect(
@@ -100,6 +113,9 @@ export default async function tell(game) {
     const scheme = g.schemes.filter((s) => s.kind === 'slam' && s.tick <= (act?.tick ?? -1)).pop();
     expect(act && scheme, `the giant hit the player at tick ${h.tick} with no slam scheme and act before it (seed ${seed})`);
     expect((h.tick - act.tick) / g.sps >= g.slamAt - 1e-9, `the giant's fist hit ${((h.tick - act.tick) / g.sps).toFixed(3)} s after its act, want ${g.slamAt} (seed ${seed})`);
+  }
+  for (const h of g.hits.filter((q) => q.kind === 'spitter')) {
+    expect(h.windup >= g.spitWindup - 1e-9, `#giant run: spit hit at tick ${h.tick} after only ${h.windup?.toFixed(3)} s of wind-up (seed ${seed})`);
   }
   for (const h of g.hits.filter((q) => q.by !== 'giant' && q.charge !== false)) {
     expect(h.windup >= g.windup - 1e-9, `#giant run: hit at tick ${h.tick} from bumper ${h.by} after only ${h.windup.toFixed(3)} s of wind-up (seed ${seed})`);
@@ -120,6 +136,7 @@ export default async function tell(game) {
     expect(h.kind === 'bumper' && h.windup >= p.windup - 1e-9, `pitch: a charge touch at tick ${h.tick} from ${h.kind} ${h.by} after only ${h.windup?.toFixed(3)} s of wind-up (seed ${seed})`);
   }
   return `${charged.length} charge hits in ${SECONDS} s, all after a full ${r.windup} s wind-up (${r.windups} wind-ups, ${r.charges} charges), giant shelved; ` +
+    `${spat.length} spit hits (${r.spits} spits), all after a full ${r.spitWindup} s wind-up; ` +
     `#giant: ${g.acts.length} acts, ${g.slams.length} slams, ${giant.length} hits, each after its scheme and ${g.slamAt} s; ` +
     `pitch: ${pc.length} charge touches (of ${p.hits.length}, ${p.outs} outs), all after the full wind-up`;
 }

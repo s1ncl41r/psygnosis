@@ -284,8 +284,17 @@ export function buildDefender(type, radius, looks, mats) {
     body = new THREE.Mesh(new THREE.ConeGeometry(radius, radius * looks.grabberLength, 16), mats.grabber);
     body.rotation.z = -Math.PI / 2;
   } else {
-    // Hugger and Pal; (WO12) the Leaper is the same ball in its own colour.
-    body = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), (type === 'leaper' ? mats.leaper : mats.hugger).clone());
+    // Hugger and Pal; (WO12) the Leaper is the same ball in its own colour; (WO24) so are the arena's creatures
+    // (a splitling in its splitter's colour), and the shielder carries a shield plate on its front.
+    const own = { leaper: 'leaper', spitter: 'spitter', splitter: 'splitter', splitling: 'splitter', shielder: 'shielder', mite: 'mite' };
+    body = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), mats[own[type] ?? 'hugger'].clone());
+    if (type === 'shielder') {
+      const [sw, sh, sd] = looks.greyShield;
+      const shield = new THREE.Mesh(new THREE.BoxGeometry(sd, sh * radius, sw * radius), mats.shield.clone());
+      shield.name = 'shield';
+      shield.position.set(radius + sd, 0, 0);
+      group.add(shield);
+    }
     for (const s of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(looks.huggerEye, 8, 8), mats.dark);
       eye.position.set(radius - looks.huggerEye * 0.66, looks.huggerEyeUp, s * looks.huggerEyeSpread);

@@ -187,6 +187,7 @@ export const feel = {
     out: 0.18, // (WO20) the third touch on the pitch (inside rules.sudden.outPause)
     breakthrough: 0.18, // (WO21) Downward: a dunk breaks the floor
     bomb: 0.1, // (WO21) Downward: a slam spends the charge as a blast
+    blocked: 0.05, // (WO24) a shielder blocks a hit
   },
 
   // Pad rumble. strong/weak: 0..1 motor strengths; ms: length. rumbleScale multiplies every strength.
@@ -234,5 +235,12 @@ export const feel = {
     chargeJump: { strong: 0.3, weak: 0.5, ms: 100 },
     breakthrough: { strong: 1, weak: 1, ms: 500 },
     bomb: { strong: 0.7, weak: 0.7, ms: 250 },
+    // (WO24) The arena's creatures: a spitter's direct hit (as a hit), a shield block, a split; a nibble and a shove
+    // (first guesses: something left your hands).
+    spitHit: { strong: 0.9, weak: 0.6, ms: 260 },
+    blocked: { strong: 0.3, weak: 0.4, ms: 90 },
+    split: { strong: 0.2, weak: 0.4, ms: 80 },
+    nibble: { strong: 0, weak: 0.2, ms: 40 },
+    shove: { strong: 0.5, weak: 0.4, ms: 140 },
   },
 };

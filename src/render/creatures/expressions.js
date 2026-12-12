@@ -21,6 +21,8 @@ export function createExpressionPicker(T) {
         } else if (e.type === 'bank' || e.type === 'dunk') react('player', S.player.banked, R.banked);
         else if (e.type === 'stomp') stomped(W, e.id);
         else if (e.type === 'palSave') react(e.id, S.pal.saving, R.palSave);
+        // (WO24) A shielder blocking shows it on its face.
+        else if (e.type === 'blocked') react(e.id, S.shielder.blocked, R.blocked);
       }
     },
     // Real seconds: reactions run out on screen time.
@@ -43,7 +45,12 @@ export function createExpressionPicker(T) {
       const M = S[d.type];
       const r = now(d.id);
       if (r) return r;
+      // (WO24) A splitter about to split shows its tell over the daze.
+      if (d.type === 'splitter' && d.splitT > 0) return M.splitting;
       if (d.dizzy > 0) return M.dizzy;
+      // (WO24) A spitter's snout recoiling just after a spit.
+      if (d.type === 'spitter') return d.st === 'wind' ? M.wind : d.recoil > 0 ? M.spit : M.stalk;
+      if (d.type === 'splitter' || d.type === 'splitling' || d.type === 'shielder' || d.type === 'mite') return M.stalk;
       if (d.type === 'bumper') return M[d.st] ?? M.stalk;
       if (d.type === 'grabber') return d.loot !== null ? M.holding : M.rest;
       if (d.type === 'leaper') return M[d.st] ?? M.prowl;

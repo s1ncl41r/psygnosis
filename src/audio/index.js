@@ -86,6 +86,22 @@ const EVENT_SOUNDS = {
   bomb: () => ['bomb'],
   floorReached: (e) => ['floorReached', 5],
   knockout: () => ['knockout'],
+  // (WO24) The arena's creatures: a spitter's wind-up, spit, landing and puddle; a splitter's warning crackle, its
+  // split and a splitling popping, and its bump knocking spheres loose; a shield's clang and a shove; a mite's nibble
+  // and pop; a new creature joining. (The swarm's buzz plays from the world each frame: swarmBuzz below.)
+  spitWind: () => ['spitWind'],
+  spit: () => ['spit'],
+  splat: () => ['splat'],
+  puddleStep: () => ['puddleStep'],
+  splitWarn: () => ['splitWarn'],
+  split: () => ['split'],
+  splitlingPop: () => ['splitlingPop'],
+  bump: () => ['bump'],
+  blocked: () => ['clang'],
+  shove: () => ['shove'],
+  nibble: () => ['nibble'],
+  mitePop: () => ['mitePop'],
+  newCreature: () => ['newCreature'],
 };
 
 // onPlay(id): optional; told each sound id that actually plays (the check hook keeps a log of them).
@@ -175,8 +191,28 @@ export function createAudio(sound, onPlay = null) {
     wasReady = live && ready;
   }
 
+  // (WO24) The swarm's buzz, from the world each frame: retriggered every buzzEvery seconds while a mite is within
+  // buzzRange of the player, louder the closer the nearest (n: closeness in buzzSteps steps). Silent while paused.
+  let buzzT = 0;
+  function swarmBuzz(W, dt) {
+    let near = Infinity;
+    if (!W.paused && !W.over) {
+      const p = W.player;
+      for (const d of W.defenders) if (d.type === 'mite' && !d.popped) near = Math.min(near, Math.hypot(d.x - p.x, d.y - p.y));
+    }
+    if (near >= sound.buzzRange) {
+      buzzT = 0;
+      return;
+    }
+    buzzT -= dt;
+    if (buzzT > 0) return;
+    buzzT = sound.buzzEvery;
+    play('buzz', Math.ceil(sound.buzzSteps * (1 - near / sound.buzzRange)));
+  }
+
   return {
     bomb,
+    swarmBuzz,
     // Call from a key or button press.
     start() {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;

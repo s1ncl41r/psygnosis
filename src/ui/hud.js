@@ -61,6 +61,10 @@ const CSS = `
 #hudPowerBar i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--ink); }
 #hudPower { margin-top: 4px; }
 #hudPower.ready { color: var(--loot); }
+#hudArena { top: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+#hudArenaScore { font-size: 40px; line-height: 1; color: var(--ink); display: inline-block; }
+#hudArenaLine { margin-top: 4px; }
+#hudNewcomer { margin-top: 4px; color: var(--loot); font-size: 14px; }
 `;
 
 // looks: src/tuning/looks.js (WO16: the carried count's size and its pop and shake times).
@@ -94,6 +98,8 @@ export function createHud(stage, looks) {
   // floor's strength (its mark), amber once a slam in the eye would break through.
   el('hudDown', `<span id="hudFloor"></span><div id="hudDownLine"></div>` +
     `<div id="hudPowerBar"><div id="hudPowerFill"></div><i></i></div><div id="hudPower"></div>`);
+  // (WO24) The arena: the score big, the time survived and the streak under it, the newest creature named briefly.
+  el('hudArena', `<span id="hudArenaScore"></span><div id="hudArenaLine"></div><div id="hudNewcomer"></div>`);
   el('hudBL', `<span id="hudCounts"></span>`);
   el('hudBR', `<div id="hudJump"></div><div id="hudTackle"></div><div id="hudSlam"></div>`);
   // (WO16) What you carry: a big number at the bottom centre. (WO20) A medal pip beside it once the load is worth
@@ -127,6 +133,7 @@ export function createHud(stage, looks) {
   };
   // (WO23) The key hints follow the button layout: 'x' (everything on jump) or 'split' (WO12-22, shelved).
   let layout = '';
+  let newcomer = null; // (WO24) { kind, until: arena seconds it shows until }
   let pips = -1;
   let last = '';
 
@@ -143,6 +150,9 @@ export function createHud(stage, looks) {
   function onEvents(events) {
     // (WO16) A bank empties what's carried without it counting as a loss.
     if (events.some((e) => e.type === 'bank' || e.type === 'dunk' || e.type === 'targetReached' || e.type === 'roundStart')) bankedSince = true;
+    // (WO24) A newcomer to the arena is named under the score for looks.hud.newcomerSecs (counted in sim time).
+    const nc = events.findLast((e) => e.type === 'newCreature');
+    if (nc) newcomer = { kind: nc.kind, until: null };
     if (!events.some((e) => e.type === 'tick')) return;
     for (const node of [timer, $('hudClock')]) {
       node.classList.remove('tick');
@@ -161,7 +171,12 @@ export function createHud(stage, looks) {
       // (WO21) Downward: the power now (the peak so far in the air), against the floor's strength.
       const F = W.down?.floors[0];
       const power = F ? slamPower(W.rules, W.chain.length, Math.max(p.peak, p.z)) : 0;
-      const key = [W.score, W.mult, F ? [W.down.floor, F.strength, power.toFixed(1), W.stats.knockouts].join(',') : '', W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
+      const A = W.mode === 'arena' ? W.arena : null;
+      if (newcomer && A) {
+        newcomer.until ??= A.t + H.newcomerSecs;
+        if (A.t > newcomer.until) newcomer = null;
+      }
+      const key = [W.score, W.mult, A ? [Math.floor(A.t), newcomer?.kind ?? ''].join(',') : '', F ? [W.down.floor, F.strength, power.toFixed(1), W.stats.knockouts].join(',') : '', W.chain.length, riftOn(W), W.defenders.length, W.banked, W.hp, W.maxHp, W.mode,
         M ? [M.team, M.score, Math.ceil(M.timeLeft), M.trip, M.phase, W.team.target, M.attempt, M.time.toFixed(1), W.team.silver, W.team.gold].join(',') : '',
         p.tackleCooldown.toFixed(1), p.slamCooldown.toFixed(1), (W.streakLeft * 20) | 0,
         effects.map((k) => k + W.effects[k].toFixed(1)).join(','),
@@ -188,8 +203,15 @@ export function createHud(stage, looks) {
       $('hudPitch').hidden = !M;
       // On the pitch the match's score is the score: the old score and streak (top left) would only confuse it.
       // (WO21) Likewise Downward's score, shown at the top.
-      $('hudTL').hidden = !!M || !!F;
+      $('hudTL').hidden = !!M || !!F || !!A;
       $('hudDown').hidden = !F;
+      // (WO24) The arena's top: score, time survived, streak, and the newest creature for a moment.
+      $('hudArena').hidden = !A;
+      if (A) {
+        $('hudArenaScore').textContent = String(W.score);
+        $('hudArenaLine').textContent = `${t('hud.survived', { s: Math.floor(A.t) })} · ${t('hud.streak', { n: W.mult })}`;
+        $('hudNewcomer').textContent = newcomer ? t('hud.newcomer', { name: t('creature.' + newcomer.kind) }) : '';
+      }
       if (F) {
         $('hudFloor').textContent = t('hud.floor', { n: W.down.floor });
         $('hudDownLine').textContent = `${t('hud.downScore', { n: W.score })} · ${t('hud.knockouts', { n: W.stats.knockouts })}`;

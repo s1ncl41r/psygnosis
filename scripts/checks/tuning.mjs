@@ -125,6 +125,17 @@ export default async function tuning(game) {
     // it, so a page booted into it).
     const downRows = (p) => p.$$eval('#tune input[data-key^="down."]', (els) => els.length);
     const downOnPitch = await downRows(page);
+    // (WO24) The Arena group: none on the pitch; in the arena 5 sliders, and a checkbox and a joins-at slider per
+    // roster entry. A roster checkbox keeps its creature out.
+    const arenaRows = () => page.$$eval('#tune input[data-key^="arena."]', (els) => els.map((e) => e.type));
+    const arenaOnPitch = (await arenaRows()).length;
+    await page.click('#modeBtn');
+    await settle(page);
+    const arenaInArena = await arenaRows();
+    const roster = await page.evaluate(() => globalThis.__psy.tuning().rules.arena.roster.length);
+    await page.$eval('#tune input[type=checkbox][data-key="arena.roster.0.on"]', (el) => el.click());
+    const rosterOff = await page.evaluate(() => globalThis.__psy.tuning().rules.arena.roster[0].on);
+    await page.$eval('#tune input[type=checkbox][data-key="arena.roster.0.on"]', (el) => el.click());
     let downInDown = 0;
     {
       const d = await openGame(game, { mode: 'down' });
@@ -139,6 +150,10 @@ export default async function tuning(game) {
 
     expect(errors.length === 0, `page error: ${errors[0]}`);
     expect(downOnPitch === 0 && downInDown === 11, `Downward sliders: ${downOnPitch} on the pitch, ${downInDown} in Downward; want 0 and 11`);
+    const arenaRanges = arenaInArena.filter((t) => t === 'range').length;
+    const arenaBoxes = arenaInArena.filter((t) => t === 'checkbox').length;
+    expect(arenaOnPitch === 0 && arenaRanges === 5 + roster && arenaBoxes === roster, `Arena controls: ${arenaOnPitch} on the pitch; in the arena ${arenaRanges} sliders and ${arenaBoxes} checkboxes, want ${5 + roster} and ${roster}`);
+    expect(rosterOff === false, 'unchecking the first roster entry did not switch it off');
     expect(open, 'the tuning button did not open the panel');
     // WO3's groups: Feel 8, Tension 3, Chaos 2, Rules 7, View 1, Sound 1; WO8's Loop: round time, defenders
     // per round, every style value, every shop price.
@@ -149,8 +164,12 @@ export default async function tuning(game) {
     // WO21: 5 charged jump sliders in Feel (fill, up, forward, loadSlow, its stamina cost) and its checkbox; the
     // Downward group shows in Downward only.
     // WO23: tapTime and slamAfter sliders in Feel (and the 'split' layout checkbox).
-    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length,
-      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16 and ${wo17.length} in Rift`);
+    // WO24: the Creatures group, 10 sliders, everywhere (the Arena group shows in the arena only).
+    const wo24 = ['spitter.range', 'spitter.windup', 'spitter.flight', 'spitter.puddle.time', 'splitter.split.count', 'splitter.split.life',
+      'shielder.shieldArc', 'shielder.turnRate', 'swarm.count', 'swarm.nibbleCd'];
+    expect(sliders.length === 22 + 2 + 7 + 10 + 1 + 1 + 5 + 2 + loop + wo16.length + wo17.length + wo24.length,
+      `${sliders.length} sliders, want the 22 WO3 named, 2 for the dash wind-up, 7 in Stamina, 10 in Momentum, camera tilt and pitch lead, 5 for the charged jump, 2 for the jump button, ${loop} in Loop, ${wo16.length} from WO16, ${wo17.length} in Rift and ${wo24.length} in Creatures`);
+    for (const key of wo24) expect(sliders.some((s) => s.name === 'rules.' + key), `no Creatures slider for rules.${key}`);
     for (const key of ['chargeJump.fill', 'chargeJump.up', 'chargeJump.forward', 'chargeJump.loadSlow', 'stamina.chargeJump', 'chargeJump.tapTime', 'slamAfter']) {
       expect(sliders.some((s) => s.name === 'feel.' + key), `no Feel slider for feel.${key}`);
     }

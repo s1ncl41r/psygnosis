@@ -68,6 +68,55 @@ export const creatures = {
       mouth: { width: 1.6, curve: 0.35 },
       parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: true, cap: true, fuse: true },
     },
+    // (WO24) Spitter: defends at range. A tall mustard capsule on four wiry legs, one big eye, and a snout (a short
+    // tube mouth) that puffs out on the wind-up and recoils on the spit.
+    spitter: {
+      name: 'Spitter', seed: 2,
+      body: { shape: 'capsule', hue: 48, size: 1, skin: 'smooth', wet: 0.6 },
+      legs: { count: 4, style: 'wiry', length: 0.9 },
+      eyes: { count: 1, size: 0.3, height: 0.74, spacing: 0, rimmed: true, lids: true, iris: 120 },
+      mouth: { width: 0.6, curve: 0 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, snout: true },
+    },
+    // (WO24) Splitter: hunts. A round, striped purple body on two soft legs, a wide grin, and a seam down its
+    // middle that glows when it's about to split.
+    splitter: {
+      name: 'Splitter', seed: 5,
+      body: { shape: 'banded', hue: 285, size: 1.1, skin: 'smooth' },
+      legs: { count: 2, style: 'soft', length: 0.7 },
+      eyes: { count: 2, size: 0.2, height: 0.62, spacing: 0.5, rimmed: false, lids: false },
+      mouth: { width: 1.8, curve: 0.45 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, seam: true },
+    },
+    // (WO24) Splitling: the splitter's recipe at half size.
+    splitling: {
+      name: 'Splitling', seed: 6,
+      body: { shape: 'banded', hue: 285, size: 0.55, skin: 'smooth' },
+      legs: { count: 2, style: 'soft', length: 0.7 },
+      eyes: { count: 2, size: 0.2, height: 0.62, spacing: 0.5, rimmed: false, lids: false },
+      mouth: { width: 1.8, curve: 0.45 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, seam: true },
+    },
+    // (WO24) Shielder: defends up close. A squat burnt-orange dome with a shell, four short wiry legs, small
+    // grumpy lidded eyes, and a curved, dented metal shield plate on its front that flashes when it blocks.
+    shielder: {
+      name: 'Shielder', seed: 7,
+      body: { shape: 'dome', hue: 25, size: 1.25, skin: 'smooth', accent: 30 },
+      legs: { count: 4, style: 'wiry', length: 0.6 },
+      eyes: { count: 2, size: 0.11, height: 0.4, spacing: 0.6, rimmed: true, lids: true },
+      mouth: { width: 1, curve: -0.4 },
+      parts: { shell: true, antennae: false, skirt: false, spines: false, fuzz: false, knobs: false, arms: false, shield: true },
+    },
+    // (WO24) Mite: one of a swarm. Cheap on purpose: a tiny fuzzy green ball with two big eyes and no legs; it
+    // hops as it moves (a bob, not walking).
+    mite: {
+      name: 'Mite', seed: 8,
+      body: { shape: 'ball', hue: 120, size: 1, skin: 'smooth' },
+      legs: { count: 0, style: 'soft', length: 0 },
+      eyes: { count: 2, size: 0.34, height: 0.6, spacing: 0.56, rimmed: false, lids: false },
+      mouth: { width: 0.7, curve: 0.3 },
+      parts: { shell: false, antennae: false, skirt: false, spines: false, fuzz: true, knobs: false, arms: false },
+    },
   },
 
   // --- Body shapes: the lab's SHAPES. Profile r(t) = W * (4u(1-u))^q, u = t^p; H tall; optional bands. ---
@@ -116,9 +165,17 @@ export const creatures = {
     pal: { rest: 'rest', chase: 'lunge', saving: 'cling', dizzy: 'hit' },
     // (WO12) Leaper: the coiled wind-up glow is its tell.
     leaper: { prowl: 'rest', coiled: 'windup', leap: 'lunge', recover: 'hit', dizzy: 'hit', stomped: 'stomp' },
+    // (WO24) The arena's creatures. Spitter: the wind-up (its tell), the snout recoiling after a spit. Splitter:
+    // about to split (its tell, seam glowing). Shielder: a block shows on its face. Mite: always busy.
+    spitter: { stalk: 'rest', wind: 'windup', spit: 'lunge', dizzy: 'hit', stomped: 'stomp' },
+    splitter: { stalk: 'rest', splitting: 'windup', dizzy: 'hit', stomped: 'stomp' },
+    splitling: { stalk: 'lunge', dizzy: 'hit', stomped: 'stomp' },
+    shielder: { stalk: 'rest', blocked: 'windup', dizzy: 'hit', stomped: 'stomp' },
+    mite: { stalk: 'lunge', dizzy: 'hit', stomped: 'stomp' },
   },
   // How long a reaction shows, seconds (the lab's state lengths; 'banked' chosen for WO6; 'palSave' for WO9).
-  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6 },
+  // (WO24) blocked: a shielder's face on a block.
+  reactions: { hit: 0.7, stomp: 0.9, banked: 0.45, palSave: 0.6, blocked: 0.35 },
 
   // --- Fitting to the sim ---
   // Each creature is scaled so its body's widest point matches its collision shape's width:
@@ -186,6 +243,12 @@ export const creatures = {
     fuse: { s: 0.15, l: 0.1 }, // the cord: dark
     sparkCore: 0xffa040, // the glowing tip (times spark.glow)
     crack: 0xff7a30, // the glowing cracks in a ready bomb's shell
+    // (WO24) The splitter's seam (dark in its own hue, glowing hot when it's about to split), the shielder's warm
+    // metal shield and its flash on a block.
+    seam: { s: 0.4, l: 0.16 },
+    seamGlow: 0xff9a3c,
+    shieldMetal: { s: 0.35, l: 0.55 },
+    shieldFlash: 0xffc07a,
   },
   // The gummy skin's defaults and each part's settings (rough: roughness; amp: lumpiness; br: breathing
   // ripple; glass: see-through amount; bump: fine bumps; fleck: fleck density; env: reflection strength).
@@ -253,6 +316,22 @@ export const creatures = {
   // and how long they live (seconds).
   // plug: the dark top inside the collar sits this far up it.
   cap: { radius: 0.32, height: 0.18, rim: 0.035, sides: 24, sink: 0.04, plug: 0.8 },
+  // (WO24) The spitter's snout: a tube (radius at the face, at the tip), its length, lip, the dark hole's share of
+  // the tip, how far out on the face it starts; puff: its length on the wind-up (x, at full wind-up), recoil: on the
+  // spit (x, easing back over rules.spitter.recoil).
+  snout: { radius: [0.17, 0.13], length: 0.42, lip: 0.035, hole: 0.8, sides: 18, inset: 0.92, puff: 1.6, recoil: 0.55 },
+  // (WO24) The splitter's seam: a tube down the middle from t[0] to t[1] and back over the crown, standing out
+  // from the surface; glow: its emissive at rest and about to split, and the shudder (lab units, per second).
+  seam: { t: [0.06, 0.98], points: 16, radius: 0.025, sides: 5, out: 1.01, glow: [0, 2.2], shudder: [0.05, 38] },
+  // (WO24) The shielder's shield: a plate round the front (radius of W, height of H, its centre at `at` of H),
+  // arcDefault degrees when the sim's isn't given; dents pressed into it; a rim along its top; flash: its emissive
+  // on a block.
+  shield: {
+    out: 1.25, height: 0.34, at: 0.24, arcDefault: 120, sides: 20, rows: 6, rim: 0.03,
+    dents: 3, dentDepth: 0.05, dentSize: 0.22, flash: 1.4,
+  },
+  // (WO24) A legless mite hops as it moves (a bob, not walking): height (lab units) and hops per lab unit moved.
+  hop: { height: 0.35, rate: 1.1 },
   fuse: { length: 0.9, radius: 0.05, bend: 0.6, segments: 12, sides: 6, sway: 0.6 },
   spark: { core: 0.09, glow: 2.5, flicker: [23, 0.25], speed: 1.6, burstSpeed: 3, up: 1.2, life: [0.15, 0.35] },
   // (WO22) The cracks shell over a ready bomb: a texture made in code (size px, line width px, steps per line,

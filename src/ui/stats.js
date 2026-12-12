@@ -8,10 +8,30 @@ export function statRows(W) {
   const secs = (v) => t('stats.seconds', { s: v.toFixed(1) });
   // (WO14) The giant's fist can end a run too.
   // (WO21) Downward: the last health can go off the edge.
-  const endedId = { giant: 'stats.endedGiant', fell: 'stats.endedFell' }[s.endedBy?.why] ?? 'stats.endedCharged';
+  // (WO24) A spitter's direct hit can end it in the arena.
+  const endedId = { giant: 'stats.endedGiant', fell: 'stats.endedFell', spat: 'stats.endedSpat' }[s.endedBy?.why] ?? 'stats.endedCharged';
   const ended = s.endedBy ? t(endedId, { n: s.endedBy.carried }) : t('stats.notEnded');
-  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch', down: 'stats.modeDown' }[s.mode];
+  const modeName = { run: 'stats.modeRun', endless: 'stats.modeEndless', sandbox: 'stats.modeSandbox', pitch: 'stats.modePitch', down: 'stats.modeDown', arena: 'stats.modeArena' }[s.mode];
   const rows = [[t('stats.mode'), t(modeName)]];
+  // (WO24) The arena: time survived, score, spheres banked, the best bank, dunks by kind, the creatures met in
+  // order, and the saved bests; then the shared rows below (how it ended among them).
+  if (s.mode === 'arena' && W.arena) {
+    rows.push(
+      [t('stats.survived'), secs(W.arena.t)],
+      [t('stats.score'), W.score],
+      [t('stats.blocksBanked'), s.blocksBanked],
+      [t('stats.bestBank'), s.bestBank],
+    );
+    for (const [move, n] of Object.entries(s.styleBanks)) rows.push([t('stats.styleBanks', { move: t('style.' + move) }), n]);
+    rows.push(
+      [t('stats.creaturesMet'), W.arena.met.length ? W.arena.met.map((k) => t('creature.' + k)).join(', ') : t('stats.boughtNone')],
+    );
+    if (s.arenaBest) rows.push([t('stats.arenaBest'), t('stats.arenaBestValue', { score: s.arenaBest.score, s: s.arenaBest.time.toFixed(1) })]);
+    rows.push(
+      [t('stats.knocked'), s.knocked], [t('stats.spitHits'), s.spitHits], [t('stats.splits'), s.splits],
+      [t('stats.blocked'), s.blocked], [t('stats.popped'), s.popped],
+    );
+  }
   // (WO21) Downward: the floor reached, the score, knockouts, the best floor (saved), bombs, breakthroughs, the best
   // power, the seed (the same seed gives the same floors); then the shared rows below.
   if (s.mode === 'down') {

@@ -1,7 +1,7 @@
 // Bank and dunk: a circle at the court centre. Walk in with a stack to bank it; enter it in the air above
 // rules.dunkMinHeight to dunk (double points, driven straight down). Streaks multiply the score.
 
-import { daze, fling, hitStop, peel } from './actions.js';
+import { block, daze, fling, hitStop, peel, shieldFaces } from './actions.js';
 import { findBlock, removeBlock, spawnBlock } from './loot.js';
 import { lootOnBank } from './round.js';
 import { styleOnBank } from './style.js';
@@ -43,9 +43,13 @@ function bank(W, dunk, hole) {
   // (WO17) Rift rules: the bank's value replaces its sphere count for points (no dunk x2: the value carries it).
   const rift = riftOn(W);
   const value = bankValue(W, n, dunk);
-  const points = rift
-    ? Math.round(value * r.pointsPerBlock * W.mult)
-    : n * r.pointsPerBlock * W.mult * (dunk ? r.dunkMultiplier : 1);
+  // (WO24) The arena scores by style instead: the style award adds n x (1 + stylePer x value) x streak (style.js).
+  const arena = W.mode === 'arena';
+  const points = arena
+    ? 0
+    : rift
+      ? Math.round(value * r.pointsPerBlock * W.mult)
+      : n * r.pointsPerBlock * W.mult * (dunk ? r.dunkMultiplier : 1);
   W.score += points;
   W.banked += n;
   const s = W.stats;
@@ -58,7 +62,7 @@ function bank(W, dunk, hole) {
   }
   // The loop (WO8): loot into the wallet, and the bank's style move (read before the dunk changes the player).
   lootOnBank(W, n, value);
-  styleOnBank(W, dunk, n);
+  styleOnBank(W, dunk, n, hole);
   if (dunk) {
     s.dunks++;
     p.vx = 0;
@@ -81,7 +85,7 @@ function bank(W, dunk, hole) {
   // value: toward the target (one decimal); reach: the wave's reach (the dunk ring grows to it).
   W.emit({
     type: dunk ? 'dunk' : 'bank', n, points, streak: W.mult, total: W.banked, x: p.x, y: p.y, hx: hole.x, hy: hole.y, main: hole.main,
-    value: Math.round(value * 10) / 10, reach, rift,
+    value: Math.round(value * 10) / 10, reach, rift, arena,
     // (WO17) grow: how much the dunk's shake and rumble grow with the load; big: "MONSTER!" too.
     grow: dunk && rift ? 1 + R.feelPer * n : 1, big: dunk && rift && n >= R.bigDunk,
   });
@@ -91,6 +95,12 @@ function bank(W, dunk, hole) {
     const m = Math.hypot(d.x - hole.x, d.y - hole.y);
     const clinging = d.latched;
     if (!clinging && m >= reach) continue;
+    // (WO24) A shielder facing the hole blocks the wave, unless it's a dunk of at least shielder.bigDunk spheres
+    // (big blasts beat shields, from any side).
+    if (shieldFaces(W, d, hole.x, hole.y) && !(dunk && n >= r.shielder.bigDunk)) {
+      block(W, d, false);
+      continue;
+    }
     if (clinging) peel(W, d, p.x, p.y);
     daze(W, d, dizzy, null);
     const horiz = (clinging ? r.bankThrowLatched : r.bankThrow * (1 - m / reach) + r.bankThrowMin) * (dunk ? r.dunkThrowScale : 1);

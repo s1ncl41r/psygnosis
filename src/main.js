@@ -5,6 +5,7 @@
 // #classic plays without WO17's Rift rules (the WO16 game); #grip uses grip movement instead of momentum;
 // #pitch starts on the pitch (WO19: a one-way attack against a ladder of teams);
 // #trips plays the pitch as WO19's trips-and-clock match instead of WO20's three touches and one score;
+// (WO24) #arena starts in the arena (endless);
 // (WO21) #sandbox, #run and #down start in that mode (#down: Downward, the floors you dunk through); #menu opens the
 // front end, which a page with no hash (and no ?check or ?mode) also opens; the front end writes these words;
 // hash words combine with '+' (#dev+momentum, #dev+giant, #dev+timed, #classic+grip, #dev+pitch, #pitch+trips);
@@ -37,7 +38,7 @@ import { statsText } from './ui/stats.js';
 import { createLadder } from './ui/ladder.js';
 import { createPitchScreens } from './ui/pitchScreens.js';
 import { createFrontEnd, createPauseMenu } from './ui/frontEnd.js';
-import { loadDown, writeDown } from './save.js';
+import { loadArena, loadDown, writeArena, writeDown } from './save.js';
 import { createDevScreen } from './devScreen.js';
 import { installCheckHook } from './checkHook.js';
 
@@ -154,7 +155,7 @@ async function bootGame() {
     tuning.setMode(mode, team ? teams.indexOf(team) : -1);
     const offered = rules.modes.offered;
     const next = offered[(offered.indexOf(mode) + 1) % offered.length];
-    modeBtn.textContent = t({ sandbox: 'mode.toSandbox', run: 'mode.toRun', pitch: 'mode.toPitch', down: 'mode.toDown' }[next]);
+    modeBtn.textContent = t({ sandbox: 'mode.toSandbox', run: 'mode.toRun', pitch: 'mode.toPitch', arena: 'mode.toArena', down: 'mode.toDown' }[next]);
     // (WO9) The sandbox bar hands out free loot: it shows in the sandbox only.
     $('sandbox').hidden = mode !== 'sandbox';
     if (W.match) screens.showCard(W);
@@ -232,6 +233,15 @@ async function bootGame() {
           writeDown(best);
           W.stats.bestFloor = best.bestFloor;
         }
+        // (WO24) The arena keeps its bests (psy.arena): the best score and the longest time survived.
+        if (W.mode === 'arena') {
+          const best = loadArena();
+          best.bestScore = Math.max(best.bestScore, W.score);
+          best.bestTime = Math.max(best.bestTime, W.arena.t);
+          best.runs += 1;
+          writeArena(best);
+          W.stats.arenaBest = { score: best.bestScore, time: best.bestTime };
+        }
         over.show(W, statsText(W, tables));
       } else if (e.type === 'roundEnd') home.show(W);
       else if (e.type === 'roundStart') home.hide();
@@ -271,6 +281,8 @@ async function bootGame() {
     // (WO22) The bomb's fuse hiss and its cracks opening (Downward), from the world as it stands.
     const F = W.down?.floors[0];
     audio.bomb(W, !!F && slamPower(rules, W.chain.length, Math.max(W.player.peak, W.player.z)) >= F.strength, dt);
+    // (WO24) The swarm's buzz, louder the nearer the closest mite.
+    audio.swarmBuzz(W, dt);
     view.draw(W, W.paused || W.over || clock.held || isFrozen(W) ? 1 : clock.alpha(), dt);
     hud.update(W);
     dev?.update(input.debug(), snapshot(W), dt);
@@ -301,6 +313,7 @@ async function bootGame() {
       tables,
       art: view.art,
       giant: view.giant,
+      spitMarks: view.spitMarks,
     });
   }
 }

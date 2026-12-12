@@ -65,6 +65,16 @@ export function createMaterials(looks) {
     hugger: solid(c.hugger),
     pal: solid(c.pal), // (WO9) grey-box Pal
     leaper: solid(c.leaper, r.default, { emissive: 0x000000 }), // (WO12) grey-box Leaper
+    // (WO24) Grey-box arena creatures (emissive for their tells), the spitter's glossy spit (blob and puddle), its
+    // landing ring (unlit; cloned per ring to fade), and the shielder's warm metal shield (emissive for its flash).
+    spitter: solid(c.spitter, r.default, { emissive: 0x000000 }),
+    splitter: solid(c.splitter, r.default, { emissive: 0x000000 }),
+    shielder: solid(c.shielder),
+    mite: solid(c.mite),
+    spit: solid(c.spit, r.spit, { emissive: new THREE.Color(c.spit).multiplyScalar(looks.spitGlow) }),
+    puddle: solid(c.spit, r.spit, { transparent: true, opacity: looks.spit.puddle.opacity, depthWrite: false }),
+    spitRing: new THREE.MeshBasicMaterial({ color: c.spitRing, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }),
+    shield: solid(c.shield, r.metal, { metalness: looks.shieldMetal, emissive: 0x000000 }),
     base: solid(c.base),
     white: solid(c.white),
     danger: solid(c.danger),

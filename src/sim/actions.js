@@ -4,6 +4,8 @@
 import { findBlock, loosen, stackSpot } from './loot.js';
 import { owns } from './owned.js';
 
+const DEG = Math.PI / 180;
+
 // Freeze the sim for this many seconds (counted in whole steps), keeping the longest freeze asked for.
 export function hitStop(W, seconds) {
   W.hitStopSteps = Math.max(W.hitStopSteps, Math.round(seconds * W.feel.simHz));
@@ -85,8 +87,73 @@ export function dropLoot(W, d) {
   if (n) W.emit({ type: 'drop', x: d.x, y: d.y, reason: 'grabber', n });
 }
 
+// (WO24) A mite or a splitling knocked down pops for good: marked here, taken off the court at the start of the
+// next defender update (removing it now would upset the loops that are dazing things).
+export function pop(W, d) {
+  if (d.popped) return;
+  d.popped = true;
+  W.stats.popped++;
+  W.emit({ type: d.type === 'mite' ? 'mitePop' : 'splitlingPop', id: d.id, x: d.x, y: d.y, z: d.z });
+}
+
+// (WO24) Whether (x, y) is in front of shielder d, inside its shield's arc (false for anything else, or a dizzy one).
+export function shieldFaces(W, d, x, y) {
+  if (d.type !== 'shielder' || d.dizzy > 0) return false;
+  const a = Math.atan2(y - d.y, x - d.x) - d.yaw;
+  return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) <= (W.rules.shielder.shieldArc * DEG) / 2;
+}
+
+// (WO24) A shielder blocks a hit from the front: it isn't dazed, and the player (when bounce) is bounced back
+// (a dash ends). Emits 'blocked'.
+export function block(W, d, bounce = true) {
+  const S = W.rules.shielder;
+  const p = W.player;
+  if (bounce) {
+    const dx = p.x - d.x;
+    const dy = p.y - d.y;
+    const m = Math.hypot(dx, dy) || 1;
+    p.vx = (dx / m) * S.bounce;
+    p.vy = (dy / m) * S.bounce;
+    if (p.phase === 'tackle' || p.phase === 'slide') {
+      p.phase = 'none';
+      p.phaseLeft = 0;
+    }
+    W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+  }
+  W.stats.blocked++;
+  hitStop(W, W.feel.hitStop.blocked);
+  W.emit({ type: 'blocked', id: d.id, x: d.x, y: d.y, z: d.z });
+}
+
+// (WO24) n spheres knocked off the top of what the player carries, popping out nearby at up to speed (a splitter's
+// bump, a mite's nibble, a shielder's shove). by: the defender. why: the event's type ('bump', 'nibble', 'shove').
+export function knockLoose(W, n, speed, by, why) {
+  const p = W.player;
+  let k = 0;
+  while (k < n && W.chain.length) {
+    const i = W.chain.length - 1;
+    const b = findBlock(W, W.chain[i]);
+    const from = stackSpot(W, i);
+    W.chain.pop();
+    loosen(W, b, speed, false, from);
+    k++;
+  }
+  W.stats.knocked += k;
+  W.emit({ type: why, id: by.id, kind: by.type, n: k, x: p.x, y: p.y, z: p.z + p.radius });
+  return k;
+}
+
 // Make a defender dizzy for at least t seconds. word: what the floating word says (an i18n id suffix).
+// (WO24) A mite or a splitling pops instead; a splitter starts to split (its seam glows for splitDelay first).
 export function daze(W, d, t, word) {
+  if (d.type === 'mite' || d.type === 'splitling') {
+    pop(W, d);
+    return;
+  }
+  if (d.type === 'splitter' && !(d.splitT > 0)) {
+    d.splitT = W.rules.splitter.splitDelay;
+    W.emit({ type: 'splitWarn', id: d.id, x: d.x, y: d.y, z: d.z });
+  }
   if (d.latched) unlatch(W, d);
   if (d.dizzy <= 0) tumble(W, d, true);
   d.dizzy = Math.max(d.dizzy, t);
@@ -130,6 +197,11 @@ export function wave(W, x, y, opts = {}) {
     // A hugger clinging on is wherever the player is.
     const [dx, dy] = d.latched ? [p.x, p.y] : [d.x, d.y];
     if (Math.hypot(dx - x, dy - y) >= radius) continue;
+    // (WO24) A shielder facing the wave blocks it (the player is bounced off if close enough to touch the shield).
+    if (Math.hypot(d.x - x, d.y - y) > d.r && shieldFaces(W, d, x, y)) {
+      block(W, d, Math.hypot(p.x - d.x, p.y - d.y) < radius);
+      continue;
+    }
     if (d.latched) peel(W, d, p.x, p.y);
     daze(W, d, r.slamDizzy, 'oof');
     fling(W, d, x, y, r.slamThrow / Math.sqrt(d.mass), r.slamUp);

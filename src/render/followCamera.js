@@ -13,6 +13,8 @@ export function createFollowCamera(looks, aspect) {
     camera,
     // Where the camera looks (three.js axes), for checks (WO19).
     focus,
+    // (WO24) A distance to use in place of looks.camDistance (the arena's), or null.
+    distance: null,
     // x, y: where the player is drawn (sim axes). vx, vy: its velocity. dt: frame seconds.
     // shake: a three.js offset added to the camera position this frame. z: (WO21) the focus's height (sim z),
     // already eased by the caller (Downward's floors); 0 elsewhere.
@@ -26,7 +28,7 @@ export function createFollowCamera(looks, aspect) {
       }
       focus.y = z;
       const tilt = THREE.MathUtils.degToRad(looks.camTiltDeg);
-      offset.set(0, Math.sin(tilt), Math.cos(tilt)).multiplyScalar(looks.camDistance);
+      offset.set(0, Math.sin(tilt), Math.cos(tilt)).multiplyScalar(this.distance ?? looks.camDistance);
       camera.position.copy(focus).add(offset);
       if (shake) camera.position.add(shake);
       camera.lookAt(focus);

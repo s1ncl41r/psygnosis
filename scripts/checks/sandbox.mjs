@@ -25,6 +25,12 @@ export default async function sandbox(game) {
     log.grabber = await click('sandbox.grabber');
     log.hugger = await click('sandbox.hugger');
     log.leaper = await click('sandbox.leaper'); // (WO12)
+    // (WO24) The arena's creatures; a swarm brings rules.swarm.count mites.
+    log.spitter = await click('sandbox.spitter');
+    log.splitter = await click('sandbox.splitter');
+    log.shielder = await click('sandbox.shielder');
+    log.swarm = await click('sandbox.swarm');
+    const mites = await page.evaluate(() => globalThis.__psy.tuning().rules.swarm.count);
     log.clearDefenders = await click('sandbox.clearDefenders');
     log.blocks = await click('sandbox.blocks');
     log.ball = await click('sandbox.ball');
@@ -49,7 +55,10 @@ export default async function sandbox(game) {
     await page.click('#modeBtn');
     const pitchMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
     const inPitch = await shown();
-    // (WO23) Downward is shelved and skipped: from the pitch, back to the sandbox.
+    // (WO24) Then the arena (no bar: it's a run). (WO23) Downward is shelved and skipped: back to the sandbox.
+    await page.click('#modeBtn');
+    const arenaMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
+    const inArena = await shown();
     await page.click('#modeBtn');
     const backMode = await page.evaluate(() => globalThis.__psy.advance(1).mode);
     const backAgain = await shown();
@@ -61,6 +70,10 @@ export default async function sandbox(game) {
     expect(log.grabber.defenders === 2 && one(log.grabber, 'grabber'), 'Add grabber did not add one grabber');
     expect(log.hugger.defenders === 3 && one(log.hugger, 'hugger'), 'Add hugger did not add one hugger');
     expect(log.leaper.defenders === 4 && one(log.leaper, 'leaper'), 'Add leaper did not add one leaper');
+    expect(log.spitter.defenders === 5 && one(log.spitter, 'spitter'), 'Add spitter did not add one spitter');
+    expect(log.splitter.defenders === 6 && one(log.splitter, 'splitter'), 'Add splitter did not add one splitter');
+    expect(log.shielder.defenders === 7 && one(log.shielder, 'shielder'), 'Add shielder did not add one shielder');
+    expect(log.swarm.defenders === 7 + mites && log.swarm.dKinds.mite === mites, `Add swarm added ${log.swarm.dKinds.mite ?? 0} mites, want ${mites}`);
     expect(log.clearDefenders.defenders === 0, `Remove defenders left ${log.clearDefenders.defenders}`);
     expect(log.blocks.blocks === 10, `Add 10 blocks made ${log.blocks.blocks}`);
     expect(log.ball.props === 1 && log.ball.pKinds.ball === 1, 'Add big ball did not add one ball');
@@ -72,9 +85,9 @@ export default async function sandbox(game) {
     expect(log.capBlocks.blocks === caps.blocks, `blocks reached ${log.capBlocks.blocks}, cap ${caps.blocks}`);
     expect(log.capProps.props <= caps.props && log.capProps.props > caps.props - 9, `prop bodies reached ${log.capProps.props}, cap ${caps.props}`);
     expect(runMode === 'run', 'the mode button did not switch to the run');
-    expect(pitchMode === 'pitch' && backMode === 'sandbox', `the mode button went run -> ${pitchMode} -> ${backMode}, want pitch, then sandbox (Downward shelved)`);
-    expect(inSandbox && !inRun && !inPitch && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, pitch ${inPitch}, sandbox again ${backAgain}; want shown, hidden, hidden, shown`);
-    return `all 11 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
+    expect(pitchMode === 'pitch' && arenaMode === 'arena' && backMode === 'sandbox', `the mode button went run -> ${pitchMode} -> ${arenaMode} -> ${backMode}, want pitch, arena, then sandbox (Downward shelved)`);
+    expect(inSandbox && !inRun && !inPitch && !inArena && backAgain, `sandbox bar shown: sandbox ${inSandbox}, run ${inRun}, pitch ${inPitch}, arena ${inArena}, sandbox again ${backAgain}; want shown, hidden, hidden, hidden, shown`);
+    return `all 15 buttons do what they say in the sandbox; caps: ${log.capDefenders.defenders} defenders, ${log.capBlocks.blocks} blocks, ${log.capProps.props} prop bodies; the bar hides in the run`;
   } finally {
     await page.close();
   }

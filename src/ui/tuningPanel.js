@@ -188,6 +188,35 @@ const downGroup = [
   ['tune.downCreaturesPer', 'rules', 'down.creatures.per', 0, 3, 1],
 ];
 
+// (WO24) The arena: shown in that mode only. Its size, how the base count grows, style's weight in a bank's points,
+// and per roster entry a checkbox (keep the creature in or out) and when it joins (seconds). The court's radius
+// applies from the next run.
+const arenaGroup = (rules) => [
+  ['tune.arenaRadius', 'rules', 'arena.courtRadius', 14, 28, 0.5],
+  ['tune.arenaBaseStart', 'rules', 'arena.base.start', 0, 8, 1],
+  ['tune.arenaBaseEvery', 'rules', 'arena.base.every', 5, 60, 1],
+  ['tune.arenaBaseMax', 'rules', 'arena.base.max', 2, 18, 1],
+  ['tune.arenaStylePer', 'rules', 'arena.stylePer', 0, 1, 0.05],
+  ...rules.arena.roster.flatMap((r, i) => [
+    [['tune.rosterOn', { name: ['creature.' + r.type] }], 'rules', `arena.roster.${i}.on`, { off: false, on: true }],
+    [['tune.rosterAt', { name: ['creature.' + r.type] }], 'rules', `arena.roster.${i}.at`, 0, 300, 5],
+  ]),
+];
+
+// (WO24) The arena's creatures, everywhere (the sandbox has them too): each one's key numbers.
+const creaturesGroup = [
+  ['tune.spitterRange', 'rules', 'spitter.range', 4, 24, 0.5],
+  ['tune.spitterWindup', 'rules', 'spitter.windup', 0.2, 2, 0.05],
+  ['tune.spitterFlight', 'rules', 'spitter.flight', 0.4, 2.5, 0.05],
+  ['tune.spitterPuddle', 'rules', 'spitter.puddle.time', 0, 10, 0.5],
+  ['tune.splitCount', 'rules', 'splitter.split.count', 1, 5, 1],
+  ['tune.splitLife', 'rules', 'splitter.split.life', 2, 30, 1],
+  ['tune.shieldArc', 'rules', 'shielder.shieldArc', 30, 240, 5],
+  ['tune.shieldTurn', 'rules', 'shielder.turnRate', 0.3, 6, 0.1],
+  ['tune.swarmCount', 'rules', 'swarm.count', 1, 15, 1],
+  ['tune.swarmNibble', 'rules', 'swarm.nibbleCd', 0.2, 5, 0.1],
+];
+
 // A tuning value by path ('round.time'), and setting it.
 const getPath = (table, path) => path.split('.').reduce((o, k) => o[k], table);
 function setPath(table, path, v) {
@@ -273,7 +302,7 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
 
   // (WO15) The Giant group isn't shown while he is shelved.
   const groups = GROUPS.filter(([group]) => !(group === 'tune.giant' && tables.rules.giant.shelved));
-  for (const [group, sliders] of [...groups, loopGroup(tables.rules)]) addGroup(panel, group, sliders);
+  for (const [group, sliders] of [...groups, loopGroup(tables.rules), ['tune.creatures', creaturesGroup]]) addGroup(panel, group, sliders);
   // (WO19) The Pitch group: shown in the pitch only, rebuilt for the team being played (its target and speed).
   const pitchBox = document.createElement('div');
   pitchBox.style.display = 'contents';
@@ -323,6 +352,8 @@ export function createTuningPanel(stage, toggle, tables, getStatsText) {
       buildPitch(mode === 'pitch' ? teamIndex : -1);
       downBox.innerHTML = '';
       if (mode === 'down') addGroup(downBox, 'tune.down', downGroup);
+      // (WO24) The arena's group, in the arena only (it shares the mode box with Downward's).
+      if (mode === 'arena') addGroup(downBox, 'tune.arena', arenaGroup(tables.rules));
     },
   };
 }

@@ -41,7 +41,8 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
   const standing = [];
   if (art) {
     // Every creature (a row each) in every expression (a column each).
-    const roles = ['player', 'bumper', 'grabber', 'hugger', 'pal', 'leaper'];
+    // (WO24) The arena's creatures follow, one row each (the Leaper's states stay beside its row).
+    const roles = ['player', 'bumper', 'grabber', 'hugger', 'pal', 'leaper', 'spitter', 'splitter', 'splitling', 'shielder', 'mite'];
     const names = Object.keys(creatures.expressions);
     const G = AB.grid;
     roles.forEach((role, ri) => {
@@ -58,10 +59,38 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     Object.entries(LS).forEach(([st, expr], k) => {
       const x = ((names.length + 1) / 2 + k) * G.col;
       const stand = st === 'coiled' ? creatures.stand.coilStand : undefined;
-      const s = standingCreature('leaper', `leaper-${st}`, rules.leaper.radius, skins, creatures, x, G.z - (roles.length - 1) * G.row, expr, stand);
+      const s = standingCreature('leaper', `leaper-${st}`, rules.leaper.radius, skins, creatures, x, G.z - roles.indexOf('leaper') * G.row, expr, stand);
       scene.add(s.c.space);
       standing.push(s);
     });
+    // (WO24) Each new creature's tell beside its row: the spitter winding up (snout puffed, glowing) and just after
+    // a spit (snout recoiled), the splitter about to split (seam glowing), the shielder blocking (shield flashing);
+    // then the spit blob, its landing ring and the puddle beside the spitter.
+    const SP = creatures.states;
+    const tells = [
+      ['spitter', SP.spitter.wind, { snout: 1, glow: 1 }],
+      ['spitter', SP.spitter.spit, { recoil: 1 }],
+      ['splitter', SP.splitter.splitting, { seam: 1 }],
+      ['shielder', SP.shielder.blocked, { shieldFlash: 1 }],
+    ];
+    const count = {};
+    tells.forEach(([role, expr, extra]) => {
+      const k = (count[role] = (count[role] ?? -1) + 1);
+      const x = ((names.length + 1) / 2 + k) * G.col;
+      const s = standingCreature(role, `${role}-tell-${k}`, rules[role].radius, skins, creatures, x, G.z - roles.indexOf(role) * G.row, expr, undefined, null, extra);
+      scene.add(s.c.space);
+      standing.push(s);
+    });
+    const Sv = looks.spit;
+    const sz = G.z - roles.indexOf('spitter') * G.row;
+    const bx = ((names.length + 1) / 2 + 2) * G.col;
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(Sv.blob.radius, Sv.blob.segments, Sv.blob.segments), mats.spit);
+    blob.position.set(bx, Sv.blob.radius * 3, sz);
+    const spot = new THREE.Mesh(new THREE.RingGeometry(rules.spitter.hitR - Sv.ring.width, rules.spitter.hitR, Sv.ring.segments).rotateX(-Math.PI / 2), mats.spitRing);
+    spot.position.set(bx, Sv.ring.lift, sz);
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(rules.spitter.puddle.r, Sv.puddle.segments).rotateX(-Math.PI / 2), mats.puddle);
+    puddle.position.set(bx + G.col * 1.5, Sv.puddle.lift, sz);
+    scene.add(blob, spot, puddle);
     // (WO22) The bomb (the player in Downward) in its key states, beside the grid's first row: resting, charging
     // a jump (squinting, the spark flared), carrying a big load (swollen, the fuse burnt short, a big spark), and
     // ready to break through (the cracks open).
@@ -126,6 +155,9 @@ export function createArtboard(canvas, looks, rules, wordsLayer, creatures, feel
     ['bumper', (g) => dizzy(g, rules.bumper.radius)],
     ['pal', (g) => tint(g, c.pal)], // (WO9) grey-box Pal
     ['leaper', (g) => g], ['leaper', (g) => tint(g, c.leaper, c.dangerGlow)], // (WO12) Leaper, and coiled
+    // (WO24) Grey-box spitter (and winding up), splitter, splitling, shielder, mite.
+    ['spitter', (g) => g], ['spitter', (g) => tint(g, c.spitter, c.dangerGlow)],
+    ['splitter', (g) => g], ['splitling', (g) => g], ['shielder', (g) => g], ['mite', (g) => g],
   ];
   function tint(g, color, glow) {
     const body = g.getObjectByName('body');

@@ -127,6 +127,15 @@ export const looks = {
     pal: 0xe9a49a, // grey-box Pal: a pale version of the player's red
     holeTrack: 0xe9eaec,
     leaper: 0x6fbfa6, // (WO12) grey-box Leaper: a muted version of its creature's teal (hue 165)
+    // (WO24) Grey-box arena creatures, muted versions of their creatures' hues (spitter 48, splitter 285,
+    // shielder 25, mite 120); the spitter's spit (blob, ring, puddle); the shielder's warm metal shield.
+    spitter: 0xc9b25a,
+    splitter: 0x9a6fb4,
+    shielder: 0xb97a4a,
+    mite: 0x7fbf6f,
+    spit: 0x7ed957,
+    spitRing: 0xb8ff7a,
+    shield: 0xd2a27a,
     giantShadow: 0x000000, // (WO14) the giant's hand's shadow on the court
     // (WO16) The pick's orb cores: a mutation's violet, the heal's red-pink.
     mutation: 0x9b6bff,
@@ -196,7 +205,13 @@ export const looks = {
     default: 0.85,
     player: 0.55,
     court: 0.95,
+    spit: 0.15, // (WO24) the spitter's glossy spit
+    metal: 0.35, // (WO24) the grey-box shielder's shield
   },
+  // (WO24) The spit's faint glow (of its colour), the grey-box shield's metalness, and the glow a shield block flashes.
+  spitGlow: 0.25,
+  shieldMetal: 0.7,
+  shieldFlashGlow: 0x7a4a20,
 
   // Key light: direction it comes from in three.js axes (x, up, toward camera), normalized at use (greybox).
   sunFrom: [9, 24, 12],
@@ -227,6 +242,20 @@ export const looks = {
   camLookAhead: 0.15,
   // (WO19) On the pitch the camera's focus leads this far toward the goal (+x), so you see more of what's ahead.
   pitchCam: { lead: 6 },
+  // (WO24) The arena's camera sits further back (camDistance elsewhere), for its bigger court.
+  arenaCam: { distance: 21 },
+  // (WO24) The spitter's blob, its landing ring and its puddle. blob: radius, segments, trail balls (each smaller,
+  // trailing by `gap` of the flight); ring: grows from `from` to the hit radius over the flight, its width and
+  // opacity, its lift off the court; puddle: lift, segments, the share of its time spent shrinking away at the end.
+  spit: {
+    blob: { radius: 0.24, segments: 14, trail: 4, trailShrink: 0.72, gap: 0.05 },
+    ring: { from: 0.2, width: 0.08, opacity: 0.85, lift: 0.04, segments: 40 },
+    puddle: { lift: 0.02, segments: 36, shrinkFrom: 0.25, opacity: 0.8 },
+  },
+  // (WO24) How long the shielder's shield flashes on a block (seconds).
+  shieldFlash: 0.25,
+  // (WO24) The grey-box shielder's shield plate: width and height (of its radius) and thickness (units).
+  greyShield: [2.2, 1.6, 0.12],
 
   maxPixelRatio: 2,
 
@@ -397,6 +426,16 @@ export const looks = {
     bomb: { count: 22, perBlock: 2, mat: 'loot', speed: 12, at: 0.3 },
     knockout: { count: 6, mat: 'white', speed: 3, at: 0 },
     floorReached: { count: 12, mat: 'rim', speed: 6, at: 0.1 },
+    // (WO24) The arena's creatures: a spit blob landing (green drops), a splitter popping in two, a splitling or a
+    // mite popping for good, a shield's block (sparks), a shove, spheres knocked loose (a bump or a nibble), a
+    // newcomer's arrival.
+    splat: { count: 10, mat: 'spit', speed: 4, at: 0.1 },
+    split: { count: 14, mat: 'splitter', speed: 6, at: 0.5 },
+    pop: { count: 6, mat: 'white', speed: 3, at: 0.2 },
+    blocked: { count: 10, mat: 'shield', speed: 6, at: 0.6 },
+    shove: { count: 8, mat: 'white', speed: 5, at: 0.1 },
+    knocked: { count: 4, mat: 'loot', speed: 3, at: 0.6 },
+    newCreature: { count: 12, mat: 'white', speed: 4, at: 0.2 },
   },
   // (WO21) The charged jump's ring round the feet: radius, line width, opacity; it fills white to amber (the
   // colours below) as the charge builds, and flashes white for flashTime seconds when full.
@@ -449,7 +488,8 @@ export const looks = {
   },
   // (WO16) The HUD's carried count (px), its pop on a pickup and its shake on a loss (milliseconds).
   // (WO21) powerBarSpan: Downward's power bar runs to this many times the floor's strength (the mark is at 1).
-  hud: { carrySize: 40, popMs: 160, shakeMs: 380, powerBarSpan: 1.5 },
+  // (WO24) newcomerSecs: how long the arena's newest creature is named under the score.
+  hud: { carrySize: 40, popMs: 160, shakeMs: 380, powerBarSpan: 1.5, newcomerSecs: 4 },
 
   // Camera shake: amount per event, and how fast it fades (per second).
   shake: {
@@ -475,6 +515,9 @@ export const looks = {
     out: 0.7, // (WO20)
     breakthrough: 1.0, // (WO21) Downward
     bomb: 0.6,
+    split: 0.15, // (WO24)
+    blocked: 0.2,
+    shove: 0.3,
   },
 
   // Floating words over the action: colour, size (px), seconds, how high above the thing (units).

@@ -1,10 +1,49 @@
 // Contact rules on top of the physics: charges hitting defenders, tackle hits, stomps, hugs, tagging a
 // grabber, and charges hitting the player. Runs after the physics step, on read-back positions.
 
-import { cancelDashWindup, daze, fling, hitStop, hurt, peel, swat, swatTouch, wave } from './actions.js';
+import { block, cancelDashWindup, daze, fling, hitStop, hurt, knockLoose, peel, shieldFaces, swat, swatTouch, wave } from './actions.js';
 import { disarmed, effectOn, ownedCount, owns, suddenOn } from './owned.js';
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// (WO24) Types whose touch never costs health, even on the pitch's three touches.
+export const NO_HURT_TOUCH = new Set(['spitter', 'splitter', 'splitling', 'shielder', 'mite']);
+
+// (WO24) A touch that knocks spheres off a carrier: a splitter's or splitling's bump, a mite's nibble, a shielder's
+// shove (only from its front: the carrier is also knocked back). Each waits its own cooldown. Returns whether it did.
+function looseTouch(W, a) {
+  const r = W.rules;
+  const p = W.player;
+  if (a.dizzy > 0 || a.leaving || a.popped || !W.chain.length) return false;
+  if (a.type === 'splitter' || a.type === 'splitling') {
+    if (a.touchCd > 0) return false;
+    a.touchCd = r.splitter.touchCd;
+    knockLoose(W, r.splitter.loose, r.splitter.looseSpeed, a, 'bump');
+    return true;
+  }
+  if (a.type === 'mite') {
+    if (a.touchCd > 0) return false;
+    a.touchCd = r.swarm.nibbleCd;
+    knockLoose(W, 1, r.mite.looseSpeed, a, 'nibble');
+    return true;
+  }
+  if (a.type === 'shielder' && (a.shoveCd ?? 0) <= 0 && shieldFaces(W, a, p.x, p.y)) {
+    const S = r.shielder;
+    a.shoveCd = S.shoveCd;
+    const dx = p.x - a.x;
+    const dy = p.y - a.y;
+    const m = Math.hypot(dx, dy) || 1;
+    p.vx = (dx / m) * S.shove;
+    p.vy = (dy / m) * S.shove;
+    p.vz = S.shoveUp;
+    p.grounded = false;
+    p.planting = false;
+    cancelDashWindup(W);
+    W.physics.setVel(p.body, p.vx, p.vy, p.vz);
+    knockLoose(W, S.loose, S.looseSpeed, a, 'shove');
+    return true;
+  }
+  return false;
+}
 
 // (WO20) The pitch's three touches: whether touching defender a hurts now. Not while safe after a touch
 // (rules.hitSafe), not from a dizzy or leaving defender, not from a grabber (unless rules.sudden.grabberHurts: its
@@ -14,6 +53,8 @@ const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 function touchHurts(W, a, pcz) {
   const p = W.player;
   if (!suddenOn(W) || p.safe > 0 || a.dizzy > 0 || a.leaving || a.latched) return false;
+  // (WO24) The arena's creatures never hurt by touch.
+  if (NO_HURT_TOUCH.has(a.type)) return false;
   if (a.type === 'grabber' && !W.rules.sudden.grabberHurts) return false;
   if (!disarmed(W) && (p.phase === 'tackle' || p.phase === 'slide' || p.slamming)) return false;
   return pcz <= a.z + a.r * 0.5;
@@ -48,7 +89,7 @@ export function updateContacts(W, actions) {
   const defs = W.defenders;
   for (let i = 0; i < defs.length; i++) {
     const a = defs[i];
-    if (a.latched) continue;
+    if (a.latched || a.popped) continue;
 
     // A charge hitting another defender sends it flying ("oof").
     for (let j = i + 1; j < defs.length; j++) {
@@ -69,7 +110,11 @@ export function updateContacts(W, actions) {
 
     // (WO17) Disarmed (carrying, Rift rules), the dash is only a dodge: it hits nothing.
     if (p.phase === 'tackle' && !disarmed(W) && pd < a.r + p.radius + r.tackleHitReach && !p.hitThisTackle.includes(a.id)) {
-      tackleHit(W, a, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
+      // (WO24) A shielder facing the dash blocks it: the player bounces off, the shielder isn't dazed.
+      if (shieldFaces(W, a, p.x, p.y)) {
+        p.hitThisTackle.push(a.id);
+        block(W, a);
+      } else tackleHit(W, a, p.x - p.tackleDir[0], p.y - p.tackleDir[1]);
       continue;
     }
 
@@ -129,6 +174,11 @@ export function updateContacts(W, actions) {
       // (WO16) The bowling pickup: touching a defender that isn't charging knocks it dizzy and throws it, like a
       // tackle hit (a charging bumper still hurts you, below).
       if (effectOn(W, 'bowling') && a.st !== 'charge' && a.dizzy <= 0) {
+        // (WO24) Not through a shield: a shielder facing the player blocks the bowling contact too.
+        if (shieldFaces(W, a, p.x, p.y)) {
+          block(W, a);
+          continue;
+        }
         W.stats.bowled++;
         W.emit({ type: 'bowled', id: a.id, x: a.x, y: a.y, z: a.z });
         daze(W, a, r.tackleDizzy, 'bowled');
@@ -148,6 +198,8 @@ export function updateContacts(W, actions) {
         if (W.over) return;
         continue;
       }
+      // (WO24) A bump, a nibble or a shove knocks spheres off a carrier.
+      if (looseTouch(W, a)) continue;
       if (a.type === 'hugger' && !suddenOn(W) && a.dizzy <= 0 && a.cd <= 0 && !a.leaving && p.phase !== 'tackle') {
         a.latched = true;
         W.physics.setGhost(a.body, true);

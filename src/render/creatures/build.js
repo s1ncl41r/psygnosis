@@ -83,7 +83,8 @@ export function createCreatureKit(T) {
 
 // recipe: one of creatures.recipes. seed: anything makeRng takes. skins: from materials/skins.js.
 // kit: from createCreatureKit. T: src/tuning/creatures.js.
-// opts: { cracks } (WO22): how many cracks the bomb's cracks shell has (looks.down.bomb.cracks.count).
+// opts: { cracks } (WO22): how many cracks the bomb's cracks shell has (looks.down.bomb.cracks.count);
+// { shieldArc } (WO24): the shield's arc in degrees (rules.shielder.shieldArc).
 export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   const rc = recipe;
   const rng = makeRng(`creature:${rc.name}:${seed}`);
@@ -319,7 +320,8 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
   c.tars = len * L.tarsus;
   const hipT = wiry && !bip ? L.hipWiry : L.hipOther;
   const rh = P(hipT) * L.hipIn;
-  c.stand = bip
+  // (WO24) No legs (a mite): it sits on the court.
+  c.stand = N === 0 ? 0 : bip
     ? (c.l1 + c.l2) * L.standBiped + c.tars * L.standBipedTarsus - H * hipT * S
     : wiry ? len * L.standWiry : (c.l1 + c.l2) * L.standSoft - H * hipT * S;
   c.stepLen = wiry ? L.stepWiry * len : L.stepSoft[0] * len + L.stepSoft[1];
@@ -508,6 +510,72 @@ export function buildCreature(recipe, seed, skins, kit, T, opts = {}) {
     c.fuseTipLocal = pts[pts.length - 1].clone();
     c.body.add(c.fuse);
     c.fuseState = { tip: new THREE.Vector3(), v: new THREE.Vector3(), init: false, burn: 1, spark: 1 };
+  }
+
+  // (WO24) Snout: a short tube mouth out of the face (the spitter). The animator puffs it out on the wind-up and
+  // recoils it on the spit (c.snout's scale along its length).
+  if (rc.parts.snout) {
+    const Sn = T.snout;
+    c.snout = new THREE.Group();
+    c.snout.position.set(0, H * mt, surf(mt) * Sn.inset);
+    // Its own limb skin, seen from inside too (the tube is open).
+    const snoutM = skins.gummy(rimC, c.phase, K.limb);
+    snoutM.side = THREE.DoubleSide;
+    c.mats.push(snoutM);
+    add(c.snout, new THREE.Mesh(geo(new THREE.CylinderGeometry(Sn.radius[1], Sn.radius[0], Sn.length, Sn.sides, 1, true)
+      .rotateX(PI / 2).translate(0, 0, Sn.length / 2)), snoutM));
+    const lip = add(c.snout, new THREE.Mesh(geo(new THREE.TorusGeometry(Sn.radius[1], Sn.lip, Sn.sides / 3, Sn.sides)), rimM));
+    lip.position.z = Sn.length;
+    const hole = add(c.snout, new THREE.Mesh(geo(new THREE.CircleGeometry(Sn.radius[1] * Sn.hole, Sn.sides)), inkM));
+    hole.position.z = Sn.length - Sn.lip;
+    c.body.add(c.snout);
+  }
+  // (WO24) Seam: a line down the middle, front and back over the crown (the splitter). It glows when it's about
+  // to split (c.seamM.emissiveIntensity, from the animator).
+  if (rc.parts.seam) {
+    const Sm = T.seam;
+    const pts = [];
+    for (let i = 0; i <= Sm.points; i++) {
+      const t = Sm.t[0] + ((Sm.t[1] - Sm.t[0]) * i) / Sm.points;
+      pts.push(new THREE.Vector3(0, H * t, surf(t) * Sm.out));
+    }
+    for (let i = Sm.points; i >= 0; i--) {
+      const t = Sm.t[0] + ((Sm.t[1] - Sm.t[0]) * i) / Sm.points;
+      pts.push(new THREE.Vector3(0, H * t, -surf(t) * Sm.out));
+    }
+    c.seamM = solid({ color: hsl(h, C.seam.s, C.seam.l), emissive: new THREE.Color(C.seamGlow), emissiveIntensity: 0, roughness: K.ink.rough });
+    add(c.body, new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), Sm.points * 4, Sm.radius, Sm.sides, true)), c.seamM));
+  }
+  // (WO24) Shield: a curved, slightly dented metal plate round the front (the shielder), warm-tinted. It flashes
+  // when it blocks (c.shieldM.emissiveIntensity, from the animator). Its arc is drawn as the sim's shieldArc.
+  if (rc.parts.shield) {
+    const Sd = T.shield;
+    const R = sh.W * Sd.out;
+    const arc = (opts.shieldArc ?? Sd.arcDefault) * (PI / 180);
+    const g = new THREE.CylinderGeometry(R, R, H * Sd.height, Sd.sides, Sd.rows, true, -arc / 2, arc);
+    // Dents: a few smooth dips pressed into the plate at seeded spots.
+    const dents = [];
+    for (let i = 0; i < Sd.dents; i++) dents.push([(rand() - 0.5) * arc, (rand() - 0.5) * H * Sd.height]);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const th = Math.atan2(x, z);
+      let k = 1;
+      for (const [dt, dy] of dents) k -= Sd.dentDepth * Math.exp(-(((th - dt) * R) ** 2 + (y - dy) ** 2) / (Sd.dentSize * Sd.dentSize));
+      pos.setXYZ(i, x * k, y, z * k);
+    }
+    g.computeVertexNormals();
+    c.shieldM = skins.metal(hsl(accH, C.shieldMetal.s, C.shieldMetal.l), K.metal);
+    c.shieldM.side = THREE.DoubleSide;
+    c.shieldM.emissive = new THREE.Color(C.shieldFlash);
+    c.shieldM.emissiveIntensity = 0;
+    c.solids.push(c.shieldM);
+    const plate = add(c.body, new THREE.Mesh(geo(g), c.shieldM));
+    plate.position.y = H * Sd.at;
+    const rim = add(c.body, new THREE.Mesh(geo(new THREE.TorusGeometry(R, Sd.rim, 6, Sd.sides, arc).rotateX(PI / 2).rotateY(PI / 2 - arc / 2)), c.shieldM));
+    rim.position.y = H * (Sd.at + Sd.height / 2);
   }
 
   // No shadow-map shadows from creatures: their blob shadow replaces them.

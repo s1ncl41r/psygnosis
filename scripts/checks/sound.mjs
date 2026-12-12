@@ -25,6 +25,8 @@ const IDS = [
   'matchStart', 'tripEnd', 'tripStart', 'matchWon', 'matchLost', 'medal',
   // WO20 (three touches: out, a new attempt, the carried load reaching a medal's load)
   'out', 'retry', 'medalLoad',
+  // WO24 (the arena's creatures; the swarm's buzz plays from the world each frame, not from an event)
+  'spitWind', 'spit', 'splat', 'puddleStep', 'splitWarn', 'split', 'splitlingPop', 'bump', 'clang', 'shove', 'nibble', 'mitePop', 'newCreature',
 ];
 
 export default async function sound(game) {

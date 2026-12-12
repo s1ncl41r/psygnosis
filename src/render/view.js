@@ -21,6 +21,8 @@ import { createCreatureLayer } from './creatures/index.js';
 import { createGiant } from './giant/index.js';
 import { headingToYaw, placeAt, turnTo } from './axes.js';
 import { exitSpots, makeCourt } from '../sim/court.js';
+import { NO_HURT_TOUCH } from '../sim/contacts.js';
+import { createSpitLayer } from './spitLayer.js';
 
 export function createRenderer(canvas, looks) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -117,13 +119,15 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
   function useCourt(W) {
     const pitch = W.mode === 'pitch';
     const down = W.mode === 'down';
+    // (WO24) The arena's bigger circle (keyed by its radius, which the tuning panel can change for the next run).
+    const arena = W.mode === 'arena';
     const lines = W.match?.lines ?? [];
-    const key = pitch ? `pitch|${lines.join(',')}` : down ? 'down' : 'round';
+    const key = pitch ? `pitch|${lines.join(',')}` : down ? 'down' : arena ? `arena|${W.court.radius}` : 'round';
     if (key === courtKey) return;
     courtKey = key;
     scene.remove(court);
     court.traverse((o) => o.geometry?.dispose());
-    const next = courtLayout(looks, rules, pitch ? 'pitch' : down ? 'down' : 'sandbox', lines);
+    const next = courtLayout(looks, rules, pitch ? 'pitch' : down ? 'down' : arena ? 'arena' : 'sandbox', lines);
     court = buildCourt(looks, mats, next);
     scene.add(court);
     mainHole = court.getObjectByName('hole');
@@ -177,6 +181,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     return g;
   });
   const props = createPool(scene, (p) => buildProp(p, looks, mats));
+  // (WO24) The spitter's blobs, landing rings and puddles; each shielder's seconds of shield flash left.
+  const spit = createSpitLayer(scene, looks, mats);
+  const shieldFlash = new Map();
 
   function resize() {
     const w = canvas.clientWidth;
@@ -201,7 +208,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     // not leaving, not latched; not a grabber unless grabbers hurt), lying on the court.
     const touch = g.children[2];
     if (touch) {
-      const hurts = !!W.match?.sudden && d.type !== 'pal' && d.dizzy <= 0 && !d.leaving && !d.latched &&
+      // (WO24) Never under the arena's creatures: none of them hurts by touch.
+      const hurts = !!W.match?.sudden && d.type !== 'pal' && !NO_HURT_TOUCH.has(d.type) && d.dizzy <= 0 && !d.leaving && !d.latched &&
         (d.type !== 'grabber' || rules.sudden.grabberHurts);
       touch.visible = hurts;
       touch.position.y = looks.rings.lift - dz;
@@ -232,6 +240,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
     } else if (d.type === 'leaper') {
       // (WO12) Coiled: its tell, a red glow.
       body.material.emissive.setHex(d.st === 'coiled' ? c.dangerGlow : 0);
+    } else if (d.type === 'spitter' || d.type === 'splitter') {
+      // (WO24) The tells: a spitter winding up, a splitter about to split, glow red.
+      body.material.emissive.setHex(d.st === 'wind' || d.splitT > 0 ? c.dangerGlow : 0);
+    } else if (d.type === 'shielder') {
+      // (WO24) The shield flashes on a block.
+      model.getObjectByName('shield').material.emissive.setHex((shieldFlash.get(d.id) ?? 0) > 0 ? looks.shieldFlashGlow : 0);
     }
   }
 
@@ -258,6 +272,7 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       // (WO16) A pickup flies into the player; a bank streams its spheres out of the player into the hole.
       const BS = looks.bankStream;
       for (const e of events) {
+        if (e.type === 'blocked') shieldFlash.set(e.id, looks.shieldFlash);
         if (e.type === 'pickup') absorbing.set(e.id, 0);
         else if ((e.type === 'bank' || e.type === 'dunk') && !stackLook) {
           const from = player.position;
@@ -405,7 +420,9 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         s.m.scale.setScalar(1 - k * k);
       }
       pick.update(W, dt, follow.camera, size, lerpPos(alpha), [x, y, z]);
+      for (const [id, s] of shieldFlash) shieldFlash.set(id, s - dt);
       defenders.sync(W.defenders.concat(W.pals), (d, g) => drawDefender(d, g, alpha, W));
+      spit.update(W);
       props.sync(W.props, (q, m) => {
         placeAt(m, lerp(q.prevX, q.x, alpha), lerp(q.prevY, q.y, alpha), lerp(q.prevZ, q.z, alpha));
         turnTo(m, q.q);
@@ -448,6 +465,8 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
         camZ = 0;
         camShifts = 0;
       }
+      // (WO24) The arena's camera sits a little further back.
+      follow.distance = W.mode === 'arena' ? looks.arenaCam.distance : null;
       follow.update(x + lead, y, p.vx, p.vy, dt, effects.shakeOffset(shakeV), camZ);
       // (WO14) The giant is placed from this frame's camera, so he holds his row on screen.
       if (giant) {
@@ -504,8 +523,12 @@ export function createView(canvas, looks, rules, wordsLayer, creatures, giantLoo
       stamina.reset();
       chargeRing.reset();
       floors.reset();
+      spit.reset();
+      shieldFlash.clear();
       camZ = 0;
       camShifts = 0;
     },
+    // (WO24) The spitter's landing rings and puddles drawn now, for checks: [{ id, x, y, r, visible }].
+    spitMarks: () => spit.marks(),
   };
 }

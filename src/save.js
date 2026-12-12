@@ -102,6 +102,40 @@ export function writeDown(data) {
   }
 }
 
+// (WO24) The arena's bests, under their own key: { version, bestScore, bestTime (seconds survived), runs }. Same
+// fallbacks: if storage fails, they last for the session.
+const ARENA_KEY = 'psy.arena';
+
+export function freshArena() {
+  return { version: SAVE_VERSION, bestScore: 0, bestTime: 0, runs: 0 };
+}
+
+export function loadArena() {
+  const s = storage();
+  if (!s) return freshArena();
+  try {
+    const raw = s.getItem(ARENA_KEY);
+    if (!raw) return freshArena();
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return freshArena();
+    return { ...freshArena(), ...data };
+  } catch {
+    return freshArena();
+  }
+}
+
+// Returns true if the arena's bests were written.
+export function writeArena(data) {
+  const s = storage();
+  if (!s) return false;
+  try {
+    s.setItem(ARENA_KEY, JSON.stringify({ ...data, version: SAVE_VERSION }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Returns true if the save was written.
 export function writeSave(data) {
   const s = storage();
