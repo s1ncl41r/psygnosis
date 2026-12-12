@@ -4,10 +4,11 @@ export const looks = {
   // WO6: draw the approved creatures (src/tuning/creatures.js) and the creature lab's scene. false draws the
   // grey-box shapes and lights instead: shelved, not deleted.
   creatureArt: true,
-  // (WO27) The look: 'clay' (plasticine creatures with a stop-motion feel; the Psygnosis clay lab) or 'gummy' (the
-  // wet, smooth look up to WO26), shelved and kept whole. #gummy picks it at boot; the front end's Look row writes it.
-  style: 'clay',
-  styles: ['clay', 'gummy'],
+  // (WO27) The look: 'gummy' (wet and smooth; the default again since WO29) or 'clay' (plasticine creatures with a
+  // stop-motion feel, from the Psygnosis clay lab): the shelved WO27-28 experiment, kept whole. #clay picks it at
+  // boot; the front end's Look row writes it.
+  style: 'gummy',
+  styles: ['gummy', 'clay'],
   // (WO27) The clay look. Every number it draws with; none in render code.
   clay: {
     // Two clocks: travel (position, height, turning, the camera) updates every frame; only poses step. timing:

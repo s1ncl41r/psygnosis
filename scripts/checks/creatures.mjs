@@ -52,7 +52,8 @@ export default async function creatures(game) {
   // Open a page, then run steps: each runs sim code in the page, then a frame is drawn and the expressions read.
   async function withPage(fn) {
     // (WO17) #classic: the player's states include slamming while carrying, which Rift rules deny.
-    // (WO27) #gummy: this check tests the gummy and fur skins (clay.mjs tests the clay look).
+    // (WO27) #gummy: this check tests the gummy and fur skins (clay.mjs tests the clay look). (WO29) Gummy is the
+    // default again; the word is kept (it still means gummy) so the check says what it tests.
     const { page, errors, consoleErrors } = await openGame(game, { hash: 'classic+gummy' });
     try {
       const art = await page.evaluate(() => !!globalThis.__psy.creatures);

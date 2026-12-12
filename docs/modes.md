@@ -53,6 +53,12 @@ Not on the front end or the mode button; their code and tuning are kept.
 | `down` | `down` | Downward (WO21, shelved in WO23): dunk through the floor; go deeper. The player is drawn as a bomb here (WO22, `looks.down.playerRecipe`). Its own rule stays with it: a slam while carrying is never disarmed. |
 | `endless` | none; `?mode=endless` | The old run rules from WO3: one endless round, health, heat. |
 
+## Shelved looks
+
+| Look | Hash word | Notes |
+|---|---|---|
+| The clay look (WO27–28) | `clay` | Plasticine creatures with stepped poses, craft effects, and its own Clay tuning group. Sinclair: everything looks like it's sliding around; not an improvement. Still on the front end's Look row. |
+
 ## Controls (WO23)
 
 `feel.controls` is `'x'`: the jump button jumps; in the air a press slams, or double-jumps if one is left. (WO25) The charged jump is shelved (`feel.chargeJump.on` false; a checkbox in Feel brings back hold-to-charge). The old slam button (pad east, K) is now shoot: hold to aim at the hole, release to launch; it needs spheres. It is still "back" on menus. `'split'` (WO12-22: slam and charge on east / K) is shelved, and the tuning panel's Feel group can switch to it for comparison.
@@ -75,7 +81,7 @@ The first variant of each mode is its default and writes no word.
 |---|---|---|
 | Movement | Momentum (default) / Grip | `grip` |
 | Giant | Off (default) / On | `giant` (shelved in WO15: brings him back with his lower camera) |
-| Look | Clay (default, WO27) / Gummy | `gummy` (the smooth, wet look up to WO26, shelved in WO27) |
+| Look | Gummy (default) / Clay | `clay` (WO27-28, shelved in WO29). `gummy`, WO27's word for gummy, still works and means the default. |
 
 ## Other words
 

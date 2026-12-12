@@ -4,13 +4,15 @@
 //   changes only on the frames that strike a new pose: every 4th frame at 24 a second (its rate is 4).
 // - A hit forces the player's new pose on the frame it happens.
 // - Timing 'smooth': a new pose every frame.
-// - The front end's Look option writes #gummy, and the game boots in the old look.
+// - The front end's Look option writes #clay, which boots the clay look; with no word (and with WO27's #gummy) the
+//   game boots in gummy, the default again since WO29.
+// (WO29) The clay look is shelved: this check opens its pages with #clay.
 import { BOOT_MS, expect, openGame, runIfMain } from '../lib/harness.mjs';
 import { creatures as CT } from '../../src/tuning/creatures.js';
 
 export default async function clay(game) {
   const notes = [];
-  const { page, errors, consoleErrors } = await openGame(game, {});
+  const { page, errors, consoleErrors } = await openGame(game, { hash: 'clay' });
   try {
     const info = await page.evaluate(() => ({ look: globalThis.__psy.creatures?.look, clay: globalThis.__psy.creatures?.clay }));
     expect(info.look === 'clay' && info.clay, `the game booted in look ${info.look} (clay ${info.clay}), want clay`);
@@ -111,7 +113,7 @@ export default async function clay(game) {
     await page.close();
   }
 
-  // The front end's Look option: Gummy (row 6, right), then up to the sandbox and start it.
+  // The front end's Look option: Clay (one right of Gummy), then up to the sandbox and start it.
   const base = game.url.replace(/\/$/, '') + '/';
   const menu = await game.browser.newPage({ viewport: { width: 960, height: 600 } });
   try {
@@ -132,18 +134,23 @@ export default async function clay(game) {
     await menu.keyboard.press('Enter');
     await menu.waitForFunction(() => !globalThis.__oldPage && document.documentElement.dataset.mode, null, { timeout: BOOT_MS });
     const hash = await menu.evaluate(() => globalThis.location.hash.slice(1));
-    expect(hash === 'sandbox+gummy', `look set to Gummy, then the sandbox: wrote #${hash}, want #sandbox+gummy`);
+    expect(hash === 'sandbox+clay', `look set to Clay, then the sandbox: wrote #${hash}, want #sandbox+clay`);
+    const booted = await menu.evaluate(() => ({ look: globalThis.__psy?.creatures?.look, clay: globalThis.__psy?.creatures?.clay }));
+    if (booted.look !== undefined) expect(booted.look === 'clay' && booted.clay, `#sandbox+clay booted look ${booted.look}, want clay`);
   } finally {
     await menu.close();
   }
-  const g = await openGame(game, { hash: 'gummy' });
-  try {
-    const look = await g.page.evaluate(() => ({ look: globalThis.__psy.creatures.look, clay: globalThis.__psy.creatures.clay }));
-    expect(look.look === 'gummy' && !look.clay, `#gummy booted look ${look.look} (clay ${look.clay}), want gummy`);
-  } finally {
-    await g.page.close();
+  // No word boots gummy; WO27's #gummy still means gummy.
+  for (const hash of ['', 'gummy']) {
+    const g = await openGame(game, { hash });
+    try {
+      const look = await g.page.evaluate(() => ({ look: globalThis.__psy.creatures.look, clay: globalThis.__psy.creatures.clay }));
+      expect(look.look === 'gummy' && !look.clay, `#${hash} booted look ${look.look} (clay ${look.clay}), want gummy`);
+    } finally {
+      await g.page.close();
+    }
   }
-  notes.push('the Look option writes #gummy, which boots the gummy look');
+  notes.push('the Look option writes #clay; no word and #gummy both boot the gummy look');
   return notes.join('; ');
 }
 

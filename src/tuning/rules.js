@@ -400,6 +400,9 @@ export const rules = {
   // (WO24) 'arena': the arena (endless), one big round court where more creatures, and stranger ones, join the
   // longer you last (src/sim/arena.js).
   modes: { offered: ['sandbox', 'run', 'pitch', 'arena'], shelved: ['endless', 'down'] },
+  // (WO29) Shelved looks (kept whole; a hash word brings each back): the clay look (WO27-28, #clay). Sinclair:
+  // everything looks like it's sliding around; not an improvement.
+  looks: { shelved: ['clay'] },
   // (WO24) The arena: a bigger round court, one hole, spheres respawning, health, pickups; no rounds, target, pick,
   // mutations or twists. Rift rules are on. The run ends when health runs out.
   arena: {
@@ -448,8 +451,8 @@ export const rules = {
     options: [
       { id: 'movement', values: [{ id: 'momentum', word: null }, { id: 'grip', word: 'grip' }] },
       { id: 'giant', values: [{ id: 'off', word: null }, { id: 'on', word: 'giant' }] },
-      // (WO27) The look: clay (the default) or the shelved gummy look up to WO26.
-      { id: 'look', values: [{ id: 'clay', word: null }, { id: 'gummy', word: 'gummy' }] },
+      // (WO27) The look. (WO29) Gummy is the default again; clay is the shelved WO27-28 experiment (#clay).
+      { id: 'look', values: [{ id: 'gummy', word: null }, { id: 'clay', word: 'clay' }] },
     ],
   },
   // (WO21) Downward. Floors are discs of square tiles with an open edge and a void below; floor k's top is gap
